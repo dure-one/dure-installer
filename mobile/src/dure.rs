@@ -342,6 +342,53 @@ impl eframe::App for DureApp {
             });
         }
 
+        // Show docked bottom panel BEFORE CentralPanel
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.settings.show_logs {
+            egui::TopBottomPanel::bottom("docked_bottom_panel")
+                .resizable(true)
+                .default_height(200.0)
+                .min_height(100.0)
+                .max_height(400.0)
+                .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        use egui_material3::theme::get_global_color;
+                        ui.label(
+                            egui::RichText::new("Logs")
+                                .strong()
+                                .size(16.0)
+                                .color(get_global_color("onSurface")),
+                        );
+                        ui.label(format!("(Log Level: {})", self.settings.log_level));
+                    });
+                    ui.separator();
+
+                    egui::ScrollArea::vertical()
+                        .id_source("log_scroll_area")
+                        .stick_to_bottom(true)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            let logs = crate::log_capture::get_logs();
+                            if logs.is_empty() {
+                                use egui_material3::theme::get_global_color;
+                                ui.label(
+                                    egui::RichText::new("No logs yet...")
+                                        .italics()
+                                        .color(get_global_color("onSurfaceVariant")),
+                                );
+                            } else {
+                                ui.add(
+                                    egui::TextEdit::multiline(&mut logs.as_str())
+                                        .font(egui::TextStyle::Monospace)
+                                        .desired_width(f32::INFINITY)
+                                        .desired_rows(10)
+                                        .interactive(false),
+                                );
+                            }
+                        });
+                });
+        }
+
         // Apply top padding on Android to avoid content under status bar
         egui::CentralPanel::default().show(ctx, |ui| {
             #[cfg(target_os = "android")]
@@ -633,98 +680,32 @@ impl DureApp {
 
         ui.add_space(10.0);
 
-        // Calculate available height for tab content, reserving space for log pane if enabled
-        // IMPORTANT: Tab ScrollAreas consume all available vertical space. Without this limit,
-        // the log pane below would have no space to render and remain invisible.
-        #[cfg(not(target_arch = "wasm32"))]
-        let tab_max_height = if self.settings.show_logs {
-            ui.available_height() - 250.0 // Reserve 250px for log pane (separator + heading + scroll area)
-        } else {
-            ui.available_height()
-        };
-
-        #[cfg(target_arch = "wasm32")]
-        let tab_max_height = ui.available_height();
-
-        // Render active tab content in container with limited height
+        // Render active tab content (bottom panel handles log space automatically)
         dure_trace!("🔥 RENDERING TAB: {:?}", self.active_tab);
-        ui.allocate_ui(
-            egui::vec2(ui.available_width(), tab_max_height),
-            |ui| match self.active_tab {
-                Tab::Platform => self.tab_platform.ui(
-                    &self.current_profile,
-                    &self.current_profile_kdbx,
-                    ui,
-                    self.viewmodel.as_mut(),
-                ),
-                Tab::Ssh => self.tab_ssh.ui(
-                    &self.current_profile,
-                    ui,
-                    self.viewmodel.as_mut(),
-                    &self.current_profile_kdbx,
-                ),
-                Tab::Dns => {
-                    if let Some(profile) = &self.current_profile {
-                        self.tab_dns.ui(ui, profile, self.viewmodel.as_mut())
-                    }
+        match self.active_tab {
+            Tab::Platform => self.tab_platform.ui(
+                &self.current_profile,
+                &self.current_profile_kdbx,
+                ui,
+                self.viewmodel.as_mut(),
+            ),
+            Tab::Ssh => self.tab_ssh.ui(
+                &self.current_profile,
+                ui,
+                self.viewmodel.as_mut(),
+                &self.current_profile_kdbx,
+            ),
+            Tab::Dns => {
+                if let Some(profile) = &self.current_profile {
+                    self.tab_dns.ui(ui, profile, self.viewmodel.as_mut())
                 }
-                Tab::Mycart => self.tab_mycart.ui(
-                    &self.current_profile,
-                    ui,
-                    self.viewmodel.as_mut(),
-                    &self.current_profile_kdbx,
-                ),
-            },
-        );
-
-        // Show log pane if enabled
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            dure_debug!("🔍 Log pane check: show_logs={}", self.settings.show_logs);
-            if self.settings.show_logs {
-                dure_trace!("Rendering log pane (show_logs=true)");
-
-                ui.add_space(16.0);
-                ui.separator();
-                ui.add_space(8.0);
-
-                ui.horizontal(|ui| {
-                    use egui_material3::theme::get_global_color;
-                    ui.label(
-                        egui::RichText::new("Logs")
-                            .strong()
-                            .size(16.0)
-                            .color(get_global_color("onSurface")),
-                    );
-                    ui.label(format!("(Log Level: {})", self.settings.log_level));
-                });
-
-                egui::ScrollArea::vertical()
-                    .id_source("log_scroll_area")
-                    .max_height(200.0)
-                    .min_scrolled_height(150.0)
-                    .stick_to_bottom(true)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let logs = crate::log_capture::get_logs();
-                        if logs.is_empty() {
-                            use egui_material3::theme::get_global_color;
-                            ui.label(
-                                egui::RichText::new("No logs yet...")
-                                    .italics()
-                                    .color(get_global_color("onSurfaceVariant")),
-                            );
-                        } else {
-                            ui.add(
-                                egui::TextEdit::multiline(&mut logs.as_str())
-                                    .font(egui::TextStyle::Monospace)
-                                    .desired_width(f32::INFINITY)
-                                    .desired_rows(10)
-                                    .interactive(false),
-                            );
-                        }
-                    });
             }
+            Tab::Mycart => self.tab_mycart.ui(
+                &self.current_profile,
+                ui,
+                self.viewmodel.as_mut(),
+                &self.current_profile_kdbx,
+            ),
         }
     }
 
