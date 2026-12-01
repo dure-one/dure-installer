@@ -182,6 +182,9 @@ pub struct PlatformRow {
 
     // DNS wizard domain binding
     pub bound_domain: Option<String>,
+
+    // Re-authentication requirement flag
+    pub needs_reauth: bool,
 }
 
 /// Actions that can be triggered from platform table rows
@@ -1878,8 +1881,8 @@ impl PlatformTab {
                                     });
                                 }
 
-                                // Re-authenticate (shown when OAuth refresh fails)
-                                if row_for_actions.oauth_refresh_failed {
+                                // Re-authenticate (shown when needs re-auth)
+                                if row_for_actions.needs_reauth {
                                     if ui
                                         .add(
                                             MaterialButton::filled(tr!("platform-button-reauth"))
@@ -1897,14 +1900,11 @@ impl PlatformTab {
                                     }
                                 }
 
+                                // Billing (disabled when re-auth required)
+                                #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
                                 ui.add_enabled_ui(
-                                    !operation_in_progress && !row_for_actions.oauth_refresh_failed,
+                                    !operation_in_progress && !row_for_actions.needs_reauth,
                                     |ui| {
-                                        // Billing
-                                        #[cfg(not(any(
-                                            target_os = "android",
-                                            target_arch = "wasm32"
-                                        )))]
                                         if ui
                                             .add_enabled(
                                                 row_for_actions.project_selected
@@ -1936,35 +1936,37 @@ impl PlatformTab {
                                                 }
                                             });
                                         }
-
-                                        // Delete
-                                        if ui
-                                            .add(
-                                                MaterialButton::outlined(tr!(
-                                                    "platform-button-delete"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text(tr!("platform-button-delete-tooltip"))
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new(
-                                                        "platform_action_delete_platform",
-                                                    ),
-                                                    row_for_actions.project_id.clone(),
-                                                )
-                                            });
-                                        }
                                     },
                                 );
+
+                                // Delete (ALWAYS enabled - soft delete works without auth)
+                                ui.add_enabled_ui(!operation_in_progress, |ui| {
+                                    if ui
+                                        .add(
+                                            MaterialButton::outlined(tr!(
+                                                "platform-button-delete"
+                                            ))
+                                            .small(),
+                                        )
+                                        .on_hover_text(tr!("platform-button-delete-tooltip"))
+                                        .clicked()
+                                    {
+                                        ui.data_mut(|d| {
+                                            d.insert_temp(
+                                                egui::Id::new(
+                                                    "platform_action_delete_platform",
+                                                ),
+                                                row_for_actions.project_id.clone(),
+                                            )
+                                        });
+                                    }
+                                });
                             });
 
-                            // Row 2: Add VM, Scan VMs, Firewall, Restart, DelVM (disabled when OAuth fails)
+                            // Row 2: Add VM, Scan VMs, Firewall, Restart, DelVM (disabled when re-auth required)
                             ui.horizontal(|ui| {
                                 ui.add_enabled_ui(
-                                    !operation_in_progress && !row_for_actions.oauth_refresh_failed,
+                                    !operation_in_progress && !row_for_actions.needs_reauth,
                                     |ui| {
                                         // Add VM
                                         #[cfg(not(any(
@@ -2220,11 +2222,16 @@ impl PlatformTab {
             }
 
             // Re-authenticate action (when OAuth token refresh fails)
-            // TODO: Implement reauth via wizard
-            if let Some(_platform_name) =
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(project_id) =
                 ui.data(|d| d.get_temp::<String>(egui::Id::new("platform_action_reauth")))
             {
-                dure_warn!("Re-authentication not yet implemented via wizard");
+                dure_info!("Opening GCP wizard in re-auth mode for project: {}", project_id);
+                self.gcp_wizard = Some(GcpWizard::new_reauth(
+                    current_profile.name.clone(),
+                    project_id,
+                ));
+
                 ui.data_mut(|d| d.remove::<String>(egui::Id::new("platform_action_reauth")));
             }
 
@@ -2943,6 +2950,9 @@ impl PlatformTab {
 
                             // DNS wizard domain binding
                             bound_domain: platform.bound_domain.clone(),
+
+                            // Re-authentication requirement
+                            needs_reauth: platform.needs_reauth.unwrap_or(false),
                         };
 
                         self.rows.push(row);
@@ -3900,28 +3910,43 @@ impl PlatformTab {
         // Token expired, refresh it
         dure_debug!("Access token expired, refreshing...");
 
-        use crate::api::gcp::oauth::{self, OAuthHandler};
+        use crate::api::gcp::oauth::{self, OAuthHandler, TokenRefreshError};
 
         // Use embedded OAuth credentials
         let handler = OAuthHandler::default();
-        let oauth_result = oauth::refresh_access_token(
+        let oauth_result = match oauth::refresh_access_token(
             handler.client_id(),
             handler.client_secret(),
             refresh_token,
-        )
-        .map_err(|e| format!("Failed to refresh token: {}", e))?;
+        ) {
+            Ok(result) => result,
+            Err(TokenRefreshError::InvalidGrant(msg)) => {
+                // Refresh token expired/revoked - need full re-authentication
+                dure_warn!("Refresh token invalid/expired - re-authentication required");
+                let platform = &mut app_config.platforms[platform_idx];
+                platform.needs_reauth = Some(true);
+                app_config
+                    .save(config_path)
+                    .map_err(|e| format!("Failed to save needs_reauth flag: {}", e))?;
+                return Err(format!("Re-authentication required: {}", msg));
+            }
+            Err(e) => {
+                return Err(format!("Failed to refresh token: {}", e));
+            }
+        };
 
         // Update config with new token
         let platform = &mut app_config.platforms[platform_idx];
         platform.gcp_oauth_access_token = Some(oauth_result.access_token.clone());
         platform.gcp_oauth_token_expiry = Some(oauth_result.expires_at as i64);
+        platform.needs_reauth = Some(false); // Clear flag on successful refresh
 
         // Save config
         app_config
             .save(config_path)
             .map_err(|e| format!("Failed to save refreshed token: {}", e))?;
 
-        dure_info!(" Access token refreshed");
+        dure_info!("✓ Access token refreshed");
         Ok(oauth_result.access_token)
     }
 
@@ -4030,17 +4055,28 @@ impl PlatformTab {
         let now = chrono::Utc::now().timestamp();
         if now >= expiry - 60 {
             // Refresh token
+            use crate::api::gcp::oauth::TokenRefreshError;
             let oauth_handler = crate::api::gcp::oauth::OAuthHandler::default();
-            let new_oauth = refresh_access_token(
+            let new_oauth = match refresh_access_token(
                 oauth_handler.client_id(),
                 oauth_handler.client_secret(),
                 refresh_token,
-            )
-            .map_err(|e| format!("Failed to refresh token: {}", e))?;
+            ) {
+                Ok(result) => result,
+                Err(TokenRefreshError::InvalidGrant(msg)) => {
+                    // Set needs_reauth flag
+                    platform.needs_reauth = Some(true);
+                    return Err(format!("Re-authentication required: {}", msg));
+                }
+                Err(e) => {
+                    return Err(format!("Failed to refresh token: {}", e));
+                }
+            };
 
             // Update platform
             platform.gcp_oauth_access_token = Some(new_oauth.access_token.clone());
             platform.gcp_oauth_token_expiry = Some(new_oauth.expires_at as i64);
+            platform.needs_reauth = Some(false); // Clear flag on successful refresh
 
             Ok(new_oauth.access_token)
         } else {

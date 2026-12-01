@@ -6,7 +6,8 @@ use super::install_dure_stt::*;
 use crate::{dure_debug, dure_error, dure_info};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, select, MaterialButton, MaterialInput, SelectVariant};
+use crate::calc::env_parser::{validate_field, ControlType, ValidateRule};
+use egui_material3::{dialog, filter_chip, select, MaterialButton, MaterialInput, SelectVariant};
 use std::cell::Cell;
 
 /// Install Dure wizard dialog
@@ -457,27 +458,115 @@ impl InstallDure {
     }
 
     fn render_form_tab(&mut self, ui: &mut egui::Ui) {
+        let mut last_section: Option<String> = None;
+
         for field in &mut self.state.env_fields {
-            // Render all comment lines above the field
-            if !field.comments.is_empty() {
-                for comment in &field.comments {
-                    if comment.is_empty() {
-                        // Empty comment line → add spacing
-                        ui.add_space(4.0);
-                    } else if comment.contains("====") || comment.contains("----") {
-                        // Section header → use stronger style
-                        ui.strong(comment);
-                    } else {
-                        // Regular comment
-                        ui.label(comment);
+            // Section header — only when section name changes
+            if field.section != last_section {
+                if let Some(ref sec) = field.section {
+                    ui.add_space(12.0);
+                    ui.strong(sec);
+                    if let Some(ref desc) = field.section_desc {
+                        ui.label(egui::RichText::new(desc).weak());
                     }
+                    ui.separator();
+                    ui.add_space(4.0);
                 }
-                ui.add_space(4.0);
+                last_section = field.section.clone();
             }
 
-            // Render input field
-            let input = MaterialInput::outlined(&mut field.value).label(&field.key);
-            ui.add(input);
+            // Non-annotation comments (strips @control / @section / @desc lines)
+            for comment in field.display_comments() {
+                if comment.contains("====") || comment.contains("----") {
+                    ui.strong(comment);
+                } else {
+                    ui.label(egui::RichText::new(comment).weak());
+                }
+            }
+
+            let control = field.control.clone();
+            let validate = field.validate.clone();
+            let error_msg = validate_field(&field.value, &validate);
+
+            match control {
+                ControlType::Textbox | ControlType::Password => {
+                    let is_pw = matches!(field.control, ControlType::Password)
+                        || field.key.to_uppercase().contains("PASSWORD")
+                        || matches!(validate, ValidateRule::Password { .. });
+                    let mut input = MaterialInput::outlined(&mut field.value)
+                        .label(&field.key)
+                        .password(is_pw);
+                    if let Some(ref msg) = error_msg {
+                        input = input.is_error(true).error_text(msg);
+                    }
+                    if let Some(ref hint) = field.description {
+                        input = input.helper_text(hint);
+                    }
+                    ui.add(input);
+                }
+                ControlType::Select { options } => {
+                    let mut sel: Option<usize> =
+                        options.iter().position(|o| o == &field.value);
+                    let mut s = select(&mut sel)
+                        .variant(SelectVariant::Outlined)
+                        .label(&field.key);
+                    for (i, opt) in options.iter().enumerate() {
+                        s = s.option(i, opt.as_str());
+                    }
+                    if let Some(ref hint) = field.description {
+                        s = s.helper_text(hint);
+                    }
+                    ui.add(s);
+                    if let Some(idx) = sel {
+                        if idx < options.len() {
+                            field.value = options[idx].clone();
+                        }
+                    }
+                }
+                ControlType::Multiselect { options } => {
+                    ui.strong(&field.key);
+                    if let Some(ref hint) = field.description {
+                        ui.label(egui::RichText::new(hint).weak());
+                    }
+                    let current: std::collections::HashSet<String> = field
+                        .value
+                        .split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect();
+                    let mut bools: Vec<bool> =
+                        options.iter().map(|o| current.contains(o)).collect();
+                    let mut changed = false;
+                    ui.horizontal_wrapped(|ui| {
+                        for (i, opt) in options.iter().enumerate() {
+                            if ui.add(filter_chip(opt, &mut bools[i])).changed() {
+                                changed = true;
+                            }
+                        }
+                    });
+                    if changed {
+                        let selected: Vec<&str> = options
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, _)| bools[*i])
+                            .map(|(_, o)| o.as_str())
+                            .collect();
+                        field.value = selected.join(",");
+                    }
+                }
+                ControlType::Multiline => {
+                    ui.strong(&field.key);
+                    if let Some(ref hint) = field.description {
+                        ui.label(egui::RichText::new(hint).weak());
+                    }
+                    ui.add(
+                        egui::TextEdit::multiline(&mut field.value)
+                            .desired_width(ui.available_width() - 20.0)
+                            .desired_rows(3),
+                    );
+                }
+            }
+
             ui.add_space(8.0);
         }
 

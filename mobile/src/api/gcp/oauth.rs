@@ -22,6 +22,29 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 
+/// Token refresh error types
+#[derive(Debug, Clone)]
+pub enum TokenRefreshError {
+    /// Refresh token is invalid/expired - requires full re-authentication
+    InvalidGrant(String),
+    /// Network error - retry may succeed
+    NetworkError(String),
+    /// Other error (parsing, validation, etc.)
+    Other(String),
+}
+
+impl std::fmt::Display for TokenRefreshError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidGrant(msg) => write!(f, "Invalid grant (re-auth required): {}", msg),
+            Self::NetworkError(msg) => write!(f, "Network error: {}", msg),
+            Self::Other(msg) => write!(f, "Token refresh error: {}", msg),
+        }
+    }
+}
+
+impl std::error::Error for TokenRefreshError {}
+
 /// Required GCP OAuth scopes (from Outline-apps)
 const GCP_SCOPES: &[&str] = &[
     "https://www.googleapis.com/auth/userinfo.email", // ✅ Safe - just email
@@ -405,24 +428,33 @@ fn send_error_response(stream: &mut TcpStream, error_msg: &str) -> Result<()> {
 }
 
 /// Helper to refresh access token from refresh token
+///
+/// Returns `TokenRefreshError::InvalidGrant` when refresh_token is expired/revoked
+/// (requires full re-authentication). Returns other errors for transient failures.
 pub fn refresh_access_token(
     client_id: &str,
     client_secret: &str,
     refresh_token: &str,
-) -> Result<OAuthResult> {
+) -> Result<OAuthResult, TokenRefreshError> {
     // Validate inputs
     if client_id.is_empty() {
         dure_error!("OAuth client_id is empty - check GOOGLE_OAUTH_CLIENT_ID environment variable");
-        return Err(anyhow::anyhow!("OAuth client_id is not configured"));
+        return Err(TokenRefreshError::Other(
+            "OAuth client_id is not configured".to_string(),
+        ));
     }
     if client_secret.is_empty() {
         dure_error!(
             "OAuth client_secret is empty - check GOOGLE_OAUTH_CLIENT_SECRET environment variable"
         );
-        return Err(anyhow::anyhow!("OAuth client_secret is not configured"));
+        return Err(TokenRefreshError::Other(
+            "OAuth client_secret is not configured".to_string(),
+        ));
     }
     if refresh_token.is_empty() {
-        return Err(anyhow::anyhow!("Refresh token is empty"));
+        return Err(TokenRefreshError::Other(
+            "Refresh token is empty".to_string(),
+        ));
     }
 
     dure_debug!(
@@ -452,14 +484,22 @@ pub fn refresh_access_token(
         Err(ureq::Error::Status(code, resp)) => {
             let error_text = resp.into_string().unwrap_or_default();
             dure_error!("Token refresh failed with status {}: {}", code, error_text);
-            return Err(anyhow::anyhow!(
+
+            // Detect invalid_grant error (refresh token expired/revoked)
+            if code == 400 && error_text.contains("invalid_grant") {
+                return Err(TokenRefreshError::InvalidGrant(error_text));
+            }
+
+            return Err(TokenRefreshError::Other(format!(
                 "Token refresh failed (HTTP {}): {}",
-                code,
-                error_text
-            ));
+                code, error_text
+            )));
         }
         Err(e) => {
-            return Err(anyhow::anyhow!("Network error during token refresh: {}", e));
+            return Err(TokenRefreshError::NetworkError(format!(
+                "Network error during token refresh: {}",
+                e
+            )));
         }
     };
 
@@ -467,12 +507,15 @@ pub fn refresh_access_token(
         let status = response.status();
         let error_text = response.into_string().unwrap_or_default();
         dure_error!("Unexpected status {}: {}", status, error_text);
-        return Err(anyhow::anyhow!("Token refresh failed: {}", error_text));
+        return Err(TokenRefreshError::Other(format!(
+            "Token refresh failed: {}",
+            error_text
+        )));
     }
 
-    let token_response: TokenResponse = response
-        .into_json()
-        .context("Failed to parse token response")?;
+    let token_response: TokenResponse = response.into_json().map_err(|e| {
+        TokenRefreshError::Other(format!("Failed to parse token response: {}", e))
+    })?;
 
     let expires_at = chrono::Utc::now().timestamp() as u64 + token_response.expires_in;
 
@@ -527,5 +570,40 @@ mod tests {
         assert!(url.contains("state=test_state"));
         assert!(url.contains("access_type=offline"));
         assert!(url.contains("prompt=consent"));
+    }
+
+    #[test]
+    fn test_token_refresh_error_display() {
+        let invalid_grant = TokenRefreshError::InvalidGrant("Token expired".to_string());
+        let network_error = TokenRefreshError::NetworkError("Connection failed".to_string());
+        let other_error = TokenRefreshError::Other("Parse error".to_string());
+
+        assert!(invalid_grant.to_string().contains("re-auth required"));
+        assert!(network_error.to_string().contains("Network error"));
+        assert!(other_error.to_string().contains("Token refresh error"));
+    }
+
+    #[test]
+    fn test_refresh_access_token_empty_client_id() {
+        let result = refresh_access_token("", "secret", "token");
+        assert!(result.is_err());
+        match result {
+            Err(TokenRefreshError::Other(msg)) => {
+                assert!(msg.contains("client_id"));
+            }
+            _ => panic!("Expected TokenRefreshError::Other"),
+        }
+    }
+
+    #[test]
+    fn test_refresh_access_token_empty_refresh_token() {
+        let result = refresh_access_token("client_id", "secret", "");
+        assert!(result.is_err());
+        match result {
+            Err(TokenRefreshError::Other(msg)) => {
+                assert!(msg.contains("empty"));
+            }
+            _ => panic!("Expected TokenRefreshError::Other"),
+        }
     }
 }

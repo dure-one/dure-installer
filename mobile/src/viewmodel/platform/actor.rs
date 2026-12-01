@@ -1991,6 +1991,7 @@ impl PlatformActor {
                     cached_ssh_connection_success: None,
                     cached_ssh_connection_message: None,
                     bound_domain: None,
+                    needs_reauth: Some(false),
                 };
 
                 // Add to config
@@ -2325,6 +2326,7 @@ impl PlatformActor {
                             // Update platform config with new token
                             platform.gcp_oauth_access_token = Some(oauth_result.access_token.clone());
                             platform.gcp_oauth_token_expiry = Some(oauth_result.expires_at as i64);
+                            platform.needs_reauth = Some(false); // Clear flag on successful refresh
                             // Keep the existing refresh token (it doesn't change)
 
                             // Save config
@@ -2334,22 +2336,21 @@ impl PlatformActor {
                             Ok((oauth_result.access_token, config_path))
                         }
                         Err(e) => {
+                            use crate::api::gcp::oauth::TokenRefreshError;
+
                             // Check if the error is due to expired/revoked refresh token
-                            let error_msg = e.to_string();
-                            if error_msg.contains("invalid_grant") || error_msg.contains("Token has been expired or revoked") {
-                                dure_error!("Refresh token has expired or been revoked. Clearing tokens...");
+                            if matches!(e, TokenRefreshError::InvalidGrant(_)) {
+                                dure_error!("Refresh token has expired or been revoked. Setting needs_reauth flag...");
 
-                                // Clear the invalid tokens
-                                platform.gcp_oauth_access_token = None;
-                                platform.gcp_oauth_refresh_token = None;
-                                platform.gcp_oauth_token_expiry = None;
+                                // Set needs_reauth flag
+                                platform.needs_reauth = Some(true);
 
-                                // Save config with cleared tokens
+                                // Save config with needs_reauth flag
                                 config.save(&config_path)?;
 
                                 return Err(anyhow::anyhow!(
-                                    "Your Google Cloud authentication has expired. Please reconnect your Google account:\n\
-                                     1. Click the 'Connect' button in the Platform tab\n\
+                                    "Your Google Cloud authentication has expired. Please re-authenticate:\n\
+                                     1. Click the 'Re-auth' button in the Platform tab\n\
                                      2. Sign in with Google again\n\
                                      3. Grant permissions to Dure\n\n\
                                      This happens when refresh tokens expire after 6 months of inactivity or are revoked."
@@ -2357,7 +2358,7 @@ impl PlatformActor {
                             }
 
                             // Other refresh errors - propagate as-is
-                            Err(e)
+                            Err(anyhow::anyhow!("Token refresh failed: {}", e))
                         }
                     }
                 } else {
@@ -2416,6 +2417,7 @@ impl PlatformActor {
                             // Update platform config with new token
                             platform.gcp_oauth_access_token = Some(oauth_result.access_token.clone());
                             platform.gcp_oauth_token_expiry = Some(oauth_result.expires_at as i64);
+                            platform.needs_reauth = Some(false); // Clear flag on successful refresh
                             // Keep the existing refresh token (it doesn't change)
 
                             // Save config
@@ -2425,22 +2427,21 @@ impl PlatformActor {
                             Ok((oauth_result.access_token, config_path))
                         }
                         Err(e) => {
+                            use crate::api::gcp::oauth::TokenRefreshError;
+
                             // Check if the error is due to expired/revoked refresh token
-                            let error_msg = e.to_string();
-                            if error_msg.contains("invalid_grant") || error_msg.contains("Token has been expired or revoked") {
-                                dure_error!("Refresh token has expired or been revoked. Clearing tokens...");
+                            if matches!(e, TokenRefreshError::InvalidGrant(_)) {
+                                dure_error!("Refresh token has expired or been revoked. Setting needs_reauth flag...");
 
-                                // Clear the invalid tokens
-                                platform.gcp_oauth_access_token = None;
-                                platform.gcp_oauth_refresh_token = None;
-                                platform.gcp_oauth_token_expiry = None;
+                                // Set needs_reauth flag
+                                platform.needs_reauth = Some(true);
 
-                                // Save config with cleared tokens
+                                // Save config with needs_reauth flag
                                 config.save(&config_path)?;
 
                                 return Err(anyhow::anyhow!(
-                                    "Your Google Cloud authentication has expired. Please reconnect your Google account:\n\
-                                     1. Click the 'Connect' button in the Platform tab\n\
+                                    "Your Google Cloud authentication has expired. Please re-authenticate:\n\
+                                     1. Click the 'Re-auth' button in the Platform tab\n\
                                      2. Sign in with Google again\n\
                                      3. Grant permissions to Dure\n\n\
                                      This happens when refresh tokens expire after 6 months of inactivity or are revoked."
@@ -2448,7 +2449,7 @@ impl PlatformActor {
                             }
 
                             // Other refresh errors - propagate as-is
-                            Err(e)
+                            Err(anyhow::anyhow!("Token refresh failed: {}", e))
                         }
                     }
                 } else {

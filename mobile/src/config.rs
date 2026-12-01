@@ -70,6 +70,10 @@ pub struct CloudPlatformConfig {
     // DNS wizard domain binding
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bound_domain: Option<String>,
+
+    // Re-authentication requirement flag (set when refresh_token is invalid/expired)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs_reauth: Option<bool>,
 }
 
 /// Platform configuration (deprecated, use platforms list)

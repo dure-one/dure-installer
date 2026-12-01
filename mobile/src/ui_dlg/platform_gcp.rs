@@ -156,6 +156,10 @@ pub struct GcpWizard {
     #[cfg_attr(feature = "serde", serde(skip))]
     progress_log: Vec<String>,
 
+    /// Re-authentication mode flag (skip project selection, use existing project_id)
+    #[cfg_attr(feature = "serde", serde(default))]
+    re_auth_mode: bool,
+
     /// Show wizard dialog
     show: bool,
 
@@ -256,6 +260,7 @@ impl Default for GcpWizard {
             selected_ip_option: IpOption::Ephemeral,
             last_fetched_region: None,
             profile_kdbx_handle: None,
+            re_auth_mode: false,
         }
     }
 }
@@ -282,6 +287,19 @@ impl GcpWizard {
             oauth_result: Some(oauth_result),
             skip_account_project_steps: true,
             state: WizardState::ConfigureServer,
+            ..Default::default()
+        }
+    }
+
+    /// Create wizard in re-authentication mode
+    /// Skips project selection, goes directly to OAuth with existing project_id
+    pub fn new_reauth(profile_name: String, project_id: String) -> Self {
+        dure_info!("Creating GCP wizard in re-auth mode for project: {}", project_id);
+        Self {
+            platform_name: project_id.clone(),
+            selected_project_id: project_id,
+            state: WizardState::ConnectAccount,
+            re_auth_mode: true,
             ..Default::default()
         }
     }
@@ -1725,16 +1743,23 @@ impl GcpWizard {
     }
 
     fn refresh_token_sync(&self, refresh_token: &str) -> Result<OAuthResult, String> {
-        use crate::api::gcp::oauth::{self, OAuthHandler};
+        use crate::api::gcp::oauth::{self, OAuthHandler, TokenRefreshError};
 
         // Use embedded OAuth credentials
         let handler = OAuthHandler::default();
-        let oauth_result = oauth::refresh_access_token(
+        let oauth_result = match oauth::refresh_access_token(
             handler.client_id(),
             handler.client_secret(),
             refresh_token,
-        )
-        .map_err(|e| format!("Failed to refresh token: {}", e))?;
+        ) {
+            Ok(result) => result,
+            Err(TokenRefreshError::InvalidGrant(msg)) => {
+                return Err(format!("Re-authentication required: {}", msg));
+            }
+            Err(e) => {
+                return Err(format!("Failed to refresh token: {}", e));
+            }
+        };
 
         // Update config with new token
         if let Ok((mut app_config, config_path)) = self.load_config_file() {
@@ -1745,6 +1770,7 @@ impl GcpWizard {
             {
                 platform.gcp_oauth_access_token = Some(oauth_result.access_token.clone());
                 platform.gcp_oauth_token_expiry = Some(oauth_result.expires_at as i64);
+                platform.needs_reauth = Some(false); // Clear flag on successful refresh
 
                 // Save config
                 app_config
