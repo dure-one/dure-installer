@@ -39,6 +39,17 @@ fn parse_prosody_admins(value: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Returns (env_prefix, file_flags) for a given image_tag.
+/// Both are empty strings for "latest".
+fn compose_prefix(image_tag: &str) -> anyhow::Result<(&'static str, &'static str)> {
+    match image_tag {
+        "latest" => Ok(("", "")),
+        "test" => Ok(("MYCART_IMAGE_TAG=test ", "-f docker-compose.yml ")),
+        "dev" => Ok(("", "-f docker-compose.yml -f docker-compose.dev.yml ")),
+        _ => Err(anyhow::anyhow!("Invalid image tag: {}", image_tag)),
+    }
+}
+
 /// Container status from docker compose ps
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct DureContainer {
@@ -341,19 +352,33 @@ pub async fn install_dure_with_config(
         }
     }
 
-    // Run docker compose with appropriate flags (capture stderr)
-    progress.push(format!("Starting services with {} image...", image_tag));
-    let compose_cmd = match image_tag {
-        "latest" => "cd /srv/dure-mycart/prosody-mycart-stack && docker compose up -d 2>&1",
-        "test" => "cd /srv/dure-mycart/prosody-mycart-stack && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml up -d 2>&1",
-        "dev" => "cd /srv/dure-mycart/prosody-mycart-stack && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d 2>&1",
-        _ => return Err(anyhow::anyhow!("Invalid image tag: {}", image_tag)),
-    };
+    let (env_pfx, file_flags) = compose_prefix(image_tag)?;
+    let base = "cd /srv/dure-mycart/prosody-mycart-stack";
 
-    match ssh::execute_command(host_config, compose_cmd, profile_keyring).await {
+    // Stop existing containers (non-fatal on fresh install)
+    progress.push("Stopping existing containers...".to_string());
+    let down_cmd = format!("{} && {}docker compose {}down 2>&1", base, env_pfx, file_flags);
+    match ssh::execute_command(host_config, &down_cmd, profile_keyring).await {
+        Ok(o) => {
+            dure_info!("compose down: {}", o.trim());
+            progress.push("✓ Containers stopped".to_string());
+        }
+        Err(e) => {
+            dure_info!("compose down skipped (no containers running): {}", e);
+            progress.push("ℹ No running containers to stop".to_string());
+        }
+    }
+
+    // Start with forced image pull
+    progress.push(format!("Starting services with {} image (pulling latest)...", image_tag));
+    let up_cmd = format!(
+        "{} && {}docker compose {}up -d --pull always 2>&1",
+        base, env_pfx, file_flags
+    );
+
+    match ssh::execute_command(host_config, &up_cmd, profile_keyring).await {
         Ok(output) => {
             let output_trimmed = output.trim();
-            // Check for common error indicators in output even if command succeeded
             if output_trimmed.contains("Error") || output_trimmed.contains("error") {
                 let err_msg = format!("Docker compose failed: {}", output_trimmed);
                 progress.push(format!("✗ {}", err_msg));
@@ -903,5 +928,35 @@ mod tests {
             heredoc.starts_with("cat > /srv/dure-mycart/prosody-mycart-stack/.env << 'ENVEOF'\n")
         );
         assert!(heredoc.ends_with("\nENVEOF"));
+    }
+
+    #[test]
+    fn test_compose_prefix_latest() {
+        let (env, files) = compose_prefix("latest").unwrap();
+        let down = format!("cd /x && {}docker compose {}down", env, files);
+        let up = format!("cd /x && {}docker compose {}up -d --pull always", env, files);
+        assert_eq!(down, "cd /x && docker compose down");
+        assert_eq!(up, "cd /x && docker compose up -d --pull always");
+    }
+
+    #[test]
+    fn test_compose_prefix_test() {
+        let (env, files) = compose_prefix("test").unwrap();
+        let down = format!("cd /x && {}docker compose {}down", env, files);
+        let up = format!("cd /x && {}docker compose {}up -d --pull always", env, files);
+        assert_eq!(down, "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml down");
+        assert_eq!(up, "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml up -d --pull always");
+    }
+
+    #[test]
+    fn test_compose_prefix_dev() {
+        let (env, files) = compose_prefix("dev").unwrap();
+        let up = format!("cd /x && {}docker compose {}up -d --pull always", env, files);
+        assert_eq!(up, "cd /x && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --pull always");
+    }
+
+    #[test]
+    fn test_compose_prefix_invalid() {
+        assert!(compose_prefix("nightly").is_err());
     }
 }
