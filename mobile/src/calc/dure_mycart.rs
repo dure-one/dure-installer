@@ -355,6 +355,21 @@ pub async fn install_dure_with_config(
     let (env_pfx, file_flags) = compose_prefix(image_tag)?;
     let base = "cd /srv/dure-mycart/prosody-mycart-stack";
 
+    // Pull latest images (fatal — stop if registry unreachable)
+    progress.push(format!("Pulling latest {} images...", image_tag));
+    let pull_cmd = format!("{} && {}docker compose {}pull 2>&1", base, env_pfx, file_flags);
+    match ssh::execute_command(host_config, &pull_cmd, profile_keyring).await {
+        Ok(o) => {
+            dure_info!("compose pull: {}", o.trim());
+            progress.push("✓ Images pulled".to_string());
+        }
+        Err(e) => {
+            let err_msg = format!("Failed to pull images: {}", e);
+            progress.push(format!("✗ {}", err_msg));
+            return Err(anyhow::anyhow!(err_msg));
+        }
+    }
+
     // Stop existing containers (non-fatal on fresh install)
     progress.push("Stopping existing containers...".to_string());
     let down_cmd = format!("{} && {}docker compose {}down 2>&1", base, env_pfx, file_flags);
@@ -369,12 +384,9 @@ pub async fn install_dure_with_config(
         }
     }
 
-    // Start with forced image pull
-    progress.push(format!("Starting services with {} image (pulling latest)...", image_tag));
-    let up_cmd = format!(
-        "{} && {}docker compose {}up -d --pull always 2>&1",
-        base, env_pfx, file_flags
-    );
+    // Start services (images already pulled above)
+    progress.push(format!("Starting {} services...", image_tag));
+    let up_cmd = format!("{} && {}docker compose {}up -d 2>&1", base, env_pfx, file_flags);
 
     match ssh::execute_command(host_config, &up_cmd, profile_keyring).await {
         Ok(output) => {
@@ -945,26 +957,30 @@ mod tests {
     #[test]
     fn test_compose_prefix_latest() {
         let (env, files) = compose_prefix("latest").unwrap();
+        let pull = format!("cd /x && {}docker compose {}pull", env, files);
         let down = format!("cd /x && {}docker compose {}down", env, files);
-        let up = format!("cd /x && {}docker compose {}up -d --pull always", env, files);
+        let up   = format!("cd /x && {}docker compose {}up -d", env, files);
+        assert_eq!(pull, "cd /x && docker compose pull");
         assert_eq!(down, "cd /x && docker compose down");
-        assert_eq!(up, "cd /x && docker compose up -d --pull always");
+        assert_eq!(up,   "cd /x && docker compose up -d");
     }
 
     #[test]
     fn test_compose_prefix_test() {
         let (env, files) = compose_prefix("test").unwrap();
+        let pull = format!("cd /x && {}docker compose {}pull", env, files);
         let down = format!("cd /x && {}docker compose {}down", env, files);
-        let up = format!("cd /x && {}docker compose {}up -d --pull always", env, files);
+        let up   = format!("cd /x && {}docker compose {}up -d", env, files);
+        assert_eq!(pull, "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml pull");
         assert_eq!(down, "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml down");
-        assert_eq!(up, "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml up -d --pull always");
+        assert_eq!(up,   "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml up -d");
     }
 
     #[test]
     fn test_compose_prefix_dev() {
         let (env, files) = compose_prefix("dev").unwrap();
-        let up = format!("cd /x && {}docker compose {}up -d --pull always", env, files);
-        assert_eq!(up, "cd /x && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --pull always");
+        let up = format!("cd /x && {}docker compose {}up -d", env, files);
+        assert_eq!(up, "cd /x && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d");
     }
 
     #[test]
