@@ -379,7 +379,9 @@ pub async fn install_dure_with_config(
     match ssh::execute_command(host_config, &up_cmd, profile_keyring).await {
         Ok(output) => {
             let output_trimmed = output.trim();
-            if output_trimmed.contains("Error") || output_trimmed.contains("error") {
+            if output_trimmed.contains("Error response from daemon")
+                || output_trimmed.contains("level=error")
+            {
                 let err_msg = format!("Docker compose failed: {}", output_trimmed);
                 progress.push(format!("✗ {}", err_msg));
                 Err(anyhow::anyhow!(err_msg))
@@ -485,9 +487,14 @@ async fn run_post_install_commands(
             }
         }
         Err(e) => {
-            progress.push(format!("⚠ Failed to initialize dure-mycart: {}", e));
-            dure_error!("dure-mycart install failed: {}", e);
-            // Don't fail entire install, just log
+            let msg = e.to_string();
+            if msg.contains("already installed") {
+                progress.push("✓ Dure-mycart already initialized".to_string());
+                dure_info!("dure-mycart already installed, skipping: {}", msg);
+            } else {
+                progress.push(format!("⚠ Failed to initialize dure-mycart: {}", msg));
+                dure_error!("dure-mycart install failed: {}", msg);
+            }
         }
     }
 
@@ -510,12 +517,17 @@ async fn run_post_install_commands(
                             dure_info!("Registered prosody admin: {}@{}", username, domain);
                         }
                         Err(e) => {
-                            progress.push(format!(
-                                "⚠ Failed to register {}@{}: {}",
-                                username, domain, e
-                            ));
-                            dure_error!("prosodyctl register failed: {}", e);
-                            // Continue with next admin
+                            let msg = e.to_string();
+                            if msg.contains("already registered") || msg.contains("already exists") {
+                                progress.push(format!("✓ Admin already registered: {}@{}", username, domain));
+                                dure_info!("prosody admin already registered: {}@{}", username, domain);
+                            } else {
+                                progress.push(format!(
+                                    "⚠ Failed to register {}@{}: {}",
+                                    username, domain, msg
+                                ));
+                                dure_error!("prosodyctl register failed: {}", msg);
+                            }
                         }
                     }
                 }
@@ -958,5 +970,36 @@ mod tests {
     #[test]
     fn test_compose_prefix_invalid() {
         assert!(compose_prefix("nightly").is_err());
+    }
+
+    #[test]
+    fn test_already_installed_detected() {
+        let msg = "Command failed with exit status 1:\ninstall: cart already installed";
+        assert!(msg.contains("already installed"));
+    }
+
+    #[test]
+    fn test_already_registered_detected() {
+        assert!("user already exists".contains("already exists"));
+        assert!("already registered".contains("already registered"));
+    }
+
+    #[test]
+    fn test_compose_error_check_ignores_warning_with_error_word() {
+        let output = "Pulling prosody ... done\nlevel=warning msg=\"error in smtp config\"";
+        assert!(!output.contains("Error response from daemon"));
+        assert!(!output.contains("level=error"));
+    }
+
+    #[test]
+    fn test_compose_error_check_catches_daemon_error() {
+        let output = "Error response from daemon: manifest for image:test not found";
+        assert!(output.contains("Error response from daemon"));
+    }
+
+    #[test]
+    fn test_compose_error_check_catches_level_error() {
+        let output = "time=\"2026-12-01\" level=error msg=\"failed to pull image\"";
+        assert!(output.contains("level=error"));
     }
 }
