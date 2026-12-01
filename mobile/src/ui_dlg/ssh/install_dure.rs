@@ -7,7 +7,9 @@ use crate::{dure_debug, dure_error, dure_info};
 use eframe::egui;
 use egui_i18n::tr;
 use crate::calc::env_parser::{validate_field, ControlType, ValidateRule};
-use egui_material3::{dialog, filter_chip, select, MaterialButton, MaterialInput, SelectVariant};
+use egui_material3::{
+    dialog, filter_chip, select, MaterialButton, MaterialInput, MaterialSwitch, SelectVariant,
+};
 use std::cell::Cell;
 
 /// Install Dure wizard dialog
@@ -486,7 +488,24 @@ impl InstallDure {
 
             let control = field.control.clone();
             let validate = field.validate.clone();
-            let error_msg = validate_field(&field.value, &validate);
+            let error_msg = if field.enabled {
+                validate_field(&field.value, &validate)
+            } else {
+                None
+            };
+
+            // Compact toggle for optional/annotated fields
+            if field.description.is_some() || !field.enabled {
+                ui.horizontal(|ui| {
+                    ui.add(MaterialSwitch::new(&mut field.enabled));
+                    let label = if field.enabled {
+                        "enabled"
+                    } else {
+                        "commented out"
+                    };
+                    ui.label(egui::RichText::new(label).small().weak());
+                });
+            }
 
             match control {
                 ControlType::Textbox | ControlType::Password => {
@@ -495,7 +514,8 @@ impl InstallDure {
                         || matches!(validate, ValidateRule::Password { .. });
                     let mut input = MaterialInput::outlined(&mut field.value)
                         .label(&field.key)
-                        .password(is_pw);
+                        .password(is_pw)
+                        .enabled(field.enabled);
                     if let Some(ref msg) = error_msg {
                         input = input.is_error(true).error_text(msg);
                     }
@@ -509,7 +529,8 @@ impl InstallDure {
                         options.iter().position(|o| o == &field.value);
                     let mut s = select(&mut sel)
                         .variant(SelectVariant::Outlined)
-                        .label(&field.key);
+                        .label(&field.key)
+                        .enabled(field.enabled);
                     for (i, opt) in options.iter().enumerate() {
                         s = s.option(i, opt.as_str());
                     }
@@ -517,9 +538,11 @@ impl InstallDure {
                         s = s.helper_text(hint);
                     }
                     ui.add(s);
-                    if let Some(idx) = sel {
-                        if idx < options.len() {
-                            field.value = options[idx].clone();
+                    if field.enabled {
+                        if let Some(idx) = sel {
+                            if idx < options.len() {
+                                field.value = options[idx].clone();
+                            }
                         }
                     }
                 }
@@ -537,14 +560,17 @@ impl InstallDure {
                     let mut bools: Vec<bool> =
                         options.iter().map(|o| current.contains(o)).collect();
                     let mut changed = false;
-                    ui.horizontal_wrapped(|ui| {
-                        for (i, opt) in options.iter().enumerate() {
-                            if ui.add(filter_chip(opt, &mut bools[i])).changed() {
-                                changed = true;
+                    ui.scope(|ui| {
+                        ui.set_enabled(field.enabled);
+                        ui.horizontal_wrapped(|ui| {
+                            for (i, opt) in options.iter().enumerate() {
+                                if ui.add(filter_chip(opt, &mut bools[i])).changed() {
+                                    changed = true;
+                                }
                             }
-                        }
+                        });
                     });
-                    if changed {
+                    if changed && field.enabled {
                         let selected: Vec<&str> = options
                             .iter()
                             .enumerate()
@@ -559,7 +585,8 @@ impl InstallDure {
                     if let Some(ref hint) = field.description {
                         ui.label(egui::RichText::new(hint).weak());
                     }
-                    ui.add(
+                    ui.add_enabled(
+                        field.enabled,
                         egui::TextEdit::multiline(&mut field.value)
                             .desired_width(ui.available_width() - 20.0)
                             .desired_rows(3),

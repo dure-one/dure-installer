@@ -69,6 +69,14 @@ pub struct EnvField {
     /// Field description from @desc on the @control annotation line
     #[serde(default)]
     pub description: Option<String>,
+    /// Whether this field is active (true) or commented-out (false).
+    /// Defaults to true; set to false for fields parsed from `# KEY=value` lines.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl EnvField {
@@ -83,6 +91,7 @@ impl EnvField {
             control: ControlType::default(),
             validate: ValidateRule::default(),
             description: None,
+            enabled: true,
         }
     }
 
@@ -130,11 +139,11 @@ pub fn parse_env_file(content: &str) -> Vec<EnvField> {
 
         if trimmed.starts_with('#') {
             let comment_text = trimmed.trim_start_matches('#').trim();
-            pending_comments.push(comment_text.to_string());
 
             if let Some(rest) = comment_text.strip_prefix("@section:") {
                 current_section = Some(rest.trim().to_string());
                 current_section_desc = None;
+                pending_comments.push(comment_text.to_string());
             } else if comment_text.starts_with("@desc:") && !comment_text.contains("@control:") {
                 current_section_desc = Some(
                     comment_text
@@ -142,12 +151,39 @@ pub fn parse_env_file(content: &str) -> Vec<EnvField> {
                         .trim()
                         .to_string(),
                 );
+                pending_comments.push(comment_text.to_string());
             } else if comment_text.contains("@control:") {
                 let (ctrl, val, desc) = parse_annotation_comment(comment_text);
                 pending_control = ctrl;
                 pending_validate = val;
                 pending_field_desc = desc;
                 has_annotation = true;
+                pending_comments.push(comment_text.to_string());
+            } else if has_annotation {
+                // Check for a commented-out variable: `# KEY=value`
+                if let Some((k, v)) = comment_text.split_once('=') {
+                    let k = k.trim();
+                    if !k.is_empty() && k.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                        let field = EnvField {
+                            key: k.to_string(),
+                            value: strip_quotes(v.trim()).to_string(),
+                            comment: None,
+                            comments: std::mem::take(&mut pending_comments),
+                            section: current_section.clone(),
+                            section_desc: current_section_desc.take(),
+                            control: std::mem::take(&mut pending_control),
+                            validate: std::mem::take(&mut pending_validate),
+                            description: pending_field_desc.take(),
+                            enabled: false,
+                        };
+                        has_annotation = false;
+                        fields.push(field);
+                        continue;
+                    }
+                }
+                pending_comments.push(comment_text.to_string());
+            } else {
+                pending_comments.push(comment_text.to_string());
             }
             continue;
         }
@@ -171,6 +207,7 @@ pub fn parse_env_file(content: &str) -> Vec<EnvField> {
                 control: std::mem::take(&mut pending_control),
                 validate: std::mem::take(&mut pending_validate),
                 description: pending_field_desc.take(),
+                enabled: true,
             };
 
             has_annotation = false;
@@ -195,13 +232,17 @@ pub fn generate_env_file(fields: &[EnvField]) -> String {
         }
 
         let value = &field.value;
-        let needs_quotes =
-            value != value.trim() || value.starts_with('"') || value.starts_with('\'');
 
-        if needs_quotes {
-            output.push_str(&format!("{}=\"{}\"\n", field.key, value));
+        if !field.enabled {
+            output.push_str(&format!("# {}={}\n", field.key, value));
         } else {
-            output.push_str(&format!("{}={}\n", field.key, value));
+            let needs_quotes =
+                value != value.trim() || value.starts_with('"') || value.starts_with('\'');
+            if needs_quotes {
+                output.push_str(&format!("{}=\"{}\"\n", field.key, value));
+            } else {
+                output.push_str(&format!("{}={}\n", field.key, value));
+            }
         }
     }
 
@@ -678,5 +719,84 @@ DB_ADDRESS=localhost:5432
         let fields = parse_env_file(input);
         let output = generate_env_file(&fields);
         assert_eq!(output, input); // annotation comments round-trip unchanged
+    }
+
+    // --- enabled / commented-value tests ---
+
+    #[test]
+    fn test_enabled_default_true() {
+        let fields = parse_env_file("KEY=value\n");
+        assert!(fields[0].enabled);
+    }
+
+    #[test]
+    fn test_parse_commented_field_no_annotation_skipped() {
+        // Without @control, bare commented variable should NOT become a field
+        let fields = parse_env_file("# FAIL2BAN_MAX_RETRY=5\n");
+        assert!(fields.is_empty(), "bare # KEY=val without @control should not be parsed");
+    }
+
+    #[test]
+    fn test_parse_commented_field_with_annotation() {
+        let input = "# @control: textbox | @desc: Max retries\n# FAIL2BAN_MAX_RETRY=5\n";
+        let fields = parse_env_file(input);
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].key, "FAIL2BAN_MAX_RETRY");
+        assert_eq!(fields[0].value, "5");
+        assert!(!fields[0].enabled);
+        assert_eq!(fields[0].description, Some("Max retries".to_string()));
+    }
+
+    #[test]
+    fn test_parse_commented_field_time_value() {
+        let input = "# @control: textbox | @desc: Ban duration (default: 1h)\n# FAIL2BAN_BAN_TIME=1h\n";
+        let fields = parse_env_file(input);
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].value, "1h");
+        assert!(!fields[0].enabled);
+    }
+
+    #[test]
+    fn test_generate_disabled_field_outputs_comment() {
+        let mut field = EnvField::new("FAIL2BAN_BAN_TIME", "1h");
+        field.enabled = false;
+        let out = generate_env_file(&[field]);
+        assert!(out.contains("# FAIL2BAN_BAN_TIME=1h\n"));
+        assert!(!out.contains("\nFAIL2BAN_BAN_TIME=1h"));
+    }
+
+    #[test]
+    fn test_generate_enabled_field_unchanged() {
+        let field = EnvField::new("KEY", "val"); // enabled: true by default
+        let out = generate_env_file(&[field]);
+        assert!(out.contains("KEY=val\n"));
+    }
+
+    #[test]
+    fn test_roundtrip_commented_field() {
+        let input = "# @control: textbox | @desc: Ban duration\n# FAIL2BAN_BAN_TIME=1h\n";
+        let fields = parse_env_file(input);
+        let output = generate_env_file(&fields);
+        // Re-parsing the output should produce the same field with enabled=false
+        let fields2 = parse_env_file(&output);
+        assert_eq!(fields2.len(), 1);
+        assert_eq!(fields2[0].key, "FAIL2BAN_BAN_TIME");
+        assert_eq!(fields2[0].value, "1h");
+        assert!(!fields2[0].enabled);
+    }
+
+    #[test]
+    fn test_mixed_enabled_disabled_fields() {
+        let input = r#"# @control: textbox | @desc: Active value
+ACTIVE=yes
+# @control: textbox | @desc: Optional override
+# OPTIONAL=default
+"#;
+        let fields = parse_env_file(input);
+        assert_eq!(fields.len(), 2);
+        assert!(fields[0].enabled);
+        assert_eq!(fields[0].key, "ACTIVE");
+        assert!(!fields[1].enabled);
+        assert_eq!(fields[1].key, "OPTIONAL");
     }
 }
