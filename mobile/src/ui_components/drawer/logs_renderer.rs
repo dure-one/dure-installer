@@ -141,9 +141,17 @@ pub fn finish_log_fetch(ui: &Ui, key: &str, added: usize) {
     let state_id = Id::new(("drawer_log_state", key));
     ui.data_mut(|d| {
         if let Some(mut state) = d.get_temp::<LogViewState>(state_id) {
-            if let Some((LogRequest::Older(_), _)) = state.pending.take() {
-                state.exhausted = crate::calc::log_merge::is_exhausted(added);
-                state.reveal_older = added > 0;
+            match state.pending.take() {
+                Some((LogRequest::Older(_), _)) => {
+                    state.exhausted = crate::calc::log_merge::is_exhausted(added);
+                    state.reveal_older = added > 0;
+                }
+                // Count the 5s from when the answer arrived, not from when it was
+                // asked: a slow remote would otherwise be re-polled back to back.
+                Some((LogRequest::Latest(_), _)) => {
+                    state.last_refresh = Some(std::time::Instant::now());
+                }
+                None => {}
             }
             d.insert_temp(state_id, state);
         }
