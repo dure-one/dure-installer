@@ -67,6 +67,7 @@ pub struct MycartRow {
 #[derive(Debug, Clone)]
 enum MycartAction {
     OpenDrawer(String), // site_address
+    Refresh(String),    // site_address
     Delete(String),     // site_address
     LoadStats(String),  // site_address
     LoadLogs(String),   // site_address
@@ -161,8 +162,15 @@ fn render_operations_column(
         let overlay_pos = ui.cursor().min;
         let column_width = ui.available_width();
 
-        // Row 1: Crontab and Delete
+        // Row 1: Refresh, Crontab and Delete
         ui.horizontal(|ui| {
+            if ui
+                .add(MaterialButton::outlined(&tr!("mycart-button-refresh")).small())
+                .clicked()
+            {
+                *action_trigger = Some(MycartAction::Refresh(row.site_address.clone()));
+            }
+
             if ui
                 .add(MaterialButton::outlined(&tr!("mycart-button-crontab")).small())
                 .clicked()
@@ -376,14 +384,6 @@ impl MycartTab {
                 let mut dialog = AddMycartDialog::new();
                 dialog.open();
                 self.add_dialog = Some(dialog);
-            }
-
-            if ui
-                .add(MaterialButton::outlined(tr!("mycart-button-refresh")))
-                .clicked()
-            {
-                self.loaded = false;
-                self.load_error = None;
             }
         });
         ui.add_space(8.0);
@@ -1128,6 +1128,10 @@ impl MycartTab {
                         dure_error!("LoadCrontab: no config_path available");
                     }
                 }
+            }
+            MycartAction::Refresh(_site) => {
+                self.loaded = false;
+                self.load_error = None;
             }
             MycartAction::Delete(site) => {
                 #[cfg(not(target_arch = "wasm32"))]

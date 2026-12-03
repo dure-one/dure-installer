@@ -70,117 +70,93 @@ impl BillingDialog {
                     error.contains("was not found") || error.contains("Not found");
 
                 if is_table_not_found {
-                    ui.colored_label(
-                        egui::Color32::from_rgb(255, 193, 7),
-                        "⚠️ Billing Export Not Configured",
-                    );
+                    ui.label("Billing Export Not Configured");
                     ui.add_space(4.0);
                     ui.label(tr!("platform-billing-no-table"));
                 } else {
-                    ui.colored_label(
-                        egui_material3::theme::get_global_color("error"),
-                        tr!("platform-billing-error"),
-                    );
+                    ui.label(tr!("platform-billing-error"));
                     ui.add_space(4.0);
                     ui.label(error);
                 }
                 ui.add_space(16.0);
 
-                ui.label(tr!("platform-billing-help"));
-                ui.label("1. Go to GCP Console → Billing → Billing export");
-                ui.label("2. Select 'Detailed cost data' tab");
-                ui.label("3. Select or create a BigQuery dataset");
-                ui.label("4. Wait a few hours for data to populate");
+                Self::show_bigquery_export_instructions(ui);
             } else if let Some(records) = &self.data {
                 if records.is_empty() {
                     ui.label(tr!("platform-billing-no-data"));
                     ui.add_space(8.0);
                     ui.label("This could mean:");
-                    ui.label("• Billing export is not configured");
-                    ui.label("• No costs have been incurred yet this month");
-                    ui.label("• Data is still being processed (can take up to 5 days)");
+                    ui.label("  Billing export is not configured");
+                    ui.label("  No costs have been incurred yet this month");
+                    ui.label("  Data is still being processed (can take up to 5 days)");
+                    ui.add_space(16.0);
+                    Self::show_bigquery_export_instructions(ui);
                 } else {
                     ui.label(tr!("platform-billing-monthly-total", {count: records.len()}));
                     ui.add_space(8.0);
 
                     for record in records {
-                        ui.group(|ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(format!("📅 {} ({})", record.month, record.currency));
+                        ui.horizontal(|ui| {
+                            ui.label(format!("{} ({})", record.month, record.currency));
 
-                                let format_currency = |amount: f64, currency: &str| -> String {
-                                    let uses_decimals = match currency {
-                                        "KRW" | "JPY" | "VND" | "IDR" => false,
-                                        _ => true,
-                                    };
-
-                                    let symbol = match currency {
-                                        "USD" => "$",
-                                        "EUR" => "€",
-                                        "GBP" => "£",
-                                        "JPY" => "¥",
-                                        "KRW" => "₩",
-                                        "CNY" => "¥",
-                                        "INR" => "₹",
-                                        "AUD" => "A$",
-                                        "CAD" => "C$",
-                                        "SGD" => "S$",
-                                        "HKD" => "HK$",
-                                        "TWD" => "NT$",
-                                        "THB" => "฿",
-                                        "VND" => "₫",
-                                        "IDR" => "Rp",
-                                        "BRL" => "R$",
-                                        _ => currency,
-                                    };
-
-                                    if uses_decimals {
-                                        format!("{}{:.2}", symbol, amount)
-                                    } else {
-                                        let int_amount = amount as i64;
-                                        let abs_amount = int_amount.abs();
-                                        let formatted = abs_amount
-                                            .to_string()
-                                            .as_bytes()
-                                            .rchunks(3)
-                                            .rev()
-                                            .map(std::str::from_utf8)
-                                            .collect::<Result<Vec<&str>, _>>()
-                                            .unwrap()
-                                            .join(",");
-                                        if int_amount < 0 {
-                                            format!("-{}{}", symbol, formatted)
-                                        } else {
-                                            format!("{}{}", symbol, formatted)
-                                        }
-                                    }
+                            let format_currency = |amount: f64, currency: &str| -> String {
+                                let uses_decimals = match currency {
+                                    "KRW" | "JPY" | "VND" | "IDR" => false,
+                                    _ => true,
                                 };
 
-                                let (color, text) = if record.total_net_cost < 0.0 {
-                                    (
-                                        egui::Color32::from_rgb(76, 175, 80),
-                                        format!(
-                                            "{} (credit)",
-                                            format_currency(
-                                                record.total_net_cost,
-                                                &record.currency
-                                            )
-                                        ),
-                                    )
-                                } else if record.total_net_cost == 0.0 {
-                                    (
-                                        egui_material3::theme::get_global_color("onSurfaceVariant"),
-                                        format_currency(0.0, &record.currency),
-                                    )
+                                let symbol = match currency {
+                                    "USD" => "$",
+                                    "EUR" => "€",
+                                    "GBP" => "£",
+                                    "JPY" => "¥",
+                                    "KRW" => "₩",
+                                    "CNY" => "¥",
+                                    "INR" => "₹",
+                                    "AUD" => "A$",
+                                    "CAD" => "C$",
+                                    "SGD" => "S$",
+                                    "HKD" => "HK$",
+                                    "TWD" => "NT$",
+                                    "THB" => "฿",
+                                    "VND" => "₫",
+                                    "IDR" => "Rp",
+                                    "BRL" => "R$",
+                                    _ => currency,
+                                };
+
+                                if uses_decimals {
+                                    format!("{}{:.2}", symbol, amount)
                                 } else {
-                                    (
-                                        egui_material3::theme::get_global_color("error"),
-                                        format_currency(record.total_net_cost, &record.currency),
-                                    )
-                                };
+                                    let int_amount = amount as i64;
+                                    let abs_amount = int_amount.abs();
+                                    let formatted = abs_amount
+                                        .to_string()
+                                        .as_bytes()
+                                        .rchunks(3)
+                                        .rev()
+                                        .map(std::str::from_utf8)
+                                        .collect::<Result<Vec<&str>, _>>()
+                                        .unwrap()
+                                        .join(",");
+                                    if int_amount < 0 {
+                                        format!("-{}{}", symbol, formatted)
+                                    } else {
+                                        format!("{}{}", symbol, formatted)
+                                    }
+                                }
+                            };
 
-                                ui.colored_label(color, text);
-                            });
+                            let text = if record.total_net_cost < 0.0 {
+                                format!(
+                                    "{} (credit)",
+                                    format_currency(record.total_net_cost, &record.currency)
+                                )
+                            } else {
+                                format_currency(record.total_net_cost, &record.currency)
+                            };
+
+                            ui.label(text);
                         });
                         ui.add_space(4.0);
                     }
@@ -203,5 +179,25 @@ impl BillingDialog {
         } else {
             BillingAction::None
         }
+    }
+
+    fn show_bigquery_export_instructions(ui: &mut egui::Ui) {
+        ui.label("To enable Standard usage cost export in Google Cloud, open Billing export in the Google Cloud console, select Edit settings next to Standard usage cost, and choose a BigQuery project and dataset to save. See the Google Cloud Billing Export guide for full setup details.");
+        ui.add_space(8.0);
+        ui.label("Steps to Enable");
+        ui.add_space(4.0);
+        ui.label("1. Open the navigation menu in the Google Cloud console and select Billing.");
+        ui.label("2. Choose your target billing account (or select Go to linked billing account).");
+        ui.label("3. In the left menu, click Billing export and stay on the BigQuery export tab.");
+        ui.label("4. Find Standard usage cost and click Edit settings.");
+        ui.label("5. Select the Project and Dataset where you want the data stored.");
+        ui.label("6. Click Save.");
+        ui.add_space(8.0);
+        ui.hyperlink_to(
+            "Google Cloud Billing Export guide",
+            "https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery",
+        );
+        ui.add_space(4.0);
+        ui.label("It may take a few hours to apply.");
     }
 }

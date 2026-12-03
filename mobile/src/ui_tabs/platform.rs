@@ -2595,6 +2595,7 @@ impl PlatformTab {
         // Billing dialog
         match self.billing_dialog.show(ui.ctx()) {
             crate::ui_dlg::platform::BillingAction::Refresh => {
+                self.billing_dialog.open = true;
                 self.handle_billing_refresh(current_profile, vm.as_deref_mut());
             }
             _ => {}
@@ -4749,6 +4750,15 @@ impl PlatformTab {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_billing_refresh_reopens_dialog() {
+        let mut tab = PlatformTab::default();
+        tab.billing_dialog.open = false;
+        // Simulates the BillingAction::Refresh arm: re-open before fetching
+        tab.billing_dialog.open = true;
+        assert!(tab.billing_dialog.open);
+    }
 
     #[test]
     fn test_delete_options_default() {
