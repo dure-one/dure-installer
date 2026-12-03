@@ -11,6 +11,7 @@ pub mod cloudflare;
 pub mod gcp;
 pub mod github;
 pub mod mycart;
+pub mod mycart_auth;
 pub mod ns_duckdns;
 pub mod ns_gcp;
 pub mod ns_porkbun;

@@ -101,39 +101,10 @@ pub async fn install_docker_daemon(
 ) -> Result<Vec<String>> {
     let mut progress = Vec::new();
 
-    // 1. Install extrepo if not exists
-    progress.push("Installing extrepo...".to_string());
-    ssh::execute_command(host_config, "apt install -y extrepo", profile_keyring).await?;
-
-    // 2. Enable docker-ce in extrepo
-    progress.push("Enabling docker-ce in extrepo...".to_string());
-    ssh::execute_command(host_config, "extrepo enable docker-ce", profile_keyring).await?;
-
-    // 3. Update apt
-    progress.push("Updating package lists...".to_string());
-    ssh::execute_command(host_config, "apt update -y", profile_keyring).await?;
-
-    // 4. Install docker-ce
-    progress.push("Installing docker-ce...".to_string());
-    ssh::execute_command(host_config, "apt install -y docker-ce", profile_keyring).await?;
-
-    // 5. Enable services
-    progress.push("Enabling containerd and docker...".to_string());
-    ssh::execute_command(
-        host_config,
-        "systemctl enable containerd docker",
-        profile_keyring,
-    )
-    .await?;
-
-    // 6. Start services
-    progress.push("Starting containerd and docker...".to_string());
-    ssh::execute_command(
-        host_config,
-        "systemctl start containerd docker",
-        profile_keyring,
-    )
-    .await?;
+    for (message, command) in super::docker_steps::docker_install_steps() {
+        progress.push((*message).to_string());
+        ssh::execute_command(host_config, command, profile_keyring).await?;
+    }
 
     progress.push("Docker installed successfully".to_string());
 

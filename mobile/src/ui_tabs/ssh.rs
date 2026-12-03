@@ -1567,6 +1567,18 @@ impl SshTab {
         // Install Dure wizard dialog
         if let Some(dialog) = &mut self.install_dure_dialog {
             dialog.show(ui.ctx(), vm.as_deref_mut());
+
+            // Mirror refresh progress bar: show InProgress overlay while install runs
+            use crate::ui_dlg::ssh::install_dure_stt::InstallStep;
+            if matches!(dialog.state.step, InstallStep::Installing) {
+                if let Some(row) = self.rows.iter_mut().find(|r| r.host == dialog.state.host) {
+                    if !matches!(row.operation_state, OperationState::InProgress { .. }) {
+                        row.operation_state =
+                            OperationState::start(tr!("ssh-operation-install-dure"));
+                    }
+                }
+            }
+
             if dialog.should_close() {
                 self.install_dure_dialog = None;
             }

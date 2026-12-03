@@ -694,6 +694,12 @@ impl PlatformActor {
                 move || -> anyhow::Result<String> {
                     let client = GcpRestClient::new(access_token);
 
+                    // Make sure Compute Engine API is enabled (first VM in a project)
+                    client.ensure_service_enabled(
+                        &project_id,
+                        crate::api::gcp::serviceusage::COMPUTE_SERVICE,
+                    )?;
+
                     // Create instance request (debian-11 micro instance)
                     let instance_req = crate::api::gcp::compute::InstanceRequest::debian_micro(
                         vm_name_clone.clone(),

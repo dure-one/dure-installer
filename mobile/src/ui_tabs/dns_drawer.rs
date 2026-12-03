@@ -4,7 +4,7 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::tabs_primary;
 
-use crate::ui_components::drawer::{LogsRenderer, OperationsRenderer, StatusLine};
+use crate::ui_components::drawer::{drawer_tab_salt, LogsRenderer, OperationsRenderer, StatusLine};
 use crate::ui_tabs::dns::{DnsDomainRow, DnsDrawerState, DnsDrawerTab};
 
 /// Render the DNS drawer with tabs
@@ -14,11 +14,14 @@ pub fn render_drawer(
     drawer_state: &DnsDrawerState,
     on_tab_switch: &mut Option<DnsDrawerTab>,
 ) {
+    // Per-row salt: tab widget ids are derived from the salt only, so it must be unique per row
+    let row_key = format!("{}:{}", row.provider, row.domain);
+
     // Tab bar (Material3 compact tabs)
     let mut temp_selected = drawer_state.active_tab.to_index();
     ui.add(
         tabs_primary(&mut temp_selected)
-            .id_salt("dns_drawer_tabs")
+            .id_salt(drawer_tab_salt("dns_drawer_tabs", &row_key))
             .height(32.0)
             .tab(&tr!("dns-drawer-tab-status"))
             .tab(&tr!("dns-drawer-tab-logs"))

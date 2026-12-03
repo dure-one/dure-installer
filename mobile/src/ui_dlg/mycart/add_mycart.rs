@@ -176,13 +176,22 @@ impl AddMycartDialog {
                 return AddMycartAction::None;
             }
 
+            let site_address =
+                match crate::calc::site_address::normalize_site_address(&self.site_address) {
+                    Ok(addr) => addr,
+                    Err(_) => {
+                        self.status_message = tr!("mycart-add-status-invalid-domain").to_string();
+                        return AddMycartAction::None;
+                    }
+                };
+
             if self.ssh_host.is_empty() {
                 self.status_message = tr!("mycart-add-status-ssh-required").to_string();
                 return AddMycartAction::None;
             }
 
             let result = AddMycartAction::Add {
-                site_address: self.site_address.clone(),
+                site_address,
                 email: self.admin_email.clone(),
                 password: self.password.clone(),
                 ssh_host: self.ssh_host.clone(),

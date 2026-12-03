@@ -1004,6 +1004,7 @@ mycart-add-platform-label = 플랫폼 ID
 mycart-add-ssh-placeholder = SSH 호스트 선택...
 mycart-add-status-required = 모든 필드가 필요합니다
 mycart-add-status-ssh-required = SSH 호스트를 선택하세요
+mycart-add-status-invalid-domain = 올바른 도메인을 입력하세요 (예: example.com)
 mycart-add-status-no-profile = 프로필이 선택되지 않음
 mycart-add-status-success = ✓ 사이트가 성공적으로 추가되었습니다
 mycart-add-status-failed = ✗ 실패: { $error }

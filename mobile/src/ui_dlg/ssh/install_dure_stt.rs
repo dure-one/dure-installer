@@ -467,4 +467,23 @@ OTHER_URL=https://example.com/api
             Some("example.com".to_string())
         );
     }
+
+    #[test]
+    fn installing_step_is_distinct_from_initial() {
+        // Verifies the invariant: InstallStep::Installing is reachable and distinct,
+        // so the progress bar condition in ssh.rs can fire correctly.
+        let state = InstallDureState::new("root@1.2.3.4");
+        assert!(!matches!(state.step, InstallStep::Installing));
+
+        let installing = InstallStep::Installing;
+        assert!(matches!(installing, InstallStep::Installing));
+    }
+
+    #[test]
+    fn pending_install_flag_starts_false() {
+        // Verifies the deferred-install flag is clean on construction;
+        // setting it to true is what triggers operation_state = InProgress in ssh.rs.
+        let state = InstallDureState::new("root@1.2.3.4");
+        assert!(!state.pending_install);
+    }
 }

@@ -5,7 +5,7 @@ use egui_i18n::tr;
 use egui_material3::{tabs_primary, tabs_secondary};
 
 use crate::storage::models::opslog::OperationLog;
-use crate::ui_components::drawer::{LogsRenderer, OperationsRenderer, StatusLine};
+use crate::ui_components::drawer::{drawer_tab_salt, LogsRenderer, OperationsRenderer, StatusLine};
 use crate::ui_tabs::ssh::{OperationState, SshRow};
 use crate::viewmodel::ssh::{DrawerState, DrawerTab};
 
@@ -21,7 +21,7 @@ pub fn render_drawer(
     let mut temp_selected = drawer_state.active_tab.to_index();
     ui.add(
         tabs_primary(&mut temp_selected)
-            .id_salt("ssh_drawer_tabs")
+            .id_salt(drawer_tab_salt("ssh_drawer_tabs", &row.host))
             .height(32.0)
             .tab(&tr!("ssh-drawer-tab-status"))
             .tab(&tr!("ssh-drawer-tab-logs"))
@@ -376,7 +376,10 @@ fn render_dure_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
         // Sub-tab bar: Status + one tab per container
         let mut active_subtab = drawer_state.dure_active_subtab;
         let mut tab_builder = tabs_secondary(&mut active_subtab)
-            .id_salt("dure_subtabs")
+            .id_salt(drawer_tab_salt(
+                "dure_subtabs",
+                drawer_state.ssh_host.as_deref().unwrap_or_default(),
+            ))
             .height(32.0)
             .tab("Status");
 

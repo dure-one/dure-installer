@@ -48,6 +48,11 @@ pub async fn add_mycart_site(
     platform_id: Option<&str>,
     ssh_host: Option<&str>,
 ) -> Result<()> {
+    // Validate/normalize before any network call (rejects "https://x" style double schemes etc.)
+    let site_address = crate::calc::site_address::normalize_site_address(site_address)
+        .context("Invalid site address")?;
+    let site_address = site_address.as_str();
+
     log::info!("Adding mycart site: {} (email: {})", site_address, email);
 
     // Step 1: Verify credentials and get JWT token

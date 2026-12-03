@@ -310,6 +310,7 @@ pub mod billing;
 pub mod compute;
 pub mod compute_addresses;
 pub mod dns;
+pub mod ensure_enabled;
 pub mod oauth;
 pub mod publicca;
 pub mod resourcemanager;

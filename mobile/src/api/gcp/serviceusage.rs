@@ -5,7 +5,15 @@
 use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use anyhow::Result;
 
+use super::ensure_enabled::{ensure_enabled_with, is_enabled_state};
 use super::{GcpRestClient, GCP_SERVICE_USAGE_API_BASE};
+
+/// Compute Engine service name
+pub const COMPUTE_SERVICE: &str = "compute.googleapis.com";
+
+/// Max time to wait for a freshly enabled service to report ENABLED
+const ENABLE_TIMEOUT_SECS: u64 = 120;
+const ENABLE_POLL_SECS: u64 = 3;
 
 // ============================================================================
 // API Methods on GcpRestClient
@@ -61,7 +69,29 @@ impl GcpRestClient {
         let response = self.get(&url)?;
         let body: serde_json::Value = response.into_json()?;
 
-        // Check if state is "ENABLED"
-        Ok(body["state"].as_str() == Some("ENABLED"))
+        Ok(is_enabled_state(&body))
+    }
+
+    /// Enable a service if needed and block until it reports ENABLED.
+    ///
+    /// Needs OAuth scope `cloud-platform` (or `service.management`) and an
+    /// account with `serviceusage.services.enable` (e.g. Owner/Editor).
+    pub fn ensure_service_enabled(&self, project_id: &str, service: &str) -> Result<()> {
+        ensure_enabled_with(
+            || match self.is_service_enabled(project_id, service) {
+                Ok(enabled) => Ok(enabled),
+                // Compute (etc.) not yet used: serviceusage may 403/404 on get; treat as disabled
+                Err(e) => {
+                    dure_debug!("Service state check failed for {}: {}", service, e);
+                    Ok(false)
+                }
+            },
+            || {
+                dure_info!("Enabling {} for project {}...", service, project_id);
+                self.enable_service(project_id, service)
+            },
+            std::time::Duration::from_secs(ENABLE_TIMEOUT_SECS),
+            std::time::Duration::from_secs(ENABLE_POLL_SECS),
+        )
     }
 }

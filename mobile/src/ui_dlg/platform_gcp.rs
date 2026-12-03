@@ -2106,6 +2106,11 @@ impl GcpWizard {
         self.create_promise = Some(Promise::spawn_thread("gcp_create_vm", move || {
             let client = GcpRestClient::new(access_token);
 
+            // First use of a project: Compute Engine API is usually disabled. Enable it.
+            client
+                .ensure_service_enabled(&project_id, crate::api::gcp::serviceusage::COMPUTE_SERVICE)
+                .map_err(|e| format!("Failed to enable Compute Engine API: {}", e))?;
+
             // Create firewall rule if it doesn't exist
             Self::ensure_firewall_exists(&client, &project_id)
                 .map_err(|e| format!("Failed to ensure firewall: {}", e))?;

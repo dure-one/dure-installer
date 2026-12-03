@@ -1025,6 +1025,7 @@ mycart-add-platform-label = Platform ID
 mycart-add-ssh-placeholder = Select SSH host...
 mycart-add-status-required = All fields are required
 mycart-add-status-ssh-required = Please select an SSH host
+mycart-add-status-invalid-domain = Enter a valid domain, e.g. example.com
 mycart-add-status-no-profile = No profile selected
 mycart-add-status-success = ✓ Site added successfully
 mycart-add-status-failed = ✗ Failed: { $error }

@@ -91,7 +91,7 @@ pub async fn login_and_get_token(
     email: &str,
     password: &str,
 ) -> Result<Option<String>> {
-    let url = format!("https://{}/api/sign/in", site);
+    let url = super::mycart_auth::sign_in_url(site);
 
     log::info!("Mycart login: POST {} (email: {})", url, email);
 
@@ -113,35 +113,25 @@ pub async fn login_and_get_token(
             log::info!("Mycart login response: status {}", status);
 
             if status == 200 {
-                // Extract JWT token from response body
-                #[derive(Deserialize)]
-                struct SignInResponse {
-                    success: bool,
-                    result: Option<String>,
-                    message: Option<String>,
-                }
+                // Body: {"success":true,"result":{"access_token":..,"expires_at":..}}
+                // (refresh token arrives separately in the `token` Set-Cookie header).
+                let body = resp.into_string().map_err(|e| {
+                    log::error!("Failed to read login response: {}", e);
+                    anyhow::anyhow!("Failed to read response: {}", e)
+                })?;
 
-                match resp.into_json::<SignInResponse>() {
-                    Ok(data) => {
-                        if data.success {
-                            if let Some(token) = data.result {
-                                log::info!(
-                                    "JWT token extracted from response (length: {})",
-                                    token.len()
-                                );
-                                return Ok(Some(token));
-                            } else {
-                                log::error!("Login successful but no token in response");
-                                return Err(anyhow::anyhow!("No token in response"));
-                            }
-                        } else {
-                            log::warn!("Login failed: {}", data.message.unwrap_or_default());
-                            return Ok(None);
-                        }
+                match super::mycart_auth::parse_sign_in_response(&body) {
+                    Ok(Some(token)) => {
+                        log::info!("Access token extracted from response (length: {})", token.len());
+                        Ok(Some(token))
+                    }
+                    Ok(None) => {
+                        log::warn!("Login failed: server reported failure");
+                        Ok(None)
                     }
                     Err(e) => {
                         log::error!("Failed to parse login response: {}", e);
-                        return Err(anyhow::anyhow!("Failed to parse response: {}", e));
+                        Err(e)
                     }
                 }
             } else if status == 400 || status == 401 || status == 403 {

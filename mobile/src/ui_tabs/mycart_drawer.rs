@@ -5,7 +5,7 @@ use egui_i18n::tr;
 use egui_material3::{tabs_primary, tabs_secondary};
 
 use crate::api::mycart::{CrontabJob, MycartStats, SellerInfo};
-use crate::ui_components::drawer::StatusLine;
+use crate::ui_components::drawer::{drawer_tab_salt, StatusLine};
 use crate::viewmodel::mycart::DrawerTab;
 
 /// Action from drawer (passed back to parent)
@@ -46,7 +46,7 @@ pub fn render_drawer(
     let mut temp_selected = active_tab.to_index();
     ui.add(
         tabs_primary(&mut temp_selected)
-            .id_salt("mycart_drawer_tabs")
+            .id_salt(drawer_tab_salt("mycart_drawer_tabs", site))
             .height(32.0)
             .tab("Status")
             .tab("Logs")
@@ -72,6 +72,7 @@ pub fn render_drawer(
             }
             DrawerTab::Mycart => render_mycart_tab(
                 ui,
+                site,
                 mycart_logs,
                 mycart_loading,
                 mycart_config,
@@ -79,6 +80,7 @@ pub fn render_drawer(
             ),
             DrawerTab::XMPPProxy => render_xmppproxy_tab(
                 ui,
+                site,
                 xmppproxy_logs,
                 xmppproxy_loading,
                 xmppproxy_config,
@@ -86,6 +88,7 @@ pub fn render_drawer(
             ),
             DrawerTab::Fail2BanRS => render_fail2banrs_tab(
                 ui,
+                site,
                 fail2banrs_logs,
                 fail2banrs_loading,
                 fail2banrs_config,
@@ -214,6 +217,7 @@ fn render_status_tab(
 /// Render Mycart tab with Config | stderr | stdout
 fn render_mycart_tab(
     ui: &mut egui::Ui,
+    site: &str,
     logs: &std::collections::HashMap<String, Vec<String>>,
     loading: bool,
     config: &Option<String>,
@@ -228,7 +232,7 @@ fn render_mycart_tab(
 
     ui.add(
         tabs_secondary(&mut active_subtab)
-            .id_salt("mycart_subtabs")
+            .id_salt(drawer_tab_salt("mycart_subtabs", site))
             .height(32.0)
             .tab("Config")
             .tab("stderr")
@@ -297,6 +301,7 @@ fn render_mycart_tab(
 /// Render XMPPProxy tab with Config | stderr | stdout
 fn render_xmppproxy_tab(
     ui: &mut egui::Ui,
+    site: &str,
     logs: &std::collections::HashMap<String, Vec<String>>,
     loading: bool,
     config: &Option<String>,
@@ -311,7 +316,7 @@ fn render_xmppproxy_tab(
 
     ui.add(
         tabs_secondary(&mut active_subtab)
-            .id_salt("xmppproxy_subtabs")
+            .id_salt(drawer_tab_salt("xmppproxy_subtabs", site))
             .height(32.0)
             .tab("Config")
             .tab("stderr")
@@ -380,6 +385,7 @@ fn render_xmppproxy_tab(
 /// Render Fail2BanRS tab with Config | NFT | stderr | stdout
 fn render_fail2banrs_tab(
     ui: &mut egui::Ui,
+    site: &str,
     logs: &std::collections::HashMap<String, Vec<String>>,
     loading: bool,
     config: &Option<String>,
@@ -396,7 +402,7 @@ fn render_fail2banrs_tab(
 
     ui.add(
         tabs_secondary(&mut active_subtab)
-            .id_salt("fail2banrs_subtabs")
+            .id_salt(drawer_tab_salt("fail2banrs_subtabs", site))
             .height(32.0)
             .tab("Config")
             .tab("NFT")

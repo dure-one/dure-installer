@@ -4,7 +4,7 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::tabs_primary;
 
-use crate::ui_components::drawer::OperationsRenderer;
+use crate::ui_components::drawer::{drawer_tab_salt, OperationsRenderer};
 use crate::ui_tabs::platform::PlatformRow;
 use crate::viewmodel::platform::{DrawerState, DrawerTab};
 
@@ -20,7 +20,7 @@ pub fn render_drawer(
     let mut temp_selected = drawer_state.active_tab.to_index();
     ui.add(
         tabs_primary(&mut temp_selected)
-            .id_salt("platform_drawer_tabs")
+            .id_salt(drawer_tab_salt("platform_drawer_tabs", &row.project_id))
             .height(32.0)
             .tab(&tr!("platform-drawer-tab-status"))
             .tab(&tr!("platform-drawer-tab-logs"))
