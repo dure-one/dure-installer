@@ -48,7 +48,7 @@ pub fn render_drawer(
             DrawerTab::Operations => render_operations_tab(ui, drawer_state),
             DrawerTab::Host => render_host_tab(ui, drawer_state),
             DrawerTab::Docker => render_docker_tab(ui, drawer_state),
-            DrawerTab::Dure => render_dure_tab(ui, drawer_state),
+            DrawerTab::Dure => render_dure_tab(ui, &row.host, drawer_state),
         });
 }
 
@@ -373,7 +373,7 @@ fn render_docker_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
 }
 
 /// Render Dure tab with per-container subtabs
-fn render_dure_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
+fn render_dure_tab(ui: &mut egui::Ui, row_host: &str, drawer_state: &DrawerState) {
     if drawer_state.dure_containers.is_empty() {
         ui.label(tr!("ssh-dure-placeholder"));
         return;
@@ -383,10 +383,9 @@ fn render_dure_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
         // Sub-tab bar: Status + one tab per container
         let mut active_subtab = drawer_state.dure_active_subtab;
         let mut tab_builder = tabs_secondary(&mut active_subtab)
-            .id_salt(drawer_tab_salt(
-                "dure_subtabs",
-                drawer_state.ssh_host.as_deref().unwrap_or_default(),
-            ))
+            // Keyed by the row's own host: drawer_state.ssh_host may be unset,
+            // which would give every row the same salt.
+            .id_salt(drawer_tab_salt("dure_subtabs", row_host))
             .height(32.0)
             .tab("Status");
 

@@ -735,7 +735,13 @@ impl MycartTab {
             });
         }
 
-        table.show(ui);
+        // Vertical scroll so every row stays reachable (same as platform tab).
+        egui::ScrollArea::vertical()
+            .id_salt("mycart_table_vscroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                table.show(ui);
+            });
 
         // Handle pending actions
         if let Some(action) =
