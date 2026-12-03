@@ -1,5 +1,5 @@
 use crate::storage::models::opslog::{OperationLog, OperationStatus};
-use eframe::egui::{self, Color32, Id, Ui};
+use eframe::egui::{self, Id, Ui};
 use egui_i18n::tr;
 
 #[cfg(feature = "gui")]
@@ -72,17 +72,11 @@ impl OperationsRenderer {
                 .map(|dt| dt.format("%Y%m%d %H:%M").to_string())
                 .unwrap_or_else(|| "???????? ??:??".to_string());
 
-            let (status_text, status_color) = match op.status.as_str() {
-                "running" => (tr!("ops-status-running"), Color32::from_rgb(100, 181, 246)),
-                "success" => (tr!("ops-status-success"), Color32::from_rgb(76, 175, 80)),
-                "failed" => (
-                    tr!("ops-status-failed"),
-                    egui_material3::theme::get_global_color("error"),
-                ),
-                _ => (
-                    op.status.clone(),
-                    egui_material3::theme::get_global_color("onSurfaceVariant"),
-                ),
+            let status_text = match op.status.as_str() {
+                "running" => tr!("ops-status-running"),
+                "success" => tr!("ops-status-success"),
+                "failed" => tr!("ops-status-failed"),
+                _ => op.status.clone(),
             };
 
             let duration = op

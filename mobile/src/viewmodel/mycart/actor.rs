@@ -175,7 +175,7 @@ impl MycartActor {
     async fn load_mycart_logs(
         &mut self,
         site_address: String,
-        _limit: usize,
+        limit: usize,
         profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) -> anyhow::Result<()> {
         dure_info!("[MycartActor] Loading Mycart logs for {}", site_address);
@@ -200,7 +200,7 @@ impl MycartActor {
 
         dure_info!("[MycartActor] Using SSH host: {}", host_config.host);
 
-        let logs = mycart::get_duremycart_logs(host_config, profile_kdbx.as_ref()).await?;
+        let logs = mycart::get_duremycart_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
         self.send_event(MycartEvent::MycartLogsLoaded { site_address, logs })
             .await;
@@ -211,7 +211,7 @@ impl MycartActor {
     async fn load_xmppproxy_logs(
         &mut self,
         site_address: String,
-        _limit: usize,
+        limit: usize,
         profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) -> anyhow::Result<()> {
         dure_info!("[MycartActor] Loading XMPPProxy logs for {}", site_address);
@@ -230,7 +230,7 @@ impl MycartActor {
 
         dure_info!("[MycartActor] Using SSH host: {}", host_config.host);
 
-        let logs = mycart::get_xmppproxy_logs(host_config, profile_kdbx.as_ref()).await?;
+        let logs = mycart::get_xmppproxy_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
         self.send_event(MycartEvent::XMPPProxyLogsLoaded { site_address, logs })
             .await;
@@ -241,7 +241,7 @@ impl MycartActor {
     async fn load_fail2banrs_logs(
         &mut self,
         site_address: String,
-        _limit: usize,
+        limit: usize,
         profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) -> anyhow::Result<()> {
         dure_info!("[MycartActor] Loading Fail2BanRS logs for {}", site_address);
@@ -260,7 +260,7 @@ impl MycartActor {
 
         dure_info!("[MycartActor] Using SSH host: {}", host_config.host);
 
-        let logs = mycart::get_fail2banrs_logs(host_config, profile_kdbx.as_ref()).await?;
+        let logs = mycart::get_fail2banrs_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
         self.send_event(MycartEvent::Fail2BanRSLogsLoaded { site_address, logs })
             .await;

@@ -1753,9 +1753,8 @@ impl PlatformTab {
             ui.label(tr!("platform-main-empty"));
         } else if !self.rows.is_empty() {
             // Calculate responsive column widths to fill available space
-            let available_width = ui.available_width() - 40.0;
-            let col1_width = 250.0_f32.max(available_width * 0.3);
-            let col2_width = available_width - col1_width - 20.0; // 20px spacing
+            let (col1_width, col2_width) =
+                crate::ui_components::table_layout::column_widths(ui.available_width(), 250.0, 0.3);
 
             // Build data table
             let table_id = egui::Id::new("platform_table");
@@ -1795,6 +1794,11 @@ impl PlatformTab {
 
                 table = table.row(move |r| {
                     r.cell_widget(move |ui| {
+                      crate::ui_components::operations_scroll::column_scroll(
+                        ui,
+                        "platform_col1",
+                        &row_for_cells.project_id,
+                        |ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
 
@@ -1826,6 +1830,7 @@ impl PlatformTab {
                                     .color(get_global_color("onSurface")),
                             );
                         });
+                        });
                     })
                     .cell_widget(move |ui| {
                         // Calculate needed height for button wrapping
@@ -1848,290 +1853,327 @@ impl PlatformTab {
                         // Set minimum height before rendering
                         ui.set_min_height(needed_height);
 
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
-                            ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
-                            ui.style_mut().spacing.button_padding = egui::vec2(6.0, 2.0);
+                        crate::ui_components::operations_scroll::operations_scroll(
+                            ui,
+                            "platform_ops",
+                            &row_for_actions.project_id,
+                            |ui| {
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
+                                    ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
+                                    ui.style_mut().spacing.button_padding = egui::vec2(6.0, 2.0);
 
-                            // Check if any operation in progress
-                            let operation_in_progress = matches!(
-                                row_for_actions.operation_state,
-                                OperationState::InProgress { .. }
-                            );
+                                    // Check if any operation in progress
+                                    let operation_in_progress = matches!(
+                                        row_for_actions.operation_state,
+                                        OperationState::InProgress { .. }
+                                    );
 
-                            // Store top position for foreground overlay
-                            let overlay_pos = ui.cursor().min;
+                                    // Store top position for foreground overlay
+                                    let overlay_pos = ui.cursor().min;
 
-                            // Row 1: Refresh, Re-authenticate (if needed), Billing, Delete
-                            ui.horizontal(|ui| {
-                                // Refresh (always enabled)
-                                if ui
-                                    .add(
-                                        MaterialButton::outlined(tr!("platform-button-refresh"))
-                                            .small(),
-                                    )
-                                    .on_hover_text(tr!("platform-button-refresh-tooltip"))
-                                    .clicked()
-                                {
-                                    ui.data_mut(|d| {
-                                        d.insert_temp(
-                                            egui::Id::new("platform_action_refresh"),
-                                            row_for_actions.project_id.clone(),
-                                        )
-                                    });
-                                }
-
-                                // Re-authenticate (shown when needs re-auth)
-                                if row_for_actions.needs_reauth {
-                                    if ui
-                                        .add(
-                                            MaterialButton::filled(tr!("platform-button-reauth"))
-                                                .small(),
-                                        )
-                                        .on_hover_text(tr!("platform-button-reauth-tooltip"))
-                                        .clicked()
-                                    {
-                                        ui.data_mut(|d| {
-                                            d.insert_temp(
-                                                egui::Id::new("platform_action_reauth"),
-                                                row_for_actions.project_id.clone(),
-                                            )
-                                        });
-                                    }
-                                }
-
-                                // Billing (disabled when re-auth required)
-                                #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
-                                ui.add_enabled_ui(
-                                    !operation_in_progress && !row_for_actions.needs_reauth,
-                                    |ui| {
+                                    // Row 1: Refresh, Re-authenticate (if needed), Billing, Delete
+                                    ui.horizontal(|ui| {
+                                        // Refresh (always enabled)
                                         if ui
-                                            .add_enabled(
-                                                row_for_actions.project_selected
-                                                    && row_for_actions
-                                                        .selected_project_id
-                                                        .is_some(),
+                                            .add(
                                                 MaterialButton::outlined(tr!(
-                                                    "platform-button-billing"
+                                                    "platform-button-refresh"
                                                 ))
                                                 .small(),
                                             )
-                                            .on_hover_text(tr!("platform-button-billing-tooltip"))
+                                            .on_hover_text(tr!("platform-button-refresh-tooltip"))
                                             .clicked()
                                         {
                                             ui.data_mut(|d| {
                                                 d.insert_temp(
-                                                    egui::Id::new("platform_action_billing_name"),
+                                                    egui::Id::new("platform_action_refresh"),
                                                     row_for_actions.project_id.clone(),
-                                                );
-                                                if let Some(project_id) =
-                                                    &row_for_actions.selected_project_id
-                                                {
+                                                )
+                                            });
+                                        }
+
+                                        // Re-authenticate (shown when needs re-auth)
+                                        if row_for_actions.needs_reauth {
+                                            if ui
+                                                .add(
+                                                    MaterialButton::filled(tr!(
+                                                        "platform-button-reauth"
+                                                    ))
+                                                    .small(),
+                                                )
+                                                .on_hover_text(tr!(
+                                                    "platform-button-reauth-tooltip"
+                                                ))
+                                                .clicked()
+                                            {
+                                                ui.data_mut(|d| {
                                                     d.insert_temp(
+                                                        egui::Id::new("platform_action_reauth"),
+                                                        row_for_actions.project_id.clone(),
+                                                    )
+                                                });
+                                            }
+                                        }
+
+                                        // Billing (disabled when re-auth required)
+                                        #[cfg(not(any(
+                                            target_os = "android",
+                                            target_arch = "wasm32"
+                                        )))]
+                                        ui.add_enabled_ui(
+                                            !operation_in_progress && !row_for_actions.needs_reauth,
+                                            |ui| {
+                                                if ui
+                                                    .add_enabled(
+                                                        row_for_actions.project_selected
+                                                            && row_for_actions
+                                                                .selected_project_id
+                                                                .is_some(),
+                                                        MaterialButton::outlined(tr!(
+                                                            "platform-button-billing"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text(tr!(
+                                                        "platform-button-billing-tooltip"
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new(
+                                                                "platform_action_billing_name",
+                                                            ),
+                                                            row_for_actions.project_id.clone(),
+                                                        );
+                                                        if let Some(project_id) =
+                                                            &row_for_actions.selected_project_id
+                                                        {
+                                                            d.insert_temp(
                                                         egui::Id::new(
                                                             "platform_action_billing_project",
                                                         ),
                                                         project_id.clone(),
                                                     );
+                                                        }
+                                                    });
                                                 }
-                                            });
-                                        }
-                                    },
-                                );
+                                            },
+                                        );
 
-                                // Delete (ALWAYS enabled - soft delete works without auth)
-                                ui.add_enabled_ui(!operation_in_progress, |ui| {
-                                    if ui
-                                        .add(
-                                            MaterialButton::outlined(tr!(
-                                                "platform-button-delete"
-                                            ))
-                                            .small(),
-                                        )
-                                        .on_hover_text(tr!("platform-button-delete-tooltip"))
-                                        .clicked()
-                                    {
-                                        ui.data_mut(|d| {
-                                            d.insert_temp(
-                                                egui::Id::new(
-                                                    "platform_action_delete_platform",
-                                                ),
-                                                row_for_actions.project_id.clone(),
-                                            )
+                                        // Delete (ALWAYS enabled - soft delete works without auth)
+                                        ui.add_enabled_ui(!operation_in_progress, |ui| {
+                                            if ui
+                                                .add(
+                                                    MaterialButton::outlined(tr!(
+                                                        "platform-button-delete"
+                                                    ))
+                                                    .small(),
+                                                )
+                                                .on_hover_text(tr!(
+                                                    "platform-button-delete-tooltip"
+                                                ))
+                                                .clicked()
+                                            {
+                                                ui.data_mut(|d| {
+                                                    d.insert_temp(
+                                                        egui::Id::new(
+                                                            "platform_action_delete_platform",
+                                                        ),
+                                                        row_for_actions.project_id.clone(),
+                                                    )
+                                                });
+                                            }
+                                        });
+                                    });
+
+                                    // Row 2: Add VM, Scan VMs, Firewall, Restart, DelVM (disabled when re-auth required)
+                                    ui.horizontal(|ui| {
+                                        ui.add_enabled_ui(
+                                            !operation_in_progress && !row_for_actions.needs_reauth,
+                                            |ui| {
+                                                // Add VM
+                                                #[cfg(not(any(
+                                                    target_os = "android",
+                                                    target_arch = "wasm32"
+                                                )))]
+                                                if ui
+                                                    .add_enabled(
+                                                        !row_for_actions.has_vm
+                                                            && row_for_actions.project_selected,
+                                                        MaterialButton::outlined(tr!(
+                                                            "platform-button-add-vm"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text(tr!(
+                                                        "platform-button-add-vm-tooltip"
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new("platform_action_add_vm"),
+                                                            row_for_actions.project_id.clone(),
+                                                        )
+                                                    });
+                                                }
+
+                                                // Bind VM
+                                                if ui
+                                                    .add_enabled(
+                                                        row_for_actions.project_selected,
+                                                        MaterialButton::outlined(tr!(
+                                                            "platform-button-bind-vm"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text(tr!(
+                                                        "platform-button-bind-vm-tooltip"
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new(
+                                                                "platform_action_bind_vm",
+                                                            ),
+                                                            row_for_actions.project_id.clone(),
+                                                        )
+                                                    });
+                                                }
+
+                                                // Firewall
+                                                if ui
+                                                    .add_enabled(
+                                                        row_for_actions.project_selected
+                                                            && row_for_actions.gcp_connected,
+                                                        MaterialButton::outlined(tr!(
+                                                            "platform-button-firewall"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text("Manage Firewall Rules")
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new(
+                                                                "platform_action_update_firewall",
+                                                            ),
+                                                            row_for_actions.project_id.clone(),
+                                                        )
+                                                    });
+                                                }
+
+                                                // Restart
+                                                if ui
+                                                    .add_enabled(
+                                                        row_for_actions.has_vm,
+                                                        MaterialButton::outlined(tr!(
+                                                            "platform-button-restart"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text("Restart VM")
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new(
+                                                                "platform_action_restart_vm",
+                                                            ),
+                                                            row_for_actions.project_id.clone(),
+                                                        )
+                                                    });
+                                                }
+
+                                                // Del VM
+                                                if ui
+                                                    .add_enabled(
+                                                        row_for_actions.has_vm,
+                                                        MaterialButton::outlined(tr!(
+                                                            "platform-button-del-vm"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text("Delete VM")
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new(
+                                                                "platform_action_delete_vm",
+                                                            ),
+                                                            (
+                                                                row_for_actions.project_id.clone(),
+                                                                row_for_actions
+                                                                    .vm_name
+                                                                    .clone()
+                                                                    .unwrap_or_default(),
+                                                                row_for_actions
+                                                                    .vm_zone
+                                                                    .clone()
+                                                                    .unwrap_or_default(),
+                                                            ),
+                                                        )
+                                                    });
+                                                }
+                                            },
+                                        );
+                                    });
+
+                                    // Render progress indicator on foreground layer (overlay)
+                                    if operation_in_progress {
+                                        let current_area_id = ui.layer_id().id;
+                                        let foreground_layer = egui::LayerId::new(
+                                            egui::Order::Foreground,
+                                            current_area_id,
+                                        );
+
+                                        ui.with_layer_id(foreground_layer, |ui| {
+                                            // Position at stored overlay position
+                                            let progress_rect = egui::Rect::from_min_size(
+                                                overlay_pos,
+                                                egui::vec2(column_width, 30.0),
+                                            );
+
+                                            // Semi-transparent background
+                                            use egui_material3::theme::get_global_color;
+                                            let overlay_color =
+                                                get_global_color("surfaceContainer");
+                                            ui.painter().rect_filled(
+                                                progress_rect,
+                                                egui::Rounding::same(4),
+                                                overlay_color,
+                                            );
+
+                                            // Draw progress label and bar
+                                            ui.allocate_ui_at_rect(progress_rect, |ui| {
+                                                ui.add_space(2.0);
+
+                                                if let OperationState::InProgress {
+                                                    operation,
+                                                    ..
+                                                } = &row_for_actions.operation_state
+                                                {
+                                                    ui.label(operation);
+                                                }
+
+                                                ui.add(
+                                                    linear_progress()
+                                                        .indeterminate(true)
+                                                        .width(column_width - 20.0)
+                                                        .height(4.0)
+                                                        .four_color_enabled(true),
+                                                );
+                                            });
                                         });
                                     }
                                 });
-                            });
-
-                            // Row 2: Add VM, Scan VMs, Firewall, Restart, DelVM (disabled when re-auth required)
-                            ui.horizontal(|ui| {
-                                ui.add_enabled_ui(
-                                    !operation_in_progress && !row_for_actions.needs_reauth,
-                                    |ui| {
-                                        // Add VM
-                                        #[cfg(not(any(
-                                            target_os = "android",
-                                            target_arch = "wasm32"
-                                        )))]
-                                        if ui
-                                            .add_enabled(
-                                                !row_for_actions.has_vm
-                                                    && row_for_actions.project_selected,
-                                                MaterialButton::outlined(tr!(
-                                                    "platform-button-add-vm"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text(tr!("platform-button-add-vm-tooltip"))
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new("platform_action_add_vm"),
-                                                    row_for_actions.project_id.clone(),
-                                                )
-                                            });
-                                        }
-
-                                        // Bind VM
-                                        if ui
-                                            .add_enabled(
-                                                row_for_actions.project_selected,
-                                                MaterialButton::outlined(tr!(
-                                                    "platform-button-bind-vm"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text(tr!("platform-button-bind-vm-tooltip"))
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new("platform_action_bind_vm"),
-                                                    row_for_actions.project_id.clone(),
-                                                )
-                                            });
-                                        }
-
-                                        // Firewall
-                                        if ui
-                                            .add_enabled(
-                                                row_for_actions.project_selected
-                                                    && row_for_actions.gcp_connected,
-                                                MaterialButton::outlined(tr!(
-                                                    "platform-button-firewall"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text("Manage Firewall Rules")
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new(
-                                                        "platform_action_update_firewall",
-                                                    ),
-                                                    row_for_actions.project_id.clone(),
-                                                )
-                                            });
-                                        }
-
-                                        // Restart
-                                        if ui
-                                            .add_enabled(
-                                                row_for_actions.has_vm,
-                                                MaterialButton::outlined(tr!(
-                                                    "platform-button-restart"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text("Restart VM")
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new("platform_action_restart_vm"),
-                                                    row_for_actions.project_id.clone(),
-                                                )
-                                            });
-                                        }
-
-                                        // Del VM
-                                        if ui
-                                            .add_enabled(
-                                                row_for_actions.has_vm,
-                                                MaterialButton::outlined(tr!(
-                                                    "platform-button-del-vm"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text("Delete VM")
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new("platform_action_delete_vm"),
-                                                    (
-                                                        row_for_actions.project_id.clone(),
-                                                        row_for_actions
-                                                            .vm_name
-                                                            .clone()
-                                                            .unwrap_or_default(),
-                                                        row_for_actions
-                                                            .vm_zone
-                                                            .clone()
-                                                            .unwrap_or_default(),
-                                                    ),
-                                                )
-                                            });
-                                        }
-                                    },
-                                );
-                            });
-
-                            // Render progress indicator on foreground layer (overlay)
-                            if operation_in_progress {
-                                let current_area_id = ui.layer_id().id;
-                                let foreground_layer =
-                                    egui::LayerId::new(egui::Order::Foreground, current_area_id);
-
-                                ui.with_layer_id(foreground_layer, |ui| {
-                                    // Position at stored overlay position
-                                    let progress_rect = egui::Rect::from_min_size(
-                                        overlay_pos,
-                                        egui::vec2(column_width, 30.0),
-                                    );
-
-                                    // Semi-transparent background
-                                    use egui_material3::theme::get_global_color;
-                                    let overlay_color = get_global_color("surfaceContainer");
-                                    ui.painter().rect_filled(
-                                        progress_rect,
-                                        egui::Rounding::same(4),
-                                        overlay_color,
-                                    );
-
-                                    // Draw progress label and bar
-                                    ui.allocate_ui_at_rect(progress_rect, |ui| {
-                                        ui.add_space(2.0);
-
-                                        if let OperationState::InProgress { operation, .. } =
-                                            &row_for_actions.operation_state
-                                        {
-                                            ui.label(operation);
-                                        }
-
-                                        ui.add(
-                                            linear_progress()
-                                                .indeterminate(true)
-                                                .width(column_width - 20.0)
-                                                .height(4.0)
-                                                .four_color_enabled(true),
-                                        );
-                                    });
-                                });
-                            }
-                        });
+                            },
+                        );
                     })
                     .drawer(move |ui| {
                         render_drawer_content(ui, &row_for_drawer, &kdbx_for_drawer);
@@ -2226,7 +2268,10 @@ impl PlatformTab {
             if let Some(project_id) =
                 ui.data(|d| d.get_temp::<String>(egui::Id::new("platform_action_reauth")))
             {
-                dure_info!("Opening GCP wizard in re-auth mode for project: {}", project_id);
+                dure_info!(
+                    "Opening GCP wizard in re-auth mode for project: {}",
+                    project_id
+                );
                 self.gcp_wizard = Some(GcpWizard::new_reauth(
                     current_profile.name.clone(),
                     project_id,
@@ -2350,15 +2395,7 @@ impl PlatformTab {
                         "platform_action_delete_vm",
                     ))
                 }) {
-                    // Optimistic update
-                    if let Some(row) = self.rows.iter_mut().find(|r| r.project_id == platform_name)
-                    {
-                        row.operation_state = OperationState::InProgress {
-                            operation: format!("Deleting VM {}", vm_name),
-                            started_at: chrono::Utc::now().timestamp(),
-                        };
-                    }
-
+                    // Progress is shown only after the user confirms in the dialog.
                     self.show_delete_vm_confirmation(
                         &Some(current_profile.clone()),
                         vm.as_deref_mut(),
@@ -3843,6 +3880,14 @@ impl PlatformTab {
                 self.error_dialog
                     .open(format!("Failed to start VM deletion: {}", e));
                 return;
+            }
+
+            // Confirmed and started: now show progress on the row.
+            if let Some(row) = self.rows.iter_mut().find(|r| r.project_id == platform) {
+                row.operation_state = OperationState::InProgress {
+                    operation: format!("Deleting VM {}", instance_name),
+                    started_at: chrono::Utc::now().timestamp(),
+                };
             }
 
             // Record audit event

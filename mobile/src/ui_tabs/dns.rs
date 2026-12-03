@@ -539,9 +539,8 @@ impl DnsTab {
     /// Render domain table
     fn render_domain_table(&mut self, ui: &mut egui::Ui, profile: &ProfileContext) {
         // Calculate responsive column widths to fill available space
-        let available_width = ui.available_width() - 40.0;
-        let col1_width = 250.0_f32.max(available_width * 0.3);
-        let col2_width = available_width - col1_width - 20.0; // 20px spacing
+        let (col1_width, col2_width) =
+            crate::ui_components::table_layout::column_widths(ui.available_width(), 250.0, 0.3);
 
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.heading(tr!("dns-main-heading"));
@@ -579,7 +578,7 @@ impl DnsTab {
                 .id(table_id)
                 .allow_selection(false)
                 .allow_drawer(true)
-                .min_row_height(68.0)
+                .min_row_height(96.0) // two button rows
                 .drawer_row_height(400.0)
                 .column(tr!("dns-table-col-dns"), col1_width, false)
                 .column(tr!("dns-table-col-operations"), col2_width, false);
@@ -591,6 +590,11 @@ impl DnsTab {
 
                 table = table.row(move |r| {
                     r.cell_widget(move |ui| {
+                      crate::ui_components::operations_scroll::column_scroll(
+                        ui,
+                        "dns_col1",
+                        &row_for_cells.domain,
+                        |ui| {
                         // DNS column: horizontal badges above domain name
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
@@ -631,6 +635,7 @@ impl DnsTab {
                                     .color(get_global_color("onSurface")),
                             );
                         });
+                        });
                     })
                     .cell_widget(move |ui| {
                         // Operations column: buttons
@@ -645,159 +650,198 @@ impl DnsTab {
                             OperationState::InProgress { .. }
                         );
 
-                        ui.vertical(|ui| {
-                            let overlay_pos = ui.cursor().min;
-                            let column_width = ui.available_width();
+                        crate::ui_components::operations_scroll::operations_scroll(
+                            ui,
+                            "dns_ops",
+                            &domain,
+                            |ui| {
+                                ui.vertical(|ui| {
+                                    let overlay_pos = ui.cursor().min;
+                                    let column_width = ui.available_width();
 
-                            ui.horizontal_wrapped(|ui| {
-                                // Re-Auth button (shown when OAuth refresh fails)
-                                if row_for_ops.oauth_refresh_failed {
-                                    if ui
-                                        .add(
-                                            MaterialButton::filled(tr!("platform-button-reauth"))
-                                                .small(),
-                                        )
-                                        .on_hover_text(tr!("platform-button-reauth-tooltip"))
-                                        .clicked()
-                                    {
-                                        ui.data_mut(|d| {
-                                            d.insert_temp(
-                                                egui::Id::new("dns_action_reauth"),
-                                                domain.clone(),
-                                            )
-                                        });
-                                    }
-                                }
+                                    ui.horizontal(|ui| {
+                                        // Re-Auth button (shown when OAuth refresh fails)
+                                        if row_for_ops.oauth_refresh_failed {
+                                            if ui
+                                                .add(
+                                                    MaterialButton::filled(tr!(
+                                                        "platform-button-reauth"
+                                                    ))
+                                                    .small(),
+                                                )
+                                                .on_hover_text(tr!(
+                                                    "platform-button-reauth-tooltip"
+                                                ))
+                                                .clicked()
+                                            {
+                                                ui.data_mut(|d| {
+                                                    d.insert_temp(
+                                                        egui::Id::new("dns_action_reauth"),
+                                                        domain.clone(),
+                                                    )
+                                                });
+                                            }
+                                        }
 
-                                // Other operations (disabled when OAuth fails)
-                                ui.add_enabled_ui(
-                                    !operation_in_progress && !row_for_ops.oauth_refresh_failed,
-                                    |ui| {
-                                        // Refresh button (first position)
+                                        // Other operations (disabled when OAuth fails)
+                                        ui.add_enabled_ui(
+                                            !operation_in_progress
+                                                && !row_for_ops.oauth_refresh_failed,
+                                            |ui| {
+                                                // Refresh button (first position)
+                                                if ui
+                                                    .add(
+                                                        MaterialButton::outlined(tr!(
+                                                            "dns-button-refresh"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text(tr!(
+                                                        "dns-button-refresh-tooltip"
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new("dns_refresh_all"),
+                                                            domain.clone(),
+                                                        )
+                                                    });
+                                                }
+                                            },
+                                        );
+
+                                        // Delete button (always enabled, even during re-auth)
                                         if ui
                                             .add(
-                                                MaterialButton::outlined(tr!("dns-button-refresh"))
+                                                MaterialButton::outlined(tr!("dns-button-delete"))
                                                     .small(),
                                             )
-                                            .on_hover_text(tr!("dns-button-refresh-tooltip"))
+                                            .on_hover_text(tr!("dns-button-delete-tooltip"))
                                             .clicked()
                                         {
                                             ui.data_mut(|d| {
                                                 d.insert_temp(
-                                                    egui::Id::new("dns_refresh_all"),
+                                                    egui::Id::new("dns_delete_domain"),
                                                     domain.clone(),
                                                 )
                                             });
                                         }
+                                    }); // Close row 1
 
-                                        if ui
-                                            .add(
-                                                MaterialButton::outlined(tr!(
-                                                    "dns-button-check-ns"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text(tr!("dns-button-check-ns-tooltip"))
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new("dns_check_ns"),
-                                                    domain.clone(),
-                                                )
-                                            });
-                                        }
+                                    // Row 2: Check NS, Check Settings, HTTPS Check
+                                    ui.horizontal(|ui| {
+                                        ui.add_enabled_ui(
+                                            !operation_in_progress
+                                                && !row_for_ops.oauth_refresh_failed,
+                                            |ui| {
+                                                if ui
+                                                    .add(
+                                                        MaterialButton::outlined(tr!(
+                                                            "dns-button-check-ns"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text(tr!(
+                                                        "dns-button-check-ns-tooltip"
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new("dns_check_ns"),
+                                                            domain.clone(),
+                                                        )
+                                                    });
+                                                }
 
-                                        if ui
-                                            .add(
-                                                MaterialButton::outlined(tr!(
-                                                    "dns-button-check-settings"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text(tr!("dns-button-check-settings-tooltip"))
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new("dns_check_settings"),
-                                                    domain.clone(),
-                                                )
-                                            });
-                                        }
+                                                if ui
+                                                    .add(
+                                                        MaterialButton::outlined(tr!(
+                                                            "dns-button-check-settings"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text(tr!(
+                                                        "dns-button-check-settings-tooltip"
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new("dns_check_settings"),
+                                                            domain.clone(),
+                                                        )
+                                                    });
+                                                }
 
-                                        if ui
-                                            .add(
-                                                MaterialButton::outlined(tr!(
-                                                    "dns-button-https-check"
-                                                ))
-                                                .small(),
-                                            )
-                                            .on_hover_text(tr!("dns-button-https-check-tooltip"))
-                                            .clicked()
-                                        {
-                                            ui.data_mut(|d| {
-                                                d.insert_temp(
-                                                    egui::Id::new("dns_check_https"),
-                                                    domain.clone(),
-                                                )
-                                            });
-                                        }
-                                    },
-                                );
-
-                                // Delete button (always enabled, even during re-auth)
-                                if ui
-                                    .add(MaterialButton::outlined(tr!("dns-button-delete")).small())
-                                    .on_hover_text(tr!("dns-button-delete-tooltip"))
-                                    .clicked()
-                                {
-                                    ui.data_mut(|d| {
-                                        d.insert_temp(
-                                            egui::Id::new("dns_delete_domain"),
-                                            domain.clone(),
-                                        )
-                                    });
-                                }
-                            }); // Close ui.horizontal_wrapped
-
-                            // Overlay progress on foreground layer
-                            if operation_in_progress {
-                                let current_area_id = ui.layer_id().id;
-                                let foreground_layer =
-                                    egui::LayerId::new(egui::Order::Foreground, current_area_id);
-
-                                ui.with_layer_id(foreground_layer, |ui| {
-                                    use egui_material3::theme::get_global_color;
-                                    let progress_rect = egui::Rect::from_min_size(
-                                        overlay_pos,
-                                        egui::vec2(column_width, 30.0),
-                                    );
-                                    let overlay_color = get_global_color("surfaceContainer");
-                                    ui.painter().rect_filled(
-                                        progress_rect,
-                                        egui::Rounding::same(4),
-                                        overlay_color,
-                                    );
-
-                                    ui.allocate_ui_at_rect(progress_rect, |ui| {
-                                        ui.add_space(2.0);
-                                        if let OperationState::InProgress { operation, .. } =
-                                            &row_for_ops.operation_state
-                                        {
-                                            ui.label(operation);
-                                        }
-                                        ui.add(
-                                            linear_progress()
-                                                .indeterminate(true)
-                                                .width(column_width - 20.0)
-                                                .height(4.0)
-                                                .four_color_enabled(true),
+                                                if ui
+                                                    .add(
+                                                        MaterialButton::outlined(tr!(
+                                                            "dns-button-https-check"
+                                                        ))
+                                                        .small(),
+                                                    )
+                                                    .on_hover_text(tr!(
+                                                        "dns-button-https-check-tooltip"
+                                                    ))
+                                                    .clicked()
+                                                {
+                                                    ui.data_mut(|d| {
+                                                        d.insert_temp(
+                                                            egui::Id::new("dns_check_https"),
+                                                            domain.clone(),
+                                                        )
+                                                    });
+                                                }
+                                            },
                                         );
                                     });
-                                });
-                            }
-                        }); // Close ui.vertical
+
+                                    // Overlay progress on foreground layer
+                                    if operation_in_progress {
+                                        let current_area_id = ui.layer_id().id;
+                                        let foreground_layer = egui::LayerId::new(
+                                            egui::Order::Foreground,
+                                            current_area_id,
+                                        );
+
+                                        ui.with_layer_id(foreground_layer, |ui| {
+                                            use egui_material3::theme::get_global_color;
+                                            let progress_rect = egui::Rect::from_min_size(
+                                                overlay_pos,
+                                                egui::vec2(column_width, 30.0),
+                                            );
+                                            let overlay_color =
+                                                get_global_color("surfaceContainer");
+                                            ui.painter().rect_filled(
+                                                progress_rect,
+                                                egui::Rounding::same(4),
+                                                overlay_color,
+                                            );
+
+                                            ui.allocate_ui_at_rect(progress_rect, |ui| {
+                                                ui.add_space(2.0);
+                                                if let OperationState::InProgress {
+                                                    operation,
+                                                    ..
+                                                } = &row_for_ops.operation_state
+                                                {
+                                                    ui.label(operation);
+                                                }
+                                                ui.add(
+                                                    linear_progress()
+                                                        .indeterminate(true)
+                                                        .width(column_width - 20.0)
+                                                        .height(4.0)
+                                                        .four_color_enabled(true),
+                                                );
+                                            });
+                                        });
+                                    }
+                                }); // Close ui.vertical
+                            },
+                        );
                     })
                     .drawer(move |ui| {
                         // Drawer with tabs

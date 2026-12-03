@@ -501,17 +501,10 @@ table inet filter {
     ) -> Result<String> {
         use crate::calc::keyring;
 
-        // Use profile keyring if provided, otherwise fall back to global keyring
-        let keys = if let Some(handle) = profile_keyring {
-            keyring::list_keys_from_handle(handle)
-                .context("Failed to list keys from profile keyring")?
-        } else {
-            // Fall back to global keyring
-            let kdbx_path = keyring::ensure_kdbx_exists()?;
-            let kpkey_path = keyring::get_default_kpkey_path()?;
-            keyring::list_keys(&kdbx_path, Some(&kpkey_path), None)
-                .context("Failed to list keys from keyring")?
-        };
+        // Profile keyring only: never fall back to the legacy global keyring.
+        let handle = keyring::require_profile_keyring(profile_keyring)?;
+        let keys = keyring::list_keys_from_handle(handle)
+            .context("Failed to list keys from profile keyring")?;
 
         // Find key by domain only (matches platform tab behavior)
         let key_entry = keys

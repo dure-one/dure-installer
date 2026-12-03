@@ -208,6 +208,7 @@ fn render_logs_tab(ui: &mut egui::Ui, drawer_state: &DnsDrawerState, domain: &st
     }
 
     let renderer = LogsRenderer::new(&tr!("dns-logs-heading"))
+        .key(domain.to_string())
         .max_height(400.0)
         .refresh_interval(2);
 

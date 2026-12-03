@@ -304,6 +304,13 @@ pub enum SshEvent {
         container_logs: std::collections::HashMap<String, Vec<String>>,
     },
 
+    /// A longer tail of one container's log (merged into the held lines by the UI)
+    DureContainerLogsChunk {
+        host: String,
+        container: String,
+        logs: Vec<String>,
+    },
+
     /// Drawer event passthrough
     Drawer(DrawerEvent),
 

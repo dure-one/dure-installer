@@ -62,6 +62,10 @@ impl DlgSettings {
             .max_height(window_height - 120.0)
             .scrollable(true)
             .content(|ui, _open| {
+              egui::ScrollArea::horizontal()
+                .id_salt("settings_hscroll")
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
                 ui.heading(tr!("settings"));
                 ui.add_space(8.0);
                 // Language Selector
@@ -118,14 +122,13 @@ impl DlgSettings {
                         }
 
                         let dark_selected = theme.theme_mode == ThemeMode::Dark;
-                        //if ui
-                        //    .selectable_label(dark_selected, tr!("dark-mode"))
-                        //    .clicked()
-                        //{
-                        //    theme.theme_mode = ThemeMode::Dark;
-                        //    settings.theme_mode =
-                        //        Self::theme_mode_to_string(ThemeMode::Dark);
-                        //}
+                        if ui
+                            .selectable_label(dark_selected, tr!("dark-mode"))
+                            .clicked()
+                        {
+                            theme.theme_mode = ThemeMode::Dark;
+                            settings.theme_mode = Self::theme_mode_to_string(ThemeMode::Dark);
+                        }
                     }
                 });
 
@@ -247,6 +250,7 @@ impl DlgSettings {
                 });
 
                 ui.add_space(8.0);
+                });
             })
             .action(tr!("cancel"), || {})
             .primary_action(tr!("ok"), || {

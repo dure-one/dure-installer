@@ -221,6 +221,7 @@ impl SshActor {
             SshCommand::InstallDockerDaemon { host, .. } => Some(host.clone()),
             SshCommand::RemoveDocker { host, .. } => Some(host.clone()),
             SshCommand::CheckDure { host, .. } => Some(host.clone()),
+            SshCommand::LoadContainerLogs { host, .. } => Some(host.clone()),
             SshCommand::InstallDure { host, .. } => Some(host.clone()),
             SshCommand::RemoveDure { host, .. } => Some(host.clone()),
             #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
@@ -506,6 +507,15 @@ impl SshActor {
             }
             SshCommand::CheckDure { host, profile_kdbx } => {
                 self.handle_check_dure(host, profile_kdbx).await
+            }
+            SshCommand::LoadContainerLogs {
+                host,
+                container,
+                limit,
+                profile_kdbx,
+            } => {
+                self.handle_load_container_logs(host, container, limit, profile_kdbx)
+                    .await
             }
             SshCommand::InstallDure {
                 host,
@@ -1792,6 +1802,18 @@ impl SshActor {
                     container_logs.len()
                 )
             }
+            SshEvent::DureContainerLogsChunk {
+                host,
+                container,
+                logs,
+            } => {
+                format!(
+                    "DureContainerLogsChunk({}, {}, {} lines)",
+                    host,
+                    container,
+                    logs.len()
+                )
+            }
             SshEvent::Drawer(_) => {
                 format!("Drawer(...)")
             }
@@ -2623,6 +2645,31 @@ impl SshActor {
         Ok(())
     }
 
+    /// Fetch a longer tail of one container's log; the UI merges it into what it holds.
+    async fn handle_load_container_logs(
+        &mut self,
+        host: String,
+        container: String,
+        limit: usize,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> anyhow::Result<()> {
+        let host_config = self.load_host_config(&host)?;
+        let logs = crate::calc::dure_mycart::get_container_logs(
+            &host_config,
+            &container,
+            limit,
+            profile_kdbx.as_ref(),
+        )
+        .await?;
+        self.send_event(SshEvent::DureContainerLogsChunk {
+            host,
+            container,
+            logs,
+        })
+        .await;
+        Ok(())
+    }
+
     async fn handle_check_dure(
         &mut self,
         host: String,
@@ -2706,7 +2753,7 @@ impl SshActor {
                 match crate::calc::dure_mycart::get_container_logs(
                     &host_config,
                     &container.name,
-                    100,
+                    crate::calc::log_merge::LOG_CHUNK,
                     profile_kdbx.as_ref(),
                 )
                 .await

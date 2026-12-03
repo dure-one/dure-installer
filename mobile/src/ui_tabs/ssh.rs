@@ -465,6 +465,8 @@ pub struct SshTab {
     /// Remove Docker confirm dialog
     #[cfg_attr(feature = "serde", serde(skip))]
     remove_docker_confirm_dialog: crate::ui_dlg::ssh::RemoveDockerConfirmDialog,
+    /// (log view key, lines received) of older-log fetches not yet reported to the view
+    finished_log_fetches: Vec<(String, usize)>,
 
     /// Automatic refresh deadline for log updates after operations
     #[cfg_attr(feature = "serde", serde(skip))]
@@ -494,6 +496,7 @@ impl Default for SshTab {
             install_dure_image_tag: "latest".to_string(),
             remove_dure_dialog: RemoveDureDialog::new(),
             remove_docker_confirm_dialog: crate::ui_dlg::ssh::RemoveDockerConfirmDialog::new(),
+            finished_log_fetches: Vec::new(),
             refresh_until: None,
             install_dure_dialog: None,
             initial_tunnel_cleanup_done: false,
@@ -1427,6 +1430,30 @@ impl SshTab {
                 }
             }
 
+            ViewModelEvent::Ssh(SshEvent::DureContainerLogsChunk {
+                host,
+                container,
+                logs,
+            }) => {
+                if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
+                    let held = row
+                        .drawer_state
+                        .dure_container_logs
+                        .entry(container.clone())
+                        .or_default();
+                    let before = held.len();
+                    log::info!(
+                        "[logpage] dure/{container} for {host}: held {before}, fetched {}",
+                        logs.len()
+                    );
+                    *held = crate::calc::log_merge::merge_tail(held, &logs);
+                    self.finished_log_fetches.push((
+                        crate::ui_components::drawer::log_view_key("dure", &container, &host),
+                        held.len().saturating_sub(before),
+                    ));
+                }
+            }
+
             ViewModelEvent::Ssh(SshEvent::TunnelEnabled {
                 host,
                 local_port,
@@ -1605,9 +1632,8 @@ impl SshTab {
         use egui_material3::{data_table, MaterialButton};
 
         // Calculate responsive column widths to fill available space
-        let available_width = ui.available_width() - 40.0;
-        let col1_width = 250.0_f32.max(available_width * 0.3);
-        let col2_width = available_width - col1_width - 20.0; // 20px spacing
+        let (col1_width, col2_width) =
+            crate::ui_components::table_layout::column_widths(ui.available_width(), 250.0, 0.3);
 
         // Build table with drawer support
         let table_id = egui::Id::new("ssh_hosts_table");
@@ -1632,11 +1658,21 @@ impl SshTab {
 
             table = table.row(move |r| {
                 r.cell_widget(move |ui| {
-                    render_host_column(ui, &row_for_cells);
+                    crate::ui_components::operations_scroll::column_scroll(
+                        ui,
+                        "ssh_col1",
+                        &row_for_cells.host,
+                        |ui| render_host_column(ui, &row_for_cells),
+                    );
                 })
                 .cell_widget(move |ui| {
                     let mut local_action = None;
-                    render_operations_column(ui, &row_for_ops, &mut local_action);
+                    crate::ui_components::operations_scroll::operations_scroll(
+                        ui,
+                        "ssh_ops",
+                        &row_for_ops.host,
+                        |ui| render_operations_column(ui, &row_for_ops, &mut local_action),
+                    );
                     if let Some(action) = local_action {
                         ui.data_mut(|d| {
                             d.insert_temp(egui::Id::new("ssh_pending_action"), action);
@@ -1682,6 +1718,31 @@ impl SshTab {
 
             table.show(ui);
         });
+
+        for (key, received) in self.finished_log_fetches.drain(..) {
+            crate::ui_components::drawer::finish_log_fetch(ui, &key, received);
+        }
+
+        // Drawer action: load older lines of a Dure container log
+        if let Some((host, container, limit)) = ui.data(|d| {
+            d.get_temp::<(String, String, usize)>(egui::Id::new(
+                crate::ui_tabs::ssh_drawer::OLDER_CONTAINER_LOGS_REQUEST_ID,
+            ))
+        }) {
+            ui.data_mut(|d| {
+                d.remove::<(String, String, usize)>(egui::Id::new(
+                    crate::ui_tabs::ssh_drawer::OLDER_CONTAINER_LOGS_REQUEST_ID,
+                ))
+            });
+            if let Some(ref vm) = vm {
+                let _ = vm.load_container_logs(
+                    host,
+                    container,
+                    limit,
+                    (*current_profile_kdbx).clone(),
+                );
+            }
+        }
 
         // Handle pending actions
         if let Some(action) =

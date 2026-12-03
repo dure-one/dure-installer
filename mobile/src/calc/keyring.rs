@@ -465,6 +465,29 @@ fn get_config_dir() -> Result<PathBuf> {
     Ok(PathBuf::from(".dure-installer"))
 }
 
+/// Return the opened profile keyring, or an error if no profile is open.
+///
+/// Keys live in the profile directory only; falling back to the legacy global
+/// `~/.config/dure_installer/{key.kdbx,id_ed25519}` would silently re-create them.
+pub fn require_profile_keyring<'a>(
+    handle: Option<&'a Arc<DatabaseHandle>>,
+) -> Result<&'a Arc<DatabaseHandle>> {
+    handle.ok_or_else(|| anyhow::anyhow!("No profile keyring is open; open a profile first"))
+}
+
+/// Add the key, or update it if the domain already exists, in an opened handle.
+pub fn upsert_key_to_handle(
+    handle: &DatabaseHandle,
+    domain: &str,
+    username: &str,
+    password: &str,
+) -> Result<()> {
+    if update_key_to_handle(handle, domain, username, password, None, None).is_ok() {
+        return Ok(());
+    }
+    add_key_to_handle(handle, domain, username, password, None, None)
+}
+
 /// Get the default KeePass database path
 pub fn get_default_kdbx_path() -> Result<PathBuf> {
     Ok(get_config_dir()?.join(DEFAULT_KDBX_NAME))

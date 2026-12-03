@@ -396,6 +396,7 @@ fn run_gui_mode() -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([800.0, 600.0])
+            .with_min_inner_size([dure::ui_components::table_layout::MIN_WINDOW_WIDTH, 300.0])
             .with_title(egui_i18n::tr!("app-title-full"))
             .with_icon(
                 eframe::icon_data::from_png_bytes(include_bytes!(

@@ -145,6 +145,13 @@ pub enum SshCommand {
         host: String,
         profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     },
+    /// Fetch the last `limit` lines of one Dure container's log
+    LoadContainerLogs {
+        host: String,
+        container: String,
+        limit: usize,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    },
     /// Install Dure with environment configuration
     InstallDure {
         host: String,

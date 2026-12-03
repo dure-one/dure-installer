@@ -206,12 +206,13 @@ pub async fn get_site_logs(
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn get_duremycart_logs(
     host_config: &SshHostConfig,
+    tail_lines: usize,
     profile_keyring: Option<&Arc<DatabaseHandle>>,
 ) -> Result<std::collections::HashMap<String, Vec<String>>> {
     let mut logs_map = std::collections::HashMap::new();
 
     // stderr
-    match mycart::read_log_file(host_config, "mycart-stderr.log", 1000, profile_keyring).await {
+    match mycart::read_log_file(host_config, "mycart-stderr.log", tail_lines, profile_keyring).await {
         Ok(content) => {
             dure_info!("Mycart stderr log read: {} bytes", content.len());
             logs_map.insert(
@@ -232,7 +233,7 @@ pub async fn get_duremycart_logs(
     }
 
     // stdout
-    match mycart::read_log_file(host_config, "mycart-stdout.log", 1000, profile_keyring).await {
+    match mycart::read_log_file(host_config, "mycart-stdout.log", tail_lines, profile_keyring).await {
         Ok(content) => {
             dure_info!("Mycart stdout log read: {} bytes", content.len());
             logs_map.insert(
@@ -259,6 +260,7 @@ pub async fn get_duremycart_logs(
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn get_xmppproxy_logs(
     host_config: &SshHostConfig,
+    tail_lines: usize,
     profile_keyring: Option<&Arc<DatabaseHandle>>,
 ) -> Result<std::collections::HashMap<String, Vec<String>>> {
     let mut logs_map = std::collections::HashMap::new();
@@ -268,7 +270,7 @@ pub async fn get_xmppproxy_logs(
         ("stdout", "xmpp-proxy-stdout.log"),
         ("stderr", "xmpp-proxy-stderr.log"),
     ] {
-        match mycart::read_log_file(host_config, filename, 1000, profile_keyring).await {
+        match mycart::read_log_file(host_config, filename, tail_lines, profile_keyring).await {
             Ok(content) => {
                 dure_info!("XMPPProxy {} log read: {} bytes", key, content.len());
                 logs_map.insert(
@@ -293,6 +295,7 @@ pub async fn get_xmppproxy_logs(
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn get_fail2banrs_logs(
     host_config: &SshHostConfig,
+    tail_lines: usize,
     profile_keyring: Option<&Arc<DatabaseHandle>>,
 ) -> Result<std::collections::HashMap<String, Vec<String>>> {
     let mut logs_map = std::collections::HashMap::new();
@@ -302,7 +305,7 @@ pub async fn get_fail2banrs_logs(
         ("stderr", "fail2ban-rs-stderr.log"),
         ("stdout", "fail2ban-rs-stdout.log"),
     ] {
-        match mycart::read_log_file(host_config, filename, 1000, profile_keyring).await {
+        match mycart::read_log_file(host_config, filename, tail_lines, profile_keyring).await {
             Ok(content) => {
                 dure_info!("Fail2BanRS {} log read: {} bytes", key, content.len());
                 logs_map.insert(
@@ -1081,7 +1084,7 @@ mod tests {
                 ..Default::default()
             };
 
-            let result = get_duremycart_logs(&host_config, None).await;
+            let result = get_duremycart_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
 
             // Should return a map with mycart logs
             if result.is_ok() {
@@ -1103,7 +1106,7 @@ mod tests {
                 ..Default::default()
             };
 
-            let result = get_xmppproxy_logs(&host_config, None).await;
+            let result = get_xmppproxy_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
 
             // Should return a map with xmpp logs
             if result.is_ok() {
@@ -1125,7 +1128,7 @@ mod tests {
                 ..Default::default()
             };
 
-            let result = get_fail2banrs_logs(&host_config, None).await;
+            let result = get_fail2banrs_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
 
             // Should return a map with fail2ban logs
             if result.is_ok() {

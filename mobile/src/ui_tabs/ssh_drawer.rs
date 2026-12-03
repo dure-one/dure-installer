@@ -5,9 +5,12 @@ use egui_i18n::tr;
 use egui_material3::{tabs_primary, tabs_secondary};
 
 use crate::storage::models::opslog::OperationLog;
-use crate::ui_components::drawer::{drawer_tab_salt, LogsRenderer, OperationsRenderer, StatusLine};
+use crate::ui_components::drawer::{drawer_tab_salt, show_log_body, show_text_body, LogsRenderer, OperationsRenderer, StatusLine};
 use crate::ui_tabs::ssh::{OperationState, SshRow};
 use crate::viewmodel::ssh::{DrawerState, DrawerTab};
+
+/// Temp-data id carrying a "load older container log lines" request to the ssh tab.
+pub const OLDER_CONTAINER_LOGS_REQUEST_ID: &str = "ssh_older_container_logs_request";
 
 /// Render the SSH drawer with tabs
 pub fn render_drawer(
@@ -324,7 +327,9 @@ fn render_status_tab(
 
 /// Render Logs tab (stdout logs filtered by SSH host)
 fn render_logs_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
-    let renderer = LogsRenderer::new(&tr!("ssh-logs-title")).refresh_interval(1); // 1 second auto-refresh
+    let renderer = LogsRenderer::new(&tr!("ssh-logs-title"))
+        .key(drawer_state.ssh_host.clone().unwrap_or_default())
+        .refresh_interval(1); // 1 second auto-refresh
 
     let refresh_id = egui::Id::new("ssh_drawer_action_refresh_logs");
     renderer.show(ui, &drawer_state.logs, refresh_id);
@@ -332,20 +337,22 @@ fn render_logs_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
 
 /// Render Operations tab (operation logs from SQLite)
 fn render_operations_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
-    let renderer = OperationsRenderer::new();
+    ui.heading(tr!("drawer-operation-history"));
+    ui.add_space(8.0);
+
+    let renderer = OperationsRenderer::new().max_height(400.0);
     renderer.show(ui, &drawer_state.operations);
 }
 
 /// Render Host tab (system information)
 fn render_host_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
     if let Some(raw_output) = &drawer_state.host_status_raw {
-        egui::ScrollArea::vertical()
-            .max_height(480.0)
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.style_mut().override_font_id = Some(egui::FontId::monospace(11.0));
-                ui.label(raw_output);
-            });
+        show_text_body(
+            ui,
+            &format!("ssh_host_{}", drawer_state.ssh_host.as_deref().unwrap_or_default()),
+            raw_output,
+            480.0,
+        );
     } else {
         ui.label(tr!("ssh-host-placeholder"));
     }
@@ -354,12 +361,12 @@ fn render_host_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
 /// Render Docker tab
 fn render_docker_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
     if let Some(raw_output) = &drawer_state.docker_ps_raw {
-        egui::ScrollArea::vertical()
-            .max_height(480.0)
-            .show(ui, |ui| {
-                ui.style_mut().override_font_id = Some(egui::FontId::monospace(11.0));
-                ui.label(raw_output);
-            });
+        show_text_body(
+            ui,
+            &format!("ssh_docker_{}", drawer_state.ssh_host.as_deref().unwrap_or_default()),
+            raw_output,
+            480.0,
+        );
     } else {
         ui.label(tr!("ssh-docker-placeholder"));
     }
@@ -472,18 +479,23 @@ fn render_dure_container_logs_subtab(
     ui.add_space(8.0);
 
     if let Some(logs) = drawer_state.dure_container_logs.get(container_name) {
-        let scroll_response = egui::ScrollArea::vertical()
-            .max_height(400.0)
-            .stick_to_bottom(true)
-            .show(ui, |ui| {
-                ui.style_mut().override_font_id = Some(egui::FontId::monospace(11.0));
-                for line in logs {
-                    ui.label(line);
-                }
+        let host = drawer_state.ssh_host.as_deref().unwrap_or_default();
+        if let Some(request) = show_log_body(
+            ui,
+            &crate::ui_components::drawer::log_view_key("dure", container_name, host),
+            logs,
+            400.0,
+        ) {
+            log::info!("[logpage] {request:?} {container_name} logs for {host}");
+            ui.data_mut(|d| {
+                d.insert_temp(
+                    egui::Id::new(OLDER_CONTAINER_LOGS_REQUEST_ID),
+                    (host.to_string(), container_name.to_string(), request.limit()),
+                )
             });
+        }
 
         if drawer_state.dure_subtab_should_focus {
-            ui.memory_mut(|mem| mem.request_focus(scroll_response.id));
             return true;
         }
     } else {

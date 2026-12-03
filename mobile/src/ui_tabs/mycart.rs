@@ -158,6 +158,9 @@ fn render_operations_column(
         ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
         ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
 
+        let overlay_pos = ui.cursor().min;
+        let column_width = ui.available_width();
+
         // Row 1: Crontab and Delete
         ui.horizontal(|ui| {
             if ui
@@ -198,6 +201,25 @@ fn render_operations_column(
                 *action_trigger = Some(MycartAction::CheckFail2BanRS(row.site_address.clone()));
             }
         });
+
+        // Progress over the buttons while an operation (check / older-log pull) runs
+        if let OperationState::InProgress {
+            operation,
+            started_at,
+        } = &row.operation_state
+        {
+            if crate::ui_components::op_progress::show_progress(
+                *started_at,
+                chrono::Utc::now().timestamp(),
+            ) {
+                crate::ui_components::progress_overlay::operation_overlay(
+                    ui,
+                    overlay_pos,
+                    column_width,
+                    operation,
+                );
+            }
+        }
     });
 }
 
@@ -654,13 +676,12 @@ impl MycartTab {
         current_profile: &Option<ProfileContext>,
         ui: &mut egui::Ui,
         _height: f32,
-        vm: Option<&mut crate::viewmodel::ViewModel>,
+        mut vm: Option<&mut crate::viewmodel::ViewModel>,
         current_profile_kdbx: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) {
         // Calculate responsive column widths to fill available space
-        let available_width = ui.available_width() - 40.0;
-        let col1_width = 280.0_f32.max(available_width * 0.35);
-        let col2_width = available_width - col1_width - 20.0; // 20px spacing
+        let (col1_width, col2_width) =
+            crate::ui_components::table_layout::column_widths(ui.available_width(), 280.0, 0.35);
 
         // Build table with drawer support
         let table_id = egui::Id::new("mycart_sites_table");
@@ -681,11 +702,21 @@ impl MycartTab {
 
             table = table.row(move |r| {
                 r.cell_widget(move |ui| {
-                    render_site_column(ui, &row_for_site);
+                    crate::ui_components::operations_scroll::column_scroll(
+                        ui,
+                        "mycart_col1",
+                        &row_for_site.site_address,
+                        |ui| render_site_column(ui, &row_for_site),
+                    );
                 })
                 .cell_widget(move |ui| {
                     let mut local_action = None;
-                    render_operations_column(ui, &row_for_ops, &mut local_action);
+                    crate::ui_components::operations_scroll::operations_scroll(
+                        ui,
+                        "mycart_ops",
+                        &row_for_ops.site_address,
+                        |ui| render_operations_column(ui, &row_for_ops, &mut local_action),
+                    );
                     if let Some(action) = local_action {
                         ui.data_mut(|d| {
                             d.insert_temp(egui::Id::new("mycart_pending_action"), action);
@@ -711,7 +742,40 @@ impl MycartTab {
             ui.data(|d| d.get_temp::<MycartAction>(egui::Id::new("mycart_pending_action")))
         {
             ui.data_mut(|d| d.remove::<MycartAction>(egui::Id::new("mycart_pending_action")));
-            self.handle_action(current_profile, action, vm, current_profile_kdbx);
+            self.handle_action(current_profile, action, vm.as_deref_mut(), current_profile_kdbx);
+        }
+
+        // Drawer action: load older log lines (tail -n limit) for a service
+        if let Some((site, service, request)) = ui.data(|d| {
+            d.get_temp::<(String, String, crate::ui_components::drawer::LogRequest)>(egui::Id::new(
+                crate::ui_tabs::mycart_drawer::OLDER_LOGS_REQUEST_ID,
+            ))
+        }) {
+            ui.data_mut(|d| {
+                d.remove::<(String, String, crate::ui_components::drawer::LogRequest)>(egui::Id::new(
+                    crate::ui_tabs::mycart_drawer::OLDER_LOGS_REQUEST_ID,
+                ))
+            });
+            let limit = request.limit();
+            // Only an older-page pull shows progress; the 5s refresh is silent.
+            if matches!(request, crate::ui_components::drawer::LogRequest::Older(_)) {
+                if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site) {
+                    row.operation_state = OperationState::InProgress {
+                        operation: crate::ui_components::op_progress::LOADING_OLDER_LOGS
+                            .to_string(),
+                        started_at: chrono::Utc::now().timestamp(),
+                    };
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(ref vm) = vm {
+                let kdbx = (*current_profile_kdbx).clone();
+                let _ = match service.as_str() {
+                    "mycart" => vm.load_mycart_logs(site, limit, kdbx),
+                    "xmppproxy" => vm.load_xmppproxy_logs(site, limit, kdbx),
+                    _ => vm.load_fail2banrs_logs(site, limit, kdbx),
+                };
+            }
         }
 
         // Drawer action: Refresh operations
@@ -792,8 +856,22 @@ impl MycartTab {
                         .iter_mut()
                         .find(|r| r.site_address == site_address)
                     {
-                        row.drawer_state.mycart_logs = logs;
+                        merge_service_logs(
+                            ui,
+                            "mycart",
+                            &site_address,
+                            &mut row.drawer_state.mycart_logs,
+                            logs,
+                        );
                         row.drawer_state.mycart_loading = false;
+                        // Silent 5s refreshes must not steal focus or touch the operation state.
+                        let running = match &row.operation_state {
+                            OperationState::InProgress { operation, .. } => Some(
+                                operation == crate::ui_components::op_progress::LOADING_OLDER_LOGS,
+                            ),
+                            _ => None,
+                        };
+                        if running == Some(false) {
                         row.drawer_state.active_tab = crate::viewmodel::mycart::DrawerTab::Mycart;
 
                         // Persist tab for auto-focus (matches manual click behavior at line 240)
@@ -804,11 +882,14 @@ impl MycartTab {
                                 crate::viewmodel::mycart::DrawerTab::Mycart,
                             )
                         });
+                        }
 
-                        row.operation_state = OperationState::Completed {
-                            operation: "Checking DureMycart".to_string(),
-                            completed_at: chrono::Utc::now().timestamp(),
-                        };
+                        if running.is_some() {
+                            row.operation_state = OperationState::Completed {
+                                operation: "Checking DureMycart".to_string(),
+                                completed_at: chrono::Utc::now().timestamp(),
+                            };
+                        }
                     }
                 }
                 MycartEvent::XMPPProxyLogsLoaded { site_address, logs } => {
@@ -822,9 +903,22 @@ impl MycartTab {
                         .iter_mut()
                         .find(|r| r.site_address == site_address)
                     {
-                        row.drawer_state.xmppproxy_logs = logs;
+                        merge_service_logs(
+                            ui,
+                            "xmppproxy",
+                            &site_address,
+                            &mut row.drawer_state.xmppproxy_logs,
+                            logs,
+                        );
                         row.drawer_state.xmppproxy_loading = false;
-                        row.drawer_state.active_tab =
+                        // Silent 5s refreshes must not steal focus or touch the operation state.
+                        let running = match &row.operation_state {
+                            OperationState::InProgress { operation, .. } => Some(
+                                operation == crate::ui_components::op_progress::LOADING_OLDER_LOGS,
+                            ),
+                            _ => None,
+                        };
+                        if running == Some(false) {row.drawer_state.active_tab =
                             crate::viewmodel::mycart::DrawerTab::XMPPProxy;
 
                         // Persist tab for auto-focus (matches manual click behavior at line 240)
@@ -835,11 +929,13 @@ impl MycartTab {
                                 crate::viewmodel::mycart::DrawerTab::XMPPProxy,
                             )
                         });
+                        }
 
-                        row.operation_state = OperationState::Completed {
+                                                if running.is_some() {row.operation_state = OperationState::Completed {
                             operation: "Checking XMPPProxy".to_string(),
                             completed_at: chrono::Utc::now().timestamp(),
                         };
+                        }
                     }
                 }
                 MycartEvent::Fail2BanRSLogsLoaded { site_address, logs } => {
@@ -853,9 +949,22 @@ impl MycartTab {
                         .iter_mut()
                         .find(|r| r.site_address == site_address)
                     {
-                        row.drawer_state.fail2banrs_logs = logs;
+                        merge_service_logs(
+                            ui,
+                            "fail2banrs",
+                            &site_address,
+                            &mut row.drawer_state.fail2banrs_logs,
+                            logs,
+                        );
                         row.drawer_state.fail2banrs_loading = false;
-                        row.drawer_state.active_tab =
+                        // Silent 5s refreshes must not steal focus or touch the operation state.
+                        let running = match &row.operation_state {
+                            OperationState::InProgress { operation, .. } => Some(
+                                operation == crate::ui_components::op_progress::LOADING_OLDER_LOGS,
+                            ),
+                            _ => None,
+                        };
+                        if running == Some(false) {row.drawer_state.active_tab =
                             crate::viewmodel::mycart::DrawerTab::Fail2BanRS;
 
                         // Persist tab for auto-focus (matches manual click behavior at line 240)
@@ -866,11 +975,13 @@ impl MycartTab {
                                 crate::viewmodel::mycart::DrawerTab::Fail2BanRS,
                             )
                         });
+                        }
 
-                        row.operation_state = OperationState::Completed {
+                                                if running.is_some() {row.operation_state = OperationState::Completed {
                             operation: "Checking Fail2BanRS".to_string(),
                             completed_at: chrono::Utc::now().timestamp(),
                         };
+                        }
                     }
                 }
                 MycartEvent::MycartConfigLoaded {
@@ -943,6 +1054,21 @@ impl MycartTab {
                     {
                         row.drawer_state.fail2banrs_nft = Some(nft_rules);
                         row.drawer_state.fail2banrs_nft_loading = false;
+                    }
+                }
+                MycartEvent::Error { operation, error } => {
+                    // The error carries no site: stop progress on every running row.
+                    dure_error!("Mycart operation '{}' failed: {}", operation, error);
+                    for row in self.rows.iter_mut() {
+                        if let OperationState::InProgress { operation: op, .. } =
+                            &row.operation_state
+                        {
+                            row.operation_state = OperationState::Failed {
+                                operation: op.clone(),
+                                error: error.clone(),
+                                failed_at: chrono::Utc::now().timestamp(),
+                            };
+                        }
                     }
                 }
                 _ => {
@@ -1196,7 +1322,7 @@ impl MycartTab {
                     }
                     if let Some(ref vm) = vm {
                         let _ =
-                            vm.load_mycart_logs(site.clone(), 100, (*current_profile_kdbx).clone());
+                            vm.load_mycart_logs(site.clone(), crate::calc::log_merge::LOG_CHUNK, (*current_profile_kdbx).clone());
                         let _ =
                             vm.load_mycart_config(site.clone(), (*current_profile_kdbx).clone());
                         dure_info!(project_id = site, "Mycart check triggered for {}", site);
@@ -1217,7 +1343,7 @@ impl MycartTab {
                     if let Some(ref vm) = vm {
                         let _ = vm.load_xmppproxy_logs(
                             site.clone(),
-                            100,
+                            crate::calc::log_merge::LOG_CHUNK,
                             (*current_profile_kdbx).clone(),
                         );
                         let _ =
@@ -1241,7 +1367,7 @@ impl MycartTab {
                     if let Some(ref vm) = vm {
                         let _ = vm.load_fail2banrs_logs(
                             site.clone(),
-                            100,
+                            crate::calc::log_merge::LOG_CHUNK,
                             (*current_profile_kdbx).clone(),
                         );
                         let _ = vm
@@ -1253,5 +1379,34 @@ impl MycartTab {
                 }
             }
         }
+    }
+}
+
+/// Merge freshly fetched log tails into those already held, per file, dropping
+/// duplicated lines, and tell each paged view how many lines the fetch returned.
+fn merge_service_logs(
+    ui: &egui::Ui,
+    service: &str,
+    site: &str,
+    held: &mut std::collections::HashMap<String, Vec<String>>,
+    fetched: std::collections::HashMap<String, Vec<String>>,
+) {
+    for (file, lines) in fetched {
+        let before = held.get(&file).map_or(0, Vec::len);
+        log::info!(
+            "[logpage] {service}/{file} for {site}: held {before}, fetched {}",
+            lines.len()
+        );
+        let merged = crate::calc::log_merge::merge_tail(
+            held.get(&file).map(Vec::as_slice).unwrap_or(&[]),
+            &lines,
+        );
+        crate::ui_components::drawer::finish_log_fetch(
+            ui,
+            &crate::ui_components::drawer::log_view_key(service, &file, site),
+            merged.len().saturating_sub(before),
+        );
+        log::info!("[logpage] {service}/{file}: merged -> {}", merged.len());
+        held.insert(file, merged);
     }
 }

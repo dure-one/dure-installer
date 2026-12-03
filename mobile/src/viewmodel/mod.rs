@@ -1123,6 +1123,24 @@ impl ViewModel {
             .map_err(|e| anyhow::anyhow!("Send failed: {}", e))
     }
 
+    /// Fetch the last `limit` lines of a Dure container's log
+    pub fn load_container_logs(
+        &self,
+        host: String,
+        container: String,
+        limit: usize,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> anyhow::Result<()> {
+        self.ssh_tx
+            .send_blocking(ssh::SshCommand::LoadContainerLogs {
+                host,
+                container,
+                limit,
+                profile_kdbx,
+            })
+            .map_err(|e| anyhow::anyhow!("Send failed: {}", e))
+    }
+
     /// Install Dure with environment configuration
     pub fn install_dure(
         &self,

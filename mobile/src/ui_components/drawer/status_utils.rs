@@ -1,10 +1,12 @@
 use eframe::egui::{self, Color32, RichText, Ui};
 
-/// A status line with optional warning/error coloring (no emojis)
+/// A status line: `label: value` on exactly one line, neutral colour, never wrapped.
+///
+/// `warning()` / `error()` are kept for call-site readability but intentionally do
+/// not change colour: all drawer tabs share the same look.
 pub struct StatusLine {
     label: String,
     value: String,
-    color: Option<Color32>,
 }
 
 impl StatusLine {
@@ -12,28 +14,25 @@ impl StatusLine {
         Self {
             label: label.into(),
             value: value.into(),
-            color: None,
         }
     }
 
-    pub fn warning(mut self) -> Self {
-        self.color = Some(Color32::from_rgb(255, 193, 7));
+    pub fn warning(self) -> Self {
         self
     }
 
-    pub fn error(mut self) -> Self {
-        self.color = Some(egui_material3::theme::get_global_color("error"));
+    pub fn error(self) -> Self {
         self
     }
 
     pub fn show(&self, ui: &mut Ui) {
         use egui_material3::theme::get_global_color;
-        let text = format!("{}: {}", self.label, self.value);
-        if let Some(color) = self.color {
-            ui.label(RichText::new(text).color(color));
-        } else {
-            ui.label(RichText::new(text).color(get_global_color("onSurface")));
-        }
+        let text = super::single_line::single_line(&format!("{}: {}", self.label, self.value), 400);
+        ui.add(
+            egui::Label::new(RichText::new(&text).color(get_global_color("onSurface")))
+                .truncate(),
+        )
+        .on_hover_text(format!("{}: {}", self.label, self.value));
         ui.add_space(4.0);
     }
 }
@@ -97,7 +96,6 @@ mod tests {
         let status = StatusLine::new("Status", "Connected");
         assert_eq!(status.label, "Status");
         assert_eq!(status.value, "Connected");
-        assert_eq!(status.color, None);
     }
 
     #[test]
@@ -105,7 +103,6 @@ mod tests {
         let status = StatusLine::new("Status", "Warning").warning();
         assert_eq!(status.label, "Status");
         assert_eq!(status.value, "Warning");
-        assert_eq!(status.color, Some(Color32::from_rgb(255, 193, 7)));
     }
 
     #[test]
@@ -113,8 +110,6 @@ mod tests {
         let status = StatusLine::new("Status", "Error").error();
         assert_eq!(status.label, "Status");
         assert_eq!(status.value, "Error");
-        // Color is theme-dependent via get_global_color("error")
-        assert!(status.color.is_some());
     }
 
     #[test]

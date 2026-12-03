@@ -309,15 +309,9 @@ fn load_private_key_from_keyring(
 ) -> Result<String> {
     use crate::calc::keyring;
 
-    let keys = if let Some(handle) = profile_keyring {
-        keyring::list_keys_from_handle(handle)
-            .context("Failed to list keys from profile keyring")?
-    } else {
-        let kdbx_path = keyring::ensure_kdbx_exists()?;
-        let kpkey_path = keyring::get_default_kpkey_path()?;
-        keyring::list_keys(&kdbx_path, Some(&kpkey_path), None)
-            .context("Failed to list keys from keyring")?
-    };
+    let handle = keyring::require_profile_keyring(profile_keyring)?;
+    let keys = keyring::list_keys_from_handle(handle)
+        .context("Failed to list keys from profile keyring")?;
 
     let key_entry = keys
         .iter()

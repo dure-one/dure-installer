@@ -294,7 +294,10 @@ impl GcpWizard {
     /// Create wizard in re-authentication mode
     /// Skips project selection, goes directly to OAuth with existing project_id
     pub fn new_reauth(profile_name: String, project_id: String) -> Self {
-        dure_info!("Creating GCP wizard in re-auth mode for project: {}", project_id);
+        dure_info!(
+            "Creating GCP wizard in re-auth mode for project: {}",
+            project_id
+        );
         Self {
             platform_name: project_id.clone(),
             selected_project_id: project_id,
@@ -1790,21 +1793,10 @@ impl GcpWizard {
         let username = "oauth";
         let password = &oauth_result.refresh_token;
 
-        // Get keyring paths
-        let kdbx_path = keyring::get_default_kdbx_path()
-            .map_err(|e| format!("Failed to get kdbx path: {}", e))?;
-        let kpkey_path = keyring::get_default_kpkey_path()
-            .map_err(|e| format!("Failed to get KPKey path: {}", e))?;
-
-        keyring::update_key(
-            &kdbx_path,
-            Some(&kpkey_path),
-            &domain,
-            username,
-            password,
-            None,
-        )
-        .map_err(|e| format!("Failed to store OAuth token: {}", e))?;
+        let handle = keyring::require_profile_keyring(self.profile_kdbx_handle.as_ref())
+            .map_err(|e| e.to_string())?;
+        keyring::upsert_key_to_handle(handle, &domain, username, password)
+            .map_err(|e| format!("Failed to store OAuth token: {}", e))?;
 
         Ok(())
     }

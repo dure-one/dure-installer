@@ -4,7 +4,7 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::tabs_primary;
 
-use crate::ui_components::drawer::{drawer_tab_salt, OperationsRenderer};
+use crate::ui_components::drawer::{drawer_tab_salt, LogsRenderer, OperationsRenderer};
 use crate::ui_tabs::platform::PlatformRow;
 use crate::viewmodel::platform::{DrawerState, DrawerTab};
 
@@ -273,116 +273,21 @@ fn render_logs_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
         }
     }
 
-    ui.horizontal(|ui| {
-        ui.heading(tr!("platform-drawer-logs-heading"));
-        ui.add_space(8.0);
-
-        // New logs indicator - show badge when logs are added
-        let log_count_id = egui::Id::new("drawer_prev_log_count");
-        let current_count = drawer_state.logs.len();
-        let prev_count = ui.data(|d| d.get_temp::<usize>(log_count_id)).unwrap_or(0);
-
-        if current_count > prev_count {
-            // Show "NEW" badge when logs are added
-            ui.label(
-                egui::RichText::new("🆕 NEW")
-                    .color(egui::Color32::from_rgb(255, 193, 7)) // Amber warning color
-                    .strong(),
-            );
-
-            // Request repaint for animation
-            ui.ctx().request_repaint();
-        }
-
-        // Update stored count
-        ui.data_mut(|d| d.insert_temp(log_count_id, current_count));
-
-        ui.add_space(8.0);
-
-        // Log level filter
-        ui.label(tr!("platform-drawer-logs-level"));
-        let filter_id = egui::Id::new("log_level_filter");
-        let mut log_level_filter = ui
-            .data(|d| d.get_temp::<String>(filter_id))
-            .unwrap_or_else(|| "All".to_string());
-
-        egui::ComboBox::from_label("")
-            .selected_text(&log_level_filter)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(
-                    &mut log_level_filter,
-                    "All".to_string(),
-                    tr!("platform-drawer-logs-level-all"),
-                );
-                ui.selectable_value(
-                    &mut log_level_filter,
-                    "DEBUG".to_string(),
-                    tr!("platform-drawer-logs-level-debug"),
-                );
-                ui.selectable_value(
-                    &mut log_level_filter,
-                    "INFO".to_string(),
-                    tr!("platform-drawer-logs-level-info"),
-                );
-                ui.selectable_value(
-                    &mut log_level_filter,
-                    "WARN".to_string(),
-                    tr!("platform-drawer-logs-level-warn"),
-                );
-                ui.selectable_value(
-                    &mut log_level_filter,
-                    "ERROR".to_string(),
-                    tr!("platform-drawer-logs-level-error"),
-                );
-            });
-
-        ui.data_mut(|d| d.insert_temp(filter_id, log_level_filter.clone()));
-    });
-
-    ui.add_space(8.0);
-
     if drawer_state.loading {
         ui.spinner();
         ui.label(tr!("platform-drawer-logs-loading"));
         return;
     }
 
-    if drawer_state.project_id.is_none() {
+    let Some(project_id) = drawer_state.project_id.as_ref() else {
         ui.label(tr!("platform-drawer-logs-no-project"));
         return;
-    }
-
-    if drawer_state.logs.is_empty() {
-        ui.label(tr!("platform-drawer-logs-empty"));
-        return;
-    }
-
-    // Filter logs by level
-    let log_level_filter = ui
-        .data(|d| d.get_temp::<String>(egui::Id::new("log_level_filter")))
-        .unwrap_or_else(|| "All".to_string());
-
-    let filtered_logs: Vec<&String> = if log_level_filter == "All" {
-        drawer_state.logs.iter().collect()
-    } else {
-        drawer_state
-            .logs
-            .iter()
-            .filter(|line| line.contains(&format!("[{}]", log_level_filter)))
-            .collect()
     };
 
-    // Scrollable log view with fixed-width font - always 500px height
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
+    LogsRenderer::new(tr!("platform-drawer-logs-heading"))
+        .key(project_id.clone())
         .max_height(500.0)
-        .show(ui, |ui| {
-            ui.style_mut().override_font_id = Some(egui::FontId::monospace(12.0));
-
-            for line in filtered_logs {
-                ui.label(line);
-            }
-        });
+        .show(ui, &drawer_state.logs, egui::Id::new("platform_drawer_logs_unused"));
 }
 
 /// Render Operations tab (operation logs from SQLite)
