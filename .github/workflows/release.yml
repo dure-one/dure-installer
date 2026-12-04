@@ -47,12 +47,6 @@ jobs:
             platform_type: linux
 
           # Disabled - reduce build time
-          # - name: Linux x86
-          #   target: i686-unknown-linux-musl
-          #   build-args: "--release"
-          #   platform_type: linux
-
-          # Disabled - reduce build time
           # - name: Linux armv7hf
           #   target: armv7-unknown-linux-musleabihf
           #   build-args: "--release"
@@ -208,7 +202,7 @@ jobs:
 
       - name: Build Binary for ${{ matrix.platform.name }}
         if: |
-          (contains(matrix.platform.target, 'x86_64') || contains(matrix.platform.target, 'i686') || contains(matrix.platform.target, 'aarch64') || contains(matrix.platform.target, 'armv7') || contains(matrix.platform.target, 'arm-')) &&
+          (contains(matrix.platform.target, 'x86_64') || contains(matrix.platform.target, 'aarch64') || contains(matrix.platform.target, 'armv7') || contains(matrix.platform.target, 'arm-')) &&
           !contains(matrix.platform.name, 'Android APK arm64') && !contains(matrix.platform.target, 'freebsd') &&
           (github.event.inputs.platforms == 'all' || github.event.inputs.platforms == matrix.platform.platform_type || github.event.inputs.platforms == '')
         env:
@@ -347,7 +341,6 @@ jobs:
         run: |
           $arch = switch -Wildcard ("${{ matrix.platform.target }}") {
             "x86_64-*"  { "x86_64" }
-            "i686-*"    { "i686" }
             "aarch64-*" { "aarch64" }
             default     { "${{ matrix.platform.target }}" }
           }
@@ -424,7 +417,6 @@ jobs:
             ./artifacts/dure-installer-all-signed.apk/dure-installer-all-signed.apk \
             ./artifacts/dure-installer-all.aab/dure-installer-all.aab \
             ./artifacts/${{ env.BIN_NAME }}-x86_64-pc-windows-msvc/${{ env.BIN_NAME }}-x86_64.exe \
-            ./artifacts/${{ env.BIN_NAME }}-i686-pc-windows-msvc/${{ env.BIN_NAME }}-i686.exe \
             ./artifacts/${{ env.BIN_NAME }}-aarch64-pc-windows-msvc/${{ env.BIN_NAME }}-aarch64.exe; do
             if [ -f "$file" ]; then
               echo "✓ Found: $file ($(stat -c%s "$file" 2>/dev/null || stat -f%z "$file" 2>/dev/null || echo "unknown") bytes)"
@@ -463,7 +455,6 @@ jobs:
             ./artifacts/dure-installer-all-signed.apk/dure-installer-all-signed.apk \
             ./artifacts/dure-installer-all.aab/dure-installer-all.aab \
             ./artifacts/${{ env.BIN_NAME }}-x86_64-pc-windows-msvc/${{ env.BIN_NAME }}-x86_64.exe \
-            ./artifacts/${{ env.BIN_NAME }}-i686-pc-windows-msvc/${{ env.BIN_NAME }}-i686.exe \
             ./artifacts/${{ env.BIN_NAME }}-aarch64-pc-windows-msvc/${{ env.BIN_NAME }}-aarch64.exe
 
       - name: Parse Analysis Results
@@ -610,9 +601,6 @@ jobs:
                   # Handle Windows executables
                   if [[ "$i" == *"x86_64-pc-windows-msvc"* ]]; then
                       cp "$i"/${{ env.BIN_NAME }}-x86_64.exe distbin/${{ env.BIN_NAME }}-x86_64.exe 2>/dev/null || true
-                      continue
-                  elif [[ "$i" == *"i686-pc-windows-msvc"* ]]; then
-                      cp "$i"/${{ env.BIN_NAME }}-i686.exe distbin/${{ env.BIN_NAME }}-i686.exe 2>/dev/null || true
                       continue
                   elif [[ "$i" == *"aarch64-pc-windows-msvc"* ]]; then
                       cp "$i"/${{ env.BIN_NAME }}-aarch64.exe distbin/${{ env.BIN_NAME }}-aarch64.exe 2>/dev/null || true
