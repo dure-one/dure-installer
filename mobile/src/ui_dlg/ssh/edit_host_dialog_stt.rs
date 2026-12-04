@@ -8,6 +8,8 @@ pub struct EditHostDialog {
     pub password: String,
     pub use_private_key: bool,
     pub private_key_path: String,
+    #[cfg(feature = "gui")]
+    pub file_dialog: Option<egui_file_dialog::FileDialog>,
 }
 
 pub enum EditHostAction {

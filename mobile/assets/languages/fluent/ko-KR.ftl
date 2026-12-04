@@ -524,6 +524,7 @@ ssh-dialog-add-use-password = 비밀번호 인증 사용
 ssh-dialog-add-password-label = 비밀번호:
 ssh-dialog-add-use-key = 개인 키 인증 사용
 ssh-dialog-add-key-path-label = 개인 키 경로:
+ssh-dialog-add-key-no-file = 파일 미선택
 
 # SSH Edit Host Dialog
 ssh-dialog-edit-title = SSH 호스트 편집

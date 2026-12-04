@@ -88,10 +88,30 @@ impl EditHostDialog {
 
             ui.checkbox(&mut self.use_private_key, &tr!("ssh-dialog-add-use-key"));
             if self.use_private_key {
-                ui.add(
-                    MaterialInput::outlined(&mut self.private_key_path)
-                        .label(&tr!("ssh-dialog-add-key-path-label")),
-                );
+                ui.horizontal(|ui| {
+                    let display = if self.private_key_path.is_empty() {
+                        tr!("ssh-dialog-add-key-no-file").to_string()
+                    } else {
+                        std::path::Path::new(&self.private_key_path)
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| self.private_key_path.clone())
+                    };
+                    ui.label(display);
+                    #[cfg(feature = "gui")]
+                    if ui.button("Browse...").clicked() {
+                        self.file_dialog
+                            .get_or_insert_with(egui_file_dialog::FileDialog::new)
+                            .pick_file();
+                    }
+                });
+                #[cfg(feature = "gui")]
+                if let Some(ref mut fd) = self.file_dialog {
+                    fd.update(ui.ctx());
+                    if let Some(path) = fd.take_picked() {
+                        self.private_key_path = path.to_string_lossy().into_owned();
+                    }
+                }
             }
         })
         .action(tr!("button-cancel"), || {

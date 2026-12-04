@@ -3044,11 +3044,13 @@ impl PlatformTab {
                                 });
 
                                 if !exists {
+                                    let profile_ssh_dir = current_profile
+                                        .as_ref()
+                                        .map(|p| p.config_dir.join("ssh"));
                                     let key_file_path =
                                         vm.ssh_key_name.as_ref().and_then(|key_name| {
-                                            crate::get_app_config_dir().ok().map(|d| {
-                                                d.join("ssh")
-                                                    .join(format!("{}.pem", key_name))
+                                            profile_ssh_dir.as_ref().map(|d| {
+                                                d.join(format!("{}.pem", key_name))
                                                     .to_string_lossy()
                                                     .into_owned()
                                             })
@@ -3611,6 +3613,7 @@ impl PlatformTab {
         if let Some(handle) = kdbx_handle {
             wizard.set_profile_keyring(handle.clone());
         }
+        wizard.set_profile_config_path(profile.config_file.clone());
 
         wizard.show();
         self.gcp_wizard = Some(wizard);

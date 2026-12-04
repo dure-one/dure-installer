@@ -216,6 +216,10 @@ pub struct GcpWizard {
     /// Profile's keyring database handle
     #[cfg_attr(feature = "serde", serde(skip))]
     profile_kdbx_handle: Option<std::sync::Arc<keyring::DatabaseHandle>>,
+
+    /// Profile config file path (used to save VMs/SSH hosts to the right profile)
+    #[cfg_attr(feature = "serde", serde(skip))]
+    profile_config_path: Option<std::path::PathBuf>,
 }
 
 impl Default for GcpWizard {
@@ -260,6 +264,7 @@ impl Default for GcpWizard {
             selected_ip_option: IpOption::Ephemeral,
             last_fetched_region: None,
             profile_kdbx_handle: None,
+            profile_config_path: None,
             re_auth_mode: false,
         }
     }
@@ -359,10 +364,14 @@ impl GcpWizard {
         }
     }
 
-    /// Show the wizard
     /// Set profile keyring handle (must be called before VM creation)
     pub fn set_profile_keyring(&mut self, handle: std::sync::Arc<keyring::DatabaseHandle>) {
         self.profile_kdbx_handle = Some(handle);
+    }
+
+    /// Set profile config file path (must be called before VM creation)
+    pub fn set_profile_config_path(&mut self, path: std::path::PathBuf) {
+        self.profile_config_path = Some(path);
     }
 
     /// Show the wizard
@@ -1556,12 +1565,16 @@ impl GcpWizard {
 
                         // Add SSH host entry if external IP is available
                         if let Some(external_ip) = &instance.external_ip {
-                            let key_file_path = crate::get_app_config_dir().ok().map(|d| {
-                                d.join("ssh")
-                                    .join(format!("{}.pem", ssh_key_name))
-                                    .to_string_lossy()
-                                    .into_owned()
-                            });
+                            let key_file_path = self
+                                .profile_config_path
+                                .as_deref()
+                                .and_then(|p| p.parent())
+                                .map(|d| {
+                                    d.join("ssh")
+                                        .join(format!("{}.pem", ssh_key_name))
+                                        .to_string_lossy()
+                                        .into_owned()
+                                });
                             let ssh_host = crate::config::SshHostConfig {
                                 host: format!("root@{}", external_ip),
                                 keyring_domain: Some(ssh_key_name.clone()),
@@ -1717,6 +1730,9 @@ impl GcpWizard {
     /// Get config file path
     #[cfg(not(target_arch = "wasm32"))]
     fn get_config_path(&self) -> Result<std::path::PathBuf, String> {
+        if let Some(ref p) = self.profile_config_path {
+            return Ok(p.clone());
+        }
         crate::get_app_config_dir()
             .map(|d| d.join("config.yml"))
             .map_err(|e| e.to_string())
@@ -2091,6 +2107,12 @@ impl GcpWizard {
             .map(|o| o.access_token.clone())
             .unwrap_or_default();
 
+        let profile_ssh_dir = self
+            .profile_config_path
+            .as_deref()
+            .and_then(|p| p.parent())
+            .map(|d| d.join("ssh"));
+
         // Clone profile keyring handle to move into thread
         let kdbx_handle = match &self.profile_kdbx_handle {
             Some(h) => h.clone(),
@@ -2128,12 +2150,14 @@ impl GcpWizard {
             )
             .map_err(|e| format!("Failed to store SSH key: {}", e))?;
 
-            // Also write private key to file so SSH host can reference it by path
+            // Write private key to profile ssh dir for file-based auth fallback
             let ssh_key_name = format!("gcp.{}.{}", platform_name, instance_name);
-            if let Ok(app_dir) = crate::get_app_config_dir() {
-                let ssh_dir = app_dir.join("ssh");
-                let _ = std::fs::create_dir_all(&ssh_dir);
-                let _ = std::fs::write(ssh_dir.join(format!("{}.pem", ssh_key_name)), ssh_private_key.as_bytes());
+            if let Some(ref ssh_dir) = profile_ssh_dir {
+                let _ = std::fs::create_dir_all(ssh_dir);
+                let _ = std::fs::write(
+                    ssh_dir.join(format!("{}.pem", ssh_key_name)),
+                    ssh_private_key.as_bytes(),
+                );
             }
 
             // Create instance request with startup script

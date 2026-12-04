@@ -541,6 +541,7 @@ ssh-dialog-add-use-password = Use password authentication
 ssh-dialog-add-password-label = Password:
 ssh-dialog-add-use-key = Use private key authentication
 ssh-dialog-add-key-path-label = Private key path:
+ssh-dialog-add-key-no-file = No file selected
 
 # SSH Edit Host Dialog
 ssh-dialog-edit-title = Edit SSH Host

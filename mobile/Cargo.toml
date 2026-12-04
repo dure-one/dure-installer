@@ -18,6 +18,7 @@ gui = [
     "dep:egui_extras",
     "dep:egui-material3",
     "dep:egui-i18n",
+    "dep:egui-file-dialog",
     "dep:image",
     "dep:tao",
     "dep:tray-icon",
@@ -60,6 +61,7 @@ egui-material3 = { git = "https://github.com/nikescar/egui-material3/", default-
 
 # i18n
 egui-i18n = { version = "0.2", features = ["fluent"], default-features = false, optional = true }
+egui-file-dialog = { version = "0.12", optional = true }
 sys-locale = "0.3"
 
 # HTTP for cross-platform image downloads
