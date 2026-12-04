@@ -27,6 +27,8 @@ pub struct VmInstance {
 /// Cloud platform configuration (GCP)
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CloudPlatformConfig {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     pub platform_type: String, // "gcp"
 
     // GCP specific

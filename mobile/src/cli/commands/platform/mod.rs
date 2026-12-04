@@ -1,11 +1,12 @@
-//! Platform command implementation with ViewModel integration
+//! Platform command implementations
+
+pub mod helpers;
+pub mod list;
 
 #[cfg(feature = "gui")]
 pub mod billing;
 #[cfg(feature = "gui")]
 pub mod firewall;
-pub mod helpers;
-pub mod list;
 #[cfg(feature = "gui")]
 pub mod runner;
 #[cfg(feature = "gui")]
@@ -14,262 +15,553 @@ pub mod vm;
 #[cfg(test)]
 mod tests;
 
-// Re-export for CLI router
-pub use list::{execute_platform_combined, execute_platform_list, execute_platform_show};
-
-#[cfg(feature = "gui")]
-pub use billing::execute_billing_command;
-#[cfg(feature = "gui")]
-pub use firewall::execute_firewall_command;
-#[cfg(feature = "gui")]
-pub use vm::{execute_addvm_command, execute_delvm_command, execute_restart_command};
+pub use list::execute_platform_list;
 
 use crate::calc::profile::ProfileContext;
-use crate::config::AppConfig;
+use crate::config::{AppConfig, CloudPlatformConfig, VmInstance};
 use anyhow::{anyhow, Result};
-use std::path::PathBuf;
 
-// Stub implementations for non-GUI builds
-#[cfg(not(feature = "gui"))]
-pub fn execute_addvm_command(
-    _profile: &ProfileContext,
-    _name: String,
-    _vm_name: Option<String>,
-    _zone: Option<String>,
-    _machine_type: Option<String>,
-) -> Result<()> {
-    Err(anyhow!(
-        "VM operations require GUI feature. Please use the GUI to add VMs."
-    ))
-}
+// ==================== Helpers ====================
 
-#[cfg(not(feature = "gui"))]
-pub fn execute_restart_command(
-    _profile: &ProfileContext,
-    _name: String,
-    _vm: Option<String>,
-) -> Result<()> {
-    Err(anyhow!(
-        "VM operations require GUI feature. Please use the GUI to restart VMs."
-    ))
-}
-
-#[cfg(not(feature = "gui"))]
-pub fn execute_delvm_command(
-    _profile: &ProfileContext,
-    _name: String,
-    _vm: Option<String>,
-) -> Result<()> {
-    Err(anyhow!(
-        "VM operations require GUI feature. Please use the GUI to delete VMs."
-    ))
-}
-
-#[cfg(not(feature = "gui"))]
-pub fn execute_firewall_command(
-    _profile: &ProfileContext,
-    _name: String,
-    _ip: Option<String>,
-) -> Result<()> {
-    Err(anyhow!(
-        "Firewall operations require GUI feature. Please use the GUI to update firewall rules."
-    ))
-}
-
-#[cfg(not(feature = "gui"))]
-pub fn execute_billing_command(_profile: &ProfileContext, _name: String) -> Result<()> {
-    Err(anyhow!(
-        "Billing operations require GUI feature. Please use the GUI to view billing information."
-    ))
-}
-
-/// Execute refresh command
-pub fn execute_refresh_command(profile: &ProfileContext, name: String) -> Result<()> {
-    let config = AppConfig::load_or_default_for_profile(profile);
-
-    let platform = config
+fn find_platform<'a>(config: &'a AppConfig, name: &str) -> Option<&'a CloudPlatformConfig> {
+    config
         .platforms
         .iter()
-        .find(|p| p.gcp_selected_project_id.as_ref() == Some(&name))
-        .ok_or_else(|| anyhow!("Platform '{}' not found", name))?;
-
-    let project_id = platform.gcp_selected_project_id.as_ref().unwrap();
-    println!("Refreshing platform '{}'...", project_id);
-
-    println!("✓ Platform data refreshed");
-    println!("\nRun 'dure platform {}' to see updated status", name);
-
-    Ok(())
+        .find(|p| p.name == name || p.gcp_selected_project_id.as_deref() == Some(name))
 }
 
-/// Execute delete platform command
-pub fn execute_delete_command(profile: &ProfileContext, name: String) -> Result<()> {
-    let mut config = AppConfig::load_or_default_for_profile(profile);
+fn find_platform_mut<'a>(
+    config: &'a mut AppConfig,
+    name: &str,
+) -> Option<&'a mut CloudPlatformConfig> {
+    config
+        .platforms
+        .iter_mut()
+        .find(|p| p.name == name || p.gcp_selected_project_id.as_deref() == Some(name))
+}
 
-    let platform_idx = config
+fn platform_not_found(config: &AppConfig, name: &str) -> anyhow::Error {
+    let available: Vec<_> = config
         .platforms
         .iter()
-        .position(|p| p.gcp_selected_project_id.as_ref() == Some(&name))
-        .ok_or_else(|| anyhow!("Platform '{}' not found", name))?;
-
-    let platform = &config.platforms[platform_idx];
-
-    println!("⚠️  Delete platform '{}'?", name);
-    println!("  Type: {}", platform.platform_type);
-    println!("  VMs: {}", platform.vms.len());
-    println!(
-        "  Project: {}",
-        platform
-            .gcp_selected_project_id
-            .as_deref()
-            .unwrap_or("none")
-    );
-    print!("Type 'yes' to confirm: ");
-    std::io::Write::flush(&mut std::io::stdout())?;
-
-    let mut input = String::new();
-    std::io::stdin().read_line(&mut input)?;
-
-    if input.trim() != "yes" {
-        println!("Cancelled");
-        return Ok(());
+        .map(|p| {
+            if !p.name.is_empty() {
+                p.name.clone()
+            } else {
+                p.gcp_selected_project_id.as_deref().unwrap_or("?").to_string()
+            }
+        })
+        .collect();
+    if available.is_empty() {
+        anyhow!("Platform '{}' not found. No platforms configured.", name)
+    } else {
+        anyhow!(
+            "Platform '{}' not found.\n\nAvailable platforms:\n{}",
+            name,
+            available
+                .iter()
+                .map(|n| format!("  • {}", n))
+                .collect::<Vec<_>>()
+                .join("\n")
+        )
     }
-
-    // Remove from config
-    config.platforms.remove(platform_idx);
-
-    // Save config
-    config.save_for_profile(profile)?;
-
-    println!("✓ Platform '{}' deleted successfully", name);
-
-    Ok(())
 }
 
-/// Execute platform add command
+// ==================== list / add / del ====================
+
+/// Add a new GCP platform
 pub fn execute_platform_add(
     profile: &ProfileContext,
     name: String,
-    platform_type: String,
+    gcp_project_id: Option<String>,
 ) -> Result<()> {
-    use crate::config::CloudPlatformConfig;
-
-    // Reserved platform names that cannot be used
-    const RESERVED_NAMES: &[&str] = &[
-        "add", "delete", "add-vm", "firewall", "restart", "del-vm", "billing", "help", "refresh",
-    ];
-
-    // Check if name is reserved
-    if RESERVED_NAMES.contains(&name.as_str()) {
-        return Err(anyhow!(
-            "Platform name '{}' is reserved. Please choose a different name.\nReserved names: {}",
-            name,
-            RESERVED_NAMES.join(", ")
-        ));
-    }
-
     let mut config = AppConfig::load_or_default_for_profile(profile);
 
-    // Note: Cannot check for duplicates yet as platform has no project_id until OAuth completes
-    // This is a limitation of the CLI add flow - platforms should be added via GUI for full workflow
-
-    // Validate platform type
-    let valid_types = ["gcp", "firebase", "supabase"];
-    if !valid_types.contains(&platform_type.as_str()) {
-        return Err(anyhow!(
-            "Invalid platform type '{}'. Valid types: {}",
-            platform_type,
-            valid_types.join(", ")
-        ));
+    if find_platform(&config, &name).is_some() {
+        return Err(anyhow!("Platform '{}' already exists", name));
     }
 
-    // Create new platform (project_id will be set during OAuth)
+    if gcp_project_id.is_none() {
+        println!("No GCP project ID provided.");
+        println!();
+        println!("Run with project ID:");
+        println!(
+            "  dure platform add {} --gcp_project_id <project_id>",
+            name
+        );
+        println!();
+        println!("Find your project ID at https://console.cloud.google.com");
+        return Ok(());
+    }
+
     let platform = CloudPlatformConfig {
-        platform_type: platform_type.clone(),
+        name: name.clone(),
+        platform_type: "gcp".to_string(),
+        gcp_selected_project_id: gcp_project_id.clone(),
         ..Default::default()
     };
 
     config.platforms.push(platform);
     config.save_for_profile(profile)?;
 
-    println!("✓ Platform '{}' added successfully", name);
-    println!("  Type: {}", platform_type.to_uppercase());
-
-    if platform_type == "gcp" {
-        println!("\n📝 Next steps:");
-        println!("  1. Open the GUI to authenticate with Google Cloud");
-        println!("  2. Or run: dure gui");
-        println!("  3. Navigate to Platform tab and click 'Connect to Google Cloud'");
+    println!("✓ Platform '{}' added", name);
+    if let Some(ref pid) = gcp_project_id {
+        println!("  GCP project: {}", pid);
     }
 
     Ok(())
 }
 
-/// Execute platform external commands (platform <name> <action>)
-pub fn execute_platform_external(profile: &ProfileContext, args: Vec<String>) -> Result<()> {
-    if args.is_empty() {
-        return Err(anyhow!(
-            "Platform name required. Usage: dure platform <name> <action>"
-        ));
-    }
+/// Delete a platform from config (no confirmation prompt)
+pub fn execute_platform_del(profile: &ProfileContext, name: String) -> Result<()> {
+    let mut config = AppConfig::load_or_default_for_profile(profile);
 
-    let platform_name = &args[0];
+    let idx = config
+        .platforms
+        .iter()
+        .position(|p| p.name == name || p.gcp_selected_project_id.as_deref() == Some(&name))
+        .ok_or_else(|| platform_not_found(&config, &name))?;
 
-    // Reserved platform names that cannot be used as platform names
-    const RESERVED_NAMES: &[&str] = &[
-        "add", "delete", "add-vm", "firewall", "restart", "del-vm", "billing", "help", "refresh",
-    ];
+    config.platforms.remove(idx);
+    config.save_for_profile(profile)?;
 
-    if RESERVED_NAMES.contains(&platform_name.as_str()) {
-        return Err(anyhow!(
-            "'{}' is a reserved command name, not a platform name.\nDid you mean: dure platform {} --help",
-            platform_name,
-            platform_name
-        ));
-    }
+    println!("✓ Platform '{}' deleted", name);
+    Ok(())
+}
 
-    // Verify platform exists
-    let config = AppConfig::load_or_default_for_profile(profile);
-    let _platform = config.platforms.iter()
-        .find(|p| p.gcp_selected_project_id.as_ref() == Some(platform_name))
+// ==================== VM operations ====================
+
+/// Create and configure a new GCP VM
+pub async fn execute_platform_addvm(
+    profile: &ProfileContext,
+    name: String,
+    instance_name: String,
+    source_image: String,
+    disk_size: String,
+    _swap_size: String,
+    _region: String,
+    zone: String,
+    machine_type: String,
+    _external_ip: String,
+) -> Result<()> {
+    use crate::api::gcp::compute::{
+        AccessConfig, AttachedDisk, InitializeParams, InstanceRequest, Metadata, MetadataItem,
+        NetworkInterface,
+    };
+    use crate::api::gcp::GcpRestClient;
+    use crate::calc::gcp::hosting;
+    use crate::calc::keyring;
+    use std::sync::Arc;
+
+    let mut config = AppConfig::load_or_default_for_profile(profile);
+    let not_found = platform_not_found(&config, &name);
+    let platform = find_platform_mut(&mut config, &name).ok_or(not_found)?;
+
+    let access_token = platform
+        .gcp_oauth_access_token
+        .as_ref()
         .ok_or_else(|| {
-            let available: Vec<_> = config.platforms.iter()
-                .filter_map(|p| p.gcp_selected_project_id.as_ref())
-                .collect();
-            if available.is_empty() {
-                anyhow!("Platform '{}' not found. No platforms configured yet.\nAdd a platform with: dure platform add <name>", platform_name)
-            } else {
-                anyhow!(
-                    "Platform '{}' not found.\n\nAvailable platforms:\n{}",
-                    platform_name,
-                    available.iter().map(|n| format!("  • {}", n)).collect::<Vec<_>>().join("\n")
-                )
-            }
-        })?;
+            anyhow!(
+                "No GCP OAuth token for platform '{}'. Authenticate via GUI first.",
+                name
+            )
+        })?
+        .clone();
 
-    if args.len() < 2 {
-        // No action specified, show platform details
-        return list::execute_platform_show(profile, platform_name.clone());
+    let project_id = platform
+        .gcp_selected_project_id
+        .as_ref()
+        .ok_or_else(|| anyhow!("No GCP project selected for platform '{}'", name))?
+        .clone();
+
+    println!(
+        "Creating VM '{}' in project '{}'...",
+        instance_name, project_id
+    );
+
+    let image_path = match source_image.to_lowercase().as_str() {
+        "debian13" => "projects/debian-cloud/global/images/family/debian-13",
+        _ => "projects/debian-cloud/global/images/family/debian-12",
+    };
+
+    let disk_size_gb = disk_size
+        .to_lowercase()
+        .trim_end_matches("gb")
+        .trim()
+        .parse::<i64>()
+        .unwrap_or(20);
+
+    let (public_key, private_key_bytes) = hosting::generate_ssh_keypair()?;
+    let keyring_domain = format!("gcp.{}.{}", project_id, instance_name);
+
+    let handle = crate::calc::keyring::DatabaseHandle::open(
+        profile.kdbx_path.clone(),
+        profile.kpkey_path.clone(),
+        None,
+    )?;
+    let handle = Arc::new(handle);
+    keyring::add_key_to_handle(
+        &handle,
+        &keyring_domain,
+        "root",
+        "",
+        Some(&private_key_bytes),
+        Some(&format!("SSH key for GCP VM {}", instance_name)),
+    )?;
+
+    let client = GcpRestClient::new(access_token);
+    let instance_req = InstanceRequest {
+        name: instance_name.clone(),
+        machine_type: format!("zones/{}/machineTypes/{}", zone, machine_type),
+        disks: vec![AttachedDisk {
+            boot: true,
+            auto_delete: true,
+            initialize_params: InitializeParams {
+                source_image: image_path.to_string(),
+                disk_size_gb: disk_size_gb.to_string(),
+            },
+        }],
+        network_interfaces: vec![NetworkInterface {
+            network: "global/networks/default".to_string(),
+            access_configs: Some(vec![AccessConfig {
+                type_: "ONE_TO_ONE_NAT".to_string(),
+                name: "External NAT".to_string(),
+                nat_ip: None,
+                network_tier: Some("STANDARD".to_string()),
+            }]),
+        }],
+        tags: None,
+        metadata: Some(Metadata {
+            items: vec![MetadataItem {
+                key: "ssh-keys".to_string(),
+                value: format!("root:{}", public_key),
+            }],
+        }),
+    };
+
+    let operation = client.create_instance(&project_id, &zone, &instance_req)?;
+    println!("Waiting for VM creation...");
+    client.wait_for_operation(&project_id, &zone, &operation.name, 120)?;
+
+    let vm_detail = client.get_instance(&project_id, &zone, &instance_name)?;
+    let external_ip = vm_detail
+        .network_interfaces
+        .first()
+        .and_then(|ni| ni.access_configs.first())
+        .and_then(|ac| ac.nat_ip.clone());
+    let internal_ip = vm_detail
+        .network_interfaces
+        .first()
+        .and_then(|ni| ni.network_ip.clone());
+
+    platform.vms.push(VmInstance {
+        name: instance_name.clone(),
+        instance_id: vm_detail.id,
+        zone: zone.clone(),
+        gcp_region: zone
+            .rsplitn(2, '-')
+            .nth(1)
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| zone.clone()),
+        gcp_project_id: project_id,
+        machine_type,
+        status: vm_detail.status,
+        external_ip: external_ip.clone(),
+        internal_ip,
+        gcp_billing_account: None,
+        created_at: chrono::Utc::now().timestamp(),
+        ssh_key_name: Some(keyring_domain),
+    });
+
+    config.save_for_profile(profile)?;
+
+    println!("✓ VM '{}' created", instance_name);
+    if let Some(ip) = external_ip {
+        println!("  External IP: {}", ip);
     }
 
-    let action = &args[1];
+    Ok(())
+}
 
-    match action.as_str() {
-        "refresh" => execute_refresh_command(profile, platform_name.clone()),
-        "add-vm" => {
-            // Parse optional flags from remaining args
-            // For now, just call with None for optional params
-            execute_addvm_command(profile, platform_name.clone(), None, None, None)
+/// Bind an existing VM instance to a platform
+pub async fn execute_platform_bindvm(
+    profile: &ProfileContext,
+    name: String,
+    instance_name: String,
+) -> Result<()> {
+    use crate::api::gcp::GcpRestClient;
+
+    let mut config = AppConfig::load_or_default_for_profile(profile);
+    let not_found = platform_not_found(&config, &name);
+    let platform = find_platform_mut(&mut config, &name).ok_or(not_found)?;
+
+    let access_token = platform
+        .gcp_oauth_access_token
+        .as_ref()
+        .ok_or_else(|| anyhow!("No GCP OAuth token. Authenticate via GUI first."))?
+        .clone();
+
+    let project_id = platform
+        .gcp_selected_project_id
+        .as_ref()
+        .ok_or_else(|| anyhow!("No GCP project selected"))?
+        .clone();
+
+    println!(
+        "Binding VM '{}' to platform '{}'...",
+        instance_name, name
+    );
+
+    let client = GcpRestClient::new(access_token);
+
+    // Try common zones to find the instance
+    // ponytail: brute-force zone search, improve with aggregated list API
+    let common_zones = [
+        "us-central1-a",
+        "us-central1-b",
+        "us-east1-b",
+        "asia-northeast3-a",
+        "europe-west1-b",
+    ];
+    let mut found = None;
+    for z in &common_zones {
+        if let Ok(inst) = client.get_instance(&project_id, z, &instance_name) {
+            found = Some((z.to_string(), inst));
+            break;
         }
-        "firewall" => execute_firewall_command(profile, platform_name.clone(), None),
-        "restart" => execute_restart_command(profile, platform_name.clone(), None),
-        "del-vm" => execute_delvm_command(profile, platform_name.clone(), None),
-        "billing" => execute_billing_command(profile, platform_name.clone()),
-        "delete" => execute_delete_command(profile, platform_name.clone()),
-        _ => Err(anyhow!(
-            "Unknown action '{}' for platform '{}'.\n\nAvailable actions:\n  • refresh   - Refresh platform data\n  • add-vm    - Add a new VM\n  • firewall  - Update firewall rules\n  • restart   - Restart VM\n  • del-vm    - Delete VM\n  • billing   - Show billing information\n  • delete    - Delete platform",
-            action,
-            platform_name
-        )),
     }
+
+    let (zone, inst) = found.ok_or_else(|| {
+        anyhow!(
+            "VM '{}' not found in common zones. Bind via GUI: dure --gui → Platform tab",
+            instance_name
+        )
+    })?;
+
+    let external_ip = inst
+        .network_interfaces
+        .first()
+        .and_then(|ni| ni.access_configs.first())
+        .and_then(|ac| ac.nat_ip.clone());
+    let internal_ip = inst
+        .network_interfaces
+        .first()
+        .and_then(|ni| ni.network_ip.clone());
+
+    // Extract short machine type from full path (zones/x/machineTypes/e2-micro → e2-micro)
+    let machine_type_short = inst
+        .machine_type
+        .rsplit('/')
+        .next()
+        .unwrap_or(&inst.machine_type)
+        .to_string();
+
+    platform.vms.push(VmInstance {
+        name: instance_name.clone(),
+        instance_id: inst.id,
+        zone: zone.clone(),
+        gcp_region: zone
+            .rsplitn(2, '-')
+            .nth(1)
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| zone.clone()),
+        gcp_project_id: project_id,
+        machine_type: machine_type_short,
+        status: inst.status,
+        external_ip: external_ip.clone(),
+        internal_ip,
+        gcp_billing_account: None,
+        created_at: chrono::Utc::now().timestamp(),
+        ssh_key_name: None,
+    });
+
+    config.save_for_profile(profile)?;
+
+    println!("✓ VM '{}' bound to platform '{}'", instance_name, name);
+    if let Some(ip) = external_ip {
+        println!("  External IP: {}", ip);
+    }
+
+    Ok(())
+}
+
+/// List all VMs for a platform (from config)
+pub async fn execute_platform_listvm(profile: &ProfileContext, name: String) -> Result<()> {
+    let config = AppConfig::load_or_default_for_profile(profile);
+    let platform =
+        find_platform(&config, &name).ok_or_else(|| platform_not_found(&config, &name))?;
+
+    if platform.vms.is_empty() {
+        println!("No VMs configured for platform '{}'.", name);
+        println!(
+            "Add one with: dure platform addvm {} --instance_name <name>",
+            name
+        );
+        return Ok(());
+    }
+
+    println!("VMs for platform '{}':", name);
+    println!();
+    println!(
+        "{:<25} {:<12} {:<18} {:<18} {}",
+        "Name", "Status", "Machine Type", "Zone", "External IP"
+    );
+    println!("{:-<90}", "");
+
+    for vm in &platform.vms {
+        println!(
+            "{:<25} {:<12} {:<18} {:<18} {}",
+            vm.name,
+            vm.status,
+            vm.machine_type,
+            vm.zone,
+            vm.external_ip.as_deref().unwrap_or("-"),
+        );
+    }
+
+    println!();
+    println!("Total: {}", platform.vms.len());
+    Ok(())
+}
+
+/// List all firewall rules for a platform (via GCP API)
+pub async fn execute_platform_listfw(profile: &ProfileContext, name: String) -> Result<()> {
+    use crate::api::gcp::GcpRestClient;
+
+    let config = AppConfig::load_or_default_for_profile(profile);
+    let platform =
+        find_platform(&config, &name).ok_or_else(|| platform_not_found(&config, &name))?;
+
+    let access_token = platform
+        .gcp_oauth_access_token
+        .as_ref()
+        .ok_or_else(|| anyhow!("No GCP OAuth token. Authenticate via GUI first."))?
+        .clone();
+
+    let project_id = platform
+        .gcp_selected_project_id
+        .as_ref()
+        .ok_or_else(|| anyhow!("No GCP project selected"))?
+        .clone();
+
+    let client = GcpRestClient::new(access_token);
+    let rules = client.list_firewall_rules(&project_id)?;
+
+    if rules.is_empty() {
+        println!("No firewall rules found for project '{}'.", project_id);
+        return Ok(());
+    }
+
+    println!(
+        "Firewall rules for '{}' (project: {}):",
+        name, project_id
+    );
+    println!();
+    println!(
+        "{:<35} {:<10} {:<10} {}",
+        "Name", "Direction", "Priority", "Allowed"
+    );
+    println!("{:-<80}", "");
+
+    for rule in &rules {
+        let allowed: Vec<String> = rule
+            .allowed
+            .iter()
+            .map(|a| {
+                let ports = a
+                    .ports
+                    .as_ref()
+                    .map(|p| p.join(","))
+                    .unwrap_or_default();
+                if ports.is_empty() {
+                    a.ip_protocol.clone()
+                } else {
+                    format!("{}:{}", a.ip_protocol, ports)
+                }
+            })
+            .collect();
+        println!(
+            "{:<35} {:<10} {:<10} {}",
+            rule.name,
+            rule.direction.as_deref().unwrap_or("-"),
+            rule.priority.unwrap_or(1000),
+            allowed.join(", "),
+        );
+    }
+
+    println!();
+    println!("Total: {}", rules.len());
+    Ok(())
+}
+
+/// Stub for not-yet-implemented firewall operations
+pub fn execute_platform_stub(
+    _profile: &ProfileContext,
+    name: String,
+    action: &str,
+) -> Result<()> {
+    println!("'platform {}' for '{}' is not yet implemented.", action, name);
+    println!("Use GUI: dure --gui → Platform tab");
+    Ok(())
+}
+
+/// Restart the bound VM
+pub async fn execute_platform_restartvm(profile: &ProfileContext, name: String) -> Result<()> {
+    use crate::api::gcp::GcpRestClient;
+    use crate::calc::gcp::hosting;
+
+    let config = AppConfig::load_or_default_for_profile(profile);
+    let platform =
+        find_platform(&config, &name).ok_or_else(|| platform_not_found(&config, &name))?;
+
+    let access_token = platform
+        .gcp_oauth_access_token
+        .as_ref()
+        .ok_or_else(|| anyhow!("No GCP OAuth token. Authenticate via GUI first."))?
+        .clone();
+
+    let vm = platform
+        .vms
+        .first()
+        .ok_or_else(|| anyhow!("No VM bound to platform '{}'", name))?
+        .clone();
+
+    println!("Restarting VM '{}'...", vm.name);
+    let client = GcpRestClient::new(access_token);
+    let result = hosting::restart_vm(&client, &vm)?;
+    println!("✓ {}", result);
+
+    Ok(())
+}
+
+/// Shutdown and delete the bound VM
+pub async fn execute_platform_delvm(profile: &ProfileContext, name: String) -> Result<()> {
+    use crate::api::gcp::GcpRestClient;
+    use crate::calc::gcp::hosting;
+
+    let mut config = AppConfig::load_or_default_for_profile(profile);
+    let not_found = platform_not_found(&config, &name);
+    let platform = find_platform_mut(&mut config, &name).ok_or(not_found)?;
+
+    let access_token = platform
+        .gcp_oauth_access_token
+        .as_ref()
+        .ok_or_else(|| anyhow!("No GCP OAuth token. Authenticate via GUI first."))?
+        .clone();
+
+    let vm = platform
+        .vms
+        .first()
+        .ok_or_else(|| anyhow!("No VM bound to platform '{}'", name))?
+        .clone();
+
+    println!("Deleting VM '{}'...", vm.name);
+    let client = GcpRestClient::new(access_token);
+    let result = hosting::delete_vm(&client, &vm)?;
+    println!("✓ {}", result);
+
+    platform.vms.retain(|v| v.name != vm.name);
+    config.save_for_profile(profile)?;
+
+    Ok(())
 }

@@ -51,9 +51,6 @@ sudo snap install dure
 git clone https://github.com/dure-one/dure-installer.git
 cd dure-installer
 cargo build --release
-
-# 헤드리스 (GUI 없음)
-cargo build --release --no-default-features
 ```
 
 ### 첫 실행

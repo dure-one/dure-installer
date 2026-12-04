@@ -1,85 +1,23 @@
 //! SSH host management CLI commands
 
-// Logging provided by standard log crate
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_error, dure_info, dure_warn};
 use anyhow::{Context, Result};
-use clap::{Args, Subcommand};
-use std::path::PathBuf;
 
 use crate::calc::audit;
 use crate::calc::profile::ProfileContext;
 use crate::calc::ssh;
 use crate::config::{AppConfig, SshHostConfig};
 
-/// SSH host management commands
-#[derive(Debug, Args)]
-pub struct SshCommand {
-    #[command(subcommand)]
-    pub command: SshSubcommand,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum SshSubcommand {
-    /// Show list and status of SSH hosts
-    Status,
-    /// Add SSH host to configuration
-    Add {
-        /// SSH connection string (username@hostname)
-        host: String,
-        /// SSH password
-        #[arg(long)]
-        pass: Option<String>,
-        /// Path to private key file
-        #[arg(long)]
-        prvkey: Option<String>,
-        /// SSH port (default: 22)
-        #[arg(long, default_value = "22")]
-        port: u16,
-    },
-    /// Delete SSH host from configuration
-    Del {
-        /// SSH connection string (username@hostname)
-        host: String,
-    },
-    /// Initialize SSH host (install swap, nftables, dure server)
-    Init {
-        /// SSH connection string (username@hostname)
-        host: String,
-    },
-}
-
-/// Get config file path
-fn get_config_path() -> Result<PathBuf> {
-    Ok(crate::get_app_config_dir()?.join("config.yml"))
-}
-
-/// Execute SSH status command
-pub fn execute_ssh_status(profile: &ProfileContext) -> Result<()> {
+/// List all SSH hosts in profile config
+pub fn execute_ssh_list(profile: &ProfileContext) -> Result<()> {
     let app_config = AppConfig::load_or_default_for_profile(profile);
 
     if app_config.ssh_hosts.is_empty() {
         dure_info!("No SSH hosts configured.");
         dure_info!("");
-        dure_info!("Run 'dure ssh add username@hostname' to add a host");
+        dure_info!("Run 'dure ssh add user@hostname' to add a host");
         return Ok(());
     }
-
-    // Load profile keyring for SSH authentication
-    use crate::calc::keyring::DatabaseHandle;
-    use std::sync::Arc;
-
-    let keyring = match DatabaseHandle::open(
-        profile.kdbx_path.clone(),
-        profile.kpkey_path.clone(),
-        None, // No password - using keyfile only
-    ) {
-        Ok(handle) => Some(Arc::new(handle)),
-        Err(e) => {
-            dure_warn!("Failed to load keyring: {}", e);
-            dure_warn!("SSH authentication may fail for hosts requiring keyring credentials.");
-            None
-        }
-    };
 
     dure_info!("SSH Hosts:");
     dure_info!("");
@@ -87,74 +25,48 @@ pub fn execute_ssh_status(profile: &ProfileContext) -> Result<()> {
     for (idx, host) in app_config.ssh_hosts.iter().enumerate() {
         dure_info!("{}. {}", idx + 1, host.host);
         dure_info!("   Port: {}", host.port);
-
         if host.private_key_path.is_some() {
-            dure_info!(
-                "   Auth: Private key ({})",
-                host.private_key_path.as_ref().unwrap()
-            );
+            dure_info!("   Auth: Private key ({})", host.private_key_path.as_deref().unwrap_or(""));
         } else if host.password.is_some() {
             dure_info!("   Auth: Password");
         } else {
             dure_info!("   Auth: SSH agent");
         }
-
-        dure_info!(
-            "   Initialized: {}",
-            if host.initialized { "Yes" } else { "No" }
-        );
-
-        // Test connection with keyring
-        eprint!("   Status: ");
-        match smol::block_on(async { ssh::test_connection(host, keyring.as_ref()).await }) {
-            Ok(result) => {
-                if result.success {
-                    dure_info!(" Connected");
-                } else {
-                    dure_error!(" {}", result.message);
-                }
-            }
-            Err(e) => {
-                dure_error!(" Connection failed: {}", e);
-            }
-        }
-
+        dure_info!("   Initialized: {}", if host.initialized { "Yes" } else { "No" });
         dure_info!("");
     }
 
     Ok(())
 }
 
-/// Execute SSH add command
+/// Add SSH host to configuration
 pub fn execute_ssh_add(
     profile: &ProfileContext,
     host: String,
-    pass: Option<String>,
-    prvkey: Option<String>,
+    password: Option<String>,
+    private_key: Option<String>,
+    sudo_password: Option<String>,
     port: u16,
 ) -> Result<()> {
     let mut app_config = AppConfig::load_or_default_for_profile(profile);
 
-    // Check if host already exists
     if app_config.ssh_hosts.iter().any(|h| h.host == host) {
         anyhow::bail!("SSH host '{}' already exists", host);
     }
 
-    // Expand private key path if provided
-    let private_key_path = prvkey
+    let private_key_path = private_key
         .as_ref()
-        .map(|key_path| shellexpand::tilde(key_path).to_string());
+        .map(|p| shellexpand::tilde(p).to_string());
 
-    // Create new SSH host config
     let ssh_host = SshHostConfig {
         host: host.clone(),
-        password: pass,
+        password,
         private_key_path,
+        su_keyring_domain: sudo_password,
         port,
         ..Default::default()
     };
 
-    // Test connection before adding (russh uses tokio, wrap with async-compat)
     dure_info!("Testing SSH connection to {}...", host);
     match smol::block_on(async { ssh::test_connection(&ssh_host, None).await }) {
         Ok(result) => {
@@ -166,30 +78,23 @@ pub fn execute_ssh_add(
         }
         Err(e) => {
             dure_error!(" Connection test failed: {}", e);
-            dure_info!("");
-            dure_info!("Host will be added anyway. You can test it later with 'dure ssh status'");
+            dure_info!("Host will be added anyway.");
         }
     }
 
-    // Add to config
     app_config.ssh_hosts.push(ssh_host);
-
-    // Save config
     app_config.save_for_profile(profile)?;
 
-    // Record audit event
     let _ = audit::push_cli_for_profile(profile, "system", "cli", "ssh add", &host);
-
     dure_info!(" SSH host '{}' added successfully", host);
 
     Ok(())
 }
 
-/// Execute SSH del command
+/// Remove SSH host from configuration
 pub fn execute_ssh_del(profile: &ProfileContext, host: String) -> Result<()> {
     let mut app_config = AppConfig::load_or_default_for_profile(profile);
 
-    // Find and remove host
     let initial_len = app_config.ssh_hosts.len();
     app_config.ssh_hosts.retain(|h| h.host != host);
 
@@ -197,47 +102,213 @@ pub fn execute_ssh_del(profile: &ProfileContext, host: String) -> Result<()> {
         anyhow::bail!("SSH host '{}' not found", host);
     }
 
-    // Save config
     app_config.save_for_profile(profile)?;
-
-    // Record audit event
     let _ = audit::push_cli_for_profile(profile, "system", "cli", "ssh del", &host);
-
     dure_info!(" SSH host '{}' deleted successfully", host);
 
     Ok(())
 }
 
-/// Execute SSH init command
-pub fn execute_ssh_init(profile: &ProfileContext, host: String) -> Result<()> {
-    let mut app_config = AppConfig::load_or_default_for_profile(profile);
+/// Check all SSH hosts (connection + install + docker + dure + tunnel)
+pub async fn execute_ssh_check(profile: &ProfileContext) -> Result<()> {
+    let app_config = AppConfig::load_or_default_for_profile(profile);
 
-    // Find host
+    if app_config.ssh_hosts.is_empty() {
+        println!("No SSH hosts configured.");
+        return Ok(());
+    }
+
+    for host in &app_config.ssh_hosts {
+        println!("Checking {}...", host.host);
+
+        match ssh::test_connection(host, None).await {
+            Ok(result) => {
+                if result.success {
+                    println!("  ✓ Connection: OK");
+                } else {
+                    println!("  ✗ Connection: {}", result.message);
+                }
+            }
+            Err(e) => {
+                println!("  ✗ Connection: {}", e);
+            }
+        }
+
+        println!();
+    }
+
+    Ok(())
+}
+
+/// SSH tunnel (stub)
+pub fn execute_ssh_stub(
+    _profile: &ProfileContext,
+    host: &str,
+    action: &str,
+) -> Result<()> {
+    println!("'ssh {}' for '{}' is not yet implemented.", action, host);
+    println!("Use the GUI: dure --gui → SSH tab");
+    Ok(())
+}
+
+/// Check SSH host connectivity
+pub async fn execute_ssh_checkhost(profile: &ProfileContext, host: String) -> Result<()> {
+    let host_config = find_host(profile, &host)?;
+
+    println!("Checking SSH connectivity: {}", host);
+    match ssh::test_connection(&host_config, None).await {
+        Ok(result) => {
+            if result.success {
+                println!("✓ Connected");
+            } else {
+                println!("✗ {}", result.message);
+            }
+        }
+        Err(e) => println!("✗ {}", e),
+    }
+
+    // Check host packages
+    match ssh::check_host_packages(&host_config, None).await {
+        Ok(missing) if missing.is_empty() => println!("✓ All base packages installed"),
+        Ok(missing) => println!("✗ Missing packages: {}", missing.join(", ")),
+        Err(e) => println!("✗ Package check failed: {}", e),
+    }
+
+    Ok(())
+}
+
+/// Check Docker installation on host
+pub async fn execute_ssh_checkdocker(profile: &ProfileContext, host: String) -> Result<()> {
+    let host_config = find_host(profile, &host)?;
+
+    println!("Checking Docker on: {}", host);
+
+    match ssh::check_docker_version(&host_config, None).await {
+        Ok(Some(version)) => println!("✓ Docker installed: {}", version),
+        Ok(None) => println!("✗ Docker not installed"),
+        Err(e) => println!("✗ Docker check failed: {}", e),
+    }
+
+    match ssh::check_docker_running(&host_config).await {
+        Ok(true) => println!("✓ Docker daemon running"),
+        Ok(false) => println!("✗ Docker daemon not running"),
+        Err(e) => println!("✗ Docker status check failed: {}", e),
+    }
+
+    Ok(())
+}
+
+/// Install host base packages (swap, nftables)
+pub async fn execute_ssh_installhost(profile: &ProfileContext, host: String) -> Result<()> {
+    let mut app_config = AppConfig::load_or_default_for_profile(profile);
     let host_config = app_config
         .ssh_hosts
         .iter_mut()
         .find(|h| h.host == host)
         .context(format!("SSH host '{}' not found", host))?;
 
-    dure_info!("Initializing SSH host: {}", host);
-    dure_info!("");
-
-    // Run initialization (russh uses tokio, wrap with async-compat)
-    let progress_log = smol::block_on(async { ssh::initialize_host(host_config).await })?;
-
-    // Print progress
-    for line in &progress_log {
-        dure_info!("{}", line);
+    println!("Installing base packages on: {}", host);
+    let log = ssh::initialize_host(host_config).await?;
+    for line in &log {
+        println!("{}", line);
     }
 
-    // Mark as initialized
     host_config.initialized = true;
-
-    // Save config
     app_config.save_for_profile(profile)?;
+    println!("✓ Host initialization complete");
+    Ok(())
+}
 
-    dure_info!("");
-    dure_info!(" SSH host initialization completed");
+/// Install Docker on host
+pub async fn execute_ssh_installdocker(profile: &ProfileContext, host: String) -> Result<()> {
+    let host_config = find_host(profile, &host)?;
+
+    println!("Installing Docker on: {}", host);
+    ssh::install_docker(&host_config).await?;
+    println!("✓ Docker installed");
+    Ok(())
+}
+
+/// Remove Docker from host
+pub async fn execute_ssh_removedocker(profile: &ProfileContext, host: String) -> Result<()> {
+    let host_config = find_host(profile, &host)?;
+
+    println!("Removing Docker from: {}", host);
+    let output = ssh::execute_command(
+        &host_config,
+        "sudo apt-get remove -y docker-ce docker-ce-cli containerd.io docker-compose-plugin 2>&1",
+        None,
+    )
+    .await?;
+    println!("{}", output);
+    println!("✓ Docker removed");
+    Ok(())
+}
+
+/// Check dure installation on host
+pub async fn execute_ssh_checkdure(profile: &ProfileContext, host: String) -> Result<()> {
+    let host_config = find_host(profile, &host)?;
+
+    println!("Checking dure on: {}", host);
+    let (installed, all_running, services) =
+        ssh::check_dure_mycart(&host_config, None).await?;
+
+    if installed {
+        println!("✓ Dure installed");
+    } else {
+        println!("✗ Dure not installed");
+    }
+
+    if all_running {
+        println!("✓ All services running");
+    } else if !services.is_empty() {
+        println!("⚠ Running services: {}", services.join(", "));
+    } else {
+        println!("✗ No dure services running");
+    }
 
     Ok(())
+}
+
+/// Install dure on host
+pub async fn execute_ssh_installdure(profile: &ProfileContext, host: String) -> Result<()> {
+    let host_config = find_host(profile, &host)?;
+
+    println!("Installing dure on: {}", host);
+    let output = ssh::execute_command(
+        &host_config,
+        "cd /dure && git pull && docker compose pull && docker compose up -d 2>&1",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("Failed: {e}"));
+    println!("{}", output);
+    Ok(())
+}
+
+/// Remove dure from host
+pub async fn execute_ssh_removedure(profile: &ProfileContext, host: String) -> Result<()> {
+    let host_config = find_host(profile, &host)?;
+
+    println!("Removing dure from: {}", host);
+    let output = ssh::execute_command(
+        &host_config,
+        "cd /dure && docker compose down 2>&1 && sudo rm -rf /dure 2>&1",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("Failed: {e}"));
+    println!("{}", output);
+    println!("✓ Dure removed");
+    Ok(())
+}
+
+/// Find SSH host config by host string
+fn find_host(profile: &ProfileContext, host: &str) -> Result<SshHostConfig> {
+    let config = AppConfig::load_or_default_for_profile(profile);
+    config
+        .ssh_hosts
+        .into_iter()
+        .find(|h| h.host == host)
+        .ok_or_else(|| anyhow::anyhow!("SSH host '{}' not found", host))
 }

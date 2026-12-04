@@ -1998,6 +1998,7 @@ impl PlatformActor {
                     cached_ssh_connection_message: None,
                     bound_domain: None,
                     needs_reauth: Some(false),
+                    name: String::new(),
                 };
 
                 // Add to config

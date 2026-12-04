@@ -88,6 +88,7 @@ fn migrate_platform_v1_to_v2(v1: CloudPlatformConfigV1) -> Option<CloudPlatformC
         cached_ssh_connection_success: None,
         cached_ssh_connection_message: None,
         bound_domain: None,
+        name: String::new(),
     })
 }
 

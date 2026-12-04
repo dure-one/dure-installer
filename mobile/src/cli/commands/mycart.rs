@@ -2,15 +2,17 @@
 
 use crate::calc::mycart;
 use crate::calc::profile::ProfileContext;
+use crate::calc::ssh;
+use crate::config::AppConfig;
 use anyhow::{Context, Result};
 
 /// Add a new mycart site
 pub async fn add_mycart_site(
     profile: &ProfileContext,
     address: String,
-    email: String,
-    password: String,
-    platform_id: Option<String>,
+    admin_email: String,
+    admin_password: String,
+    platform_name: Option<String>,
     ssh_host: Option<String>,
 ) -> Result<()> {
     println!("Adding mycart site: {}", address);
@@ -18,9 +20,9 @@ pub async fn add_mycart_site(
     mycart::add_mycart_site(
         &profile.config_file,
         &address,
-        &email,
-        &password,
-        platform_id.as_deref(),
+        &admin_email,
+        &admin_password,
+        platform_name.as_deref(),
         ssh_host.as_deref(),
     )
     .await
@@ -30,8 +32,14 @@ pub async fn add_mycart_site(
     Ok(())
 }
 
-/// Delete a mycart site
+/// Delete a mycart site (errors on nonexistent site)
 pub fn delete_mycart_site(profile: &ProfileContext, address: String) -> Result<()> {
+    let config = AppConfig::load_or_default_for_profile(profile);
+
+    if !config.mycart_sites.iter().any(|s| s.site_address == address) {
+        anyhow::bail!("Mycart site '{}' not found", address);
+    }
+
     mycart::delete_mycart_site(&profile.config_file, &address)
         .context("Failed to delete mycart site")?;
 
@@ -46,7 +54,7 @@ pub fn list_mycart_sites(profile: &ProfileContext) -> Result<()> {
     if sites.is_empty() {
         println!("No mycart sites configured.");
         println!();
-        println!("Run 'dure mycart add <address> <email>' to add a site");
+        println!("Run 'dure mycart add <address> --admin_email <email> --admin_password <pw>' to add a site");
         return Ok(());
     }
 
@@ -67,35 +75,6 @@ pub fn list_mycart_sites(profile: &ProfileContext) -> Result<()> {
     Ok(())
 }
 
-/// Get site statistics
-pub async fn get_site_stats(profile: &ProfileContext, address: String) -> Result<()> {
-    println!("Fetching stats for {}...", address);
-
-    let stats = mycart::get_site_stats(&profile.config_file, &address)
-        .await
-        .context("Failed to get site stats")?;
-
-    println!();
-    println!("Site Statistics:");
-    println!("  Orders: {}", stats.orders_count);
-    println!("  Products: {}", stats.products_count);
-    println!("  Messages: {}", stats.messages_count);
-
-    Ok(())
-}
-
-/// Get site logs
-pub async fn get_site_logs(profile: &ProfileContext, address: String) -> Result<()> {
-    println!("Fetching logs for {}...", address);
-    println!();
-    println!("Note: Log fetching requires SSH configuration.");
-    println!("Use the GUI to view logs with integrated SSH support.");
-    println!();
-    println!("Coming soon: CLI log viewing with SSH");
-
-    Ok(())
-}
-
 /// Get site crontab
 pub async fn get_site_crontab(profile: &ProfileContext, address: String) -> Result<()> {
     println!("Fetching crontab for {}...", address);
@@ -111,6 +90,129 @@ pub async fn get_site_crontab(profile: &ProfileContext, address: String) -> Resu
     Ok(())
 }
 
+/// Check mycart service: config + last 200 lines of stderr/stdout
+pub async fn check_mycart(profile: &ProfileContext, address: String) -> Result<()> {
+    let host_config = find_ssh_host_for_site(profile, &address)?;
+
+    println!("=== Mycart config ===");
+    let cfg = ssh::execute_command(
+        &host_config,
+        "cd /dure && docker compose config 2>&1 || echo '(config unavailable)'",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("SSH error: {e}"));
+    println!("{}", cfg);
+
+    println!();
+    println!("=== Mycart logs (last 200 lines) ===");
+    let logs = ssh::execute_command(
+        &host_config,
+        "cd /dure && docker compose logs --tail=200 mycart 2>&1 || journalctl -u mycart -n 200 --no-pager 2>&1 || echo '(no logs)'",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("SSH error: {e}"));
+    println!("{}", logs);
+
+    Ok(())
+}
+
+/// Check XMPP proxy service: config + last 200 lines of stderr/stdout
+pub async fn check_xmpp_proxy(profile: &ProfileContext, address: String) -> Result<()> {
+    let host_config = find_ssh_host_for_site(profile, &address)?;
+
+    println!("=== XMPP proxy config ===");
+    let cfg = ssh::execute_command(
+        &host_config,
+        "cd /dure && docker compose config 2>&1 || echo '(config unavailable)'",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("SSH error: {e}"));
+    println!("{}", cfg);
+
+    println!();
+    println!("=== XMPP proxy logs (last 200 lines) ===");
+    let logs = ssh::execute_command(
+        &host_config,
+        "cd /dure && docker compose logs --tail=200 prosody 2>&1 || journalctl -u prosody -n 200 --no-pager 2>&1 || echo '(no logs)'",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("SSH error: {e}"));
+    println!("{}", logs);
+
+    Ok(())
+}
+
+/// Check fail2ban ruleset: config + nft list ruleset + last 200 lines of logs
+pub async fn check_fail2ban_rs(profile: &ProfileContext, address: String) -> Result<()> {
+    let host_config = find_ssh_host_for_site(profile, &address)?;
+
+    println!("=== nft ruleset ===");
+    let nft = ssh::execute_command(&host_config, "nft list ruleset 2>&1 || echo '(nft unavailable)'", None)
+        .await
+        .unwrap_or_else(|e| format!("SSH error: {e}"));
+    println!("{}", nft);
+
+    println!();
+    println!("=== fail2ban config ===");
+    let cfg = ssh::execute_command(
+        &host_config,
+        "cd /dure && docker compose config 2>&1 || echo '(config unavailable)'",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("SSH error: {e}"));
+    println!("{}", cfg);
+
+    println!();
+    println!("=== fail2ban logs (last 200 lines) ===");
+    let logs = ssh::execute_command(
+        &host_config,
+        "cd /dure && docker compose logs --tail=200 fail2ban 2>&1 || journalctl -u fail2ban -n 200 --no-pager 2>&1 || echo '(no logs)'",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("SSH error: {e}"));
+    println!("{}", logs);
+
+    Ok(())
+}
+
+/// Find the SSH host config for a mycart site
+fn find_ssh_host_for_site(
+    profile: &ProfileContext,
+    address: &str,
+) -> Result<crate::config::SshHostConfig> {
+    let config = AppConfig::load_or_default_for_profile(profile);
+
+    let site = config
+        .mycart_sites
+        .iter()
+        .find(|s| s.site_address == address)
+        .ok_or_else(|| anyhow::anyhow!("Mycart site '{}' not found", address))?;
+
+    let ssh_host_str = site
+        .ssh_host
+        .as_deref()
+        .ok_or_else(|| anyhow::anyhow!("No SSH host configured for site '{}'", address))?;
+
+    config
+        .ssh_hosts
+        .iter()
+        .find(|h| h.host == ssh_host_str)
+        .cloned()
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "SSH host '{}' not found in config. Add it with: dure ssh add {}",
+                ssh_host_str,
+                ssh_host_str
+            )
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,7 +222,6 @@ mod tests {
     fn setup_test_env() -> Result<(TempDir, ProfileContext)> {
         let temp = TempDir::new()?;
         std::env::set_var("HOME", temp.path());
-
         let profile = ProfileManager::create_profile("test", "pass")?;
         Ok((temp, profile))
     }
@@ -128,37 +229,14 @@ mod tests {
     #[test]
     fn test_mycart_list_empty() {
         let (_temp, profile) = setup_test_env().unwrap();
-
         let result = list_mycart_sites(&profile);
         assert!(result.is_ok());
-        // Should show "No mycart sites configured"
     }
 
     #[test]
-    fn test_mycart_add_site() {
+    fn test_mycart_delete_nonexistent_errors() {
         let (_temp, profile) = setup_test_env().unwrap();
-
-        // Note: This requires a real mycart server, so it will fail in unit tests
-        // Should be an integration test instead
-        let result = smol::block_on(add_mycart_site(
-            &profile,
-            "test.example.com".to_string(),
-            "admin@test.com".to_string(),
-            "password".to_string(),
-            None,
-            None,
-        ));
-
-        // Expect failure since no real server
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_mycart_delete_nonexistent() {
-        let (_temp, profile) = setup_test_env().unwrap();
-
         let result = delete_mycart_site(&profile, "nonexistent.com".to_string());
-        // Should succeed (idempotent delete) or error gracefully
-        let _ = result;
+        assert!(result.is_err(), "deleting nonexistent site should fail");
     }
 }

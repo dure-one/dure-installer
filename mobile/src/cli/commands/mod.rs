@@ -1,6 +1,5 @@
-// Minimal CLI commands for DNS functionality
-
 pub mod audit;
+pub mod config;
 pub mod crypt;
 pub mod dns;
 pub mod keyring;

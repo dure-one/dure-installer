@@ -51,9 +51,6 @@ sudo snap install dure
 git clone https://github.com/dure-one/dure-installer.git
 cd dure-installer
 cargo build --release
-
-# Headless (no GUI)
-cargo build --release --no-default-features
 ```
 
 ### First run
