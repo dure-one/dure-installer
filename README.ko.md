@@ -1,0 +1,202 @@
+[English](README.md) | [한국어](README.ko.md)
+
+<h1 align="center">dure-installer</h1>
+
+<p align="center">
+  <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
+  <a href="LICENSE-Apache-2.0"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge" alt="License: Apache 2.0"></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-nightly-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust nightly"></a>
+  <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux">
+  <img src="https://img.shields.io/badge/macOS-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS">
+  <img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
+  <img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android">
+</p>
+
+**GCP 위에서 Mycart 전자상거래 백엔드와 Prosody XMPP 서버를 배포·관리 — DNS, SSH, 보안, 스토어 운영을 하나의 도구로.**
+
+<table>
+<tr><td><b>서버 배포</b></td><td>GCP Compute Engine VM 프로비저닝, 방화벽 규칙 설정, IP 및 과금 관리를 클라우드 콘솔 없이 처리합니다.</td></tr>
+<tr><td><b>애플리케이션 설치</b></td><td>Mycart(REST API + 관리자 패널)와 Prosody XMPP를 설치하고 nginx, fail2ban-rs, nftables를 자동으로 구성합니다.</td></tr>
+<tr><td><b>DNS 관리</b></td><td>Cloudflare, GCP Cloud DNS, DuckDNS, Porkbun을 통해 도메인 등록과 레코드(A, CNAME, SRV, TXT) 관리를 지원합니다. CDN 및 베어 호스트 모드 선택 가능.</td></tr>
+<tr><td><b>보안 강화</b></td><td>GCE 방화벽 규칙, nftables 설정, fail2ban-rs 침입 차단, 암호화 키링(KeePass 형식)을 이용한 SSH 키 관리를 제공합니다.</td></tr>
+<tr><td><b>스토어 운영</b></td><td>스토어 통계 조회, 크론탭 작업 관리, 서비스 로그(Mycart, XMPP 프록시, fail2ban-rs) 수집, SSH를 통한 원격 모니터링을 지원합니다.</td></tr>
+<tr><td><b>GUI + CLI</b></td><td>Linux/macOS/Windows용 egui Material3 데스크탑 앱, 네이티브 Android 앱, 그리고 스크립팅과 서버 환경을 위한 헤드리스 CLI를 모두 제공합니다.</td></tr>
+</table>
+
+---
+
+## 빠른 시작
+
+### 사전 준비
+
+- Rust nightly: `rustup default nightly`
+
+### 릴리즈에서 설치
+
+```bash
+# Linux x86_64
+wget https://github.com/dure-one/dure-installer/releases/latest/download/dure-linux-x86_64
+chmod +x dure-linux-x86_64
+sudo mv dure-linux-x86_64 /usr/local/bin/dure
+```
+
+```bash
+# Snap
+sudo snap install dure
+```
+
+### 소스에서 빌드
+
+```bash
+git clone https://github.com/dure-one/dure-installer.git
+cd dure-installer
+cargo build --release
+
+# 헤드리스 (GUI 없음)
+cargo build --release --no-default-features
+```
+
+### 첫 실행
+
+```bash
+# GUI 모드
+dure
+
+# CLI 모드
+dure profile create mystore mypassword
+dure profile login mystore mypassword
+dure platform status
+```
+
+---
+
+## CLI 사용법
+
+### 프로필
+
+```bash
+dure profile create <name> <password>
+dure profile login  <name> <password>
+dure profile list
+dure profile delete <name>
+```
+
+### 플랫폼 (GCP)
+
+```bash
+dure platform status          # VM 목록
+dure platform add    <name>   # GCP 설정 추가
+dure platform init   <name>   # OAuth + 프로젝트 설정
+dure platform del    <name>
+```
+
+### DNS
+
+```bash
+# 존 및 레코드
+dure dns list-zones
+dure dns create-zone  example.com
+dure dns create-record example.com A   www 1.2.3.4
+dure dns create-record example.com TXT @   "v=spf1 ~all"
+dure dns delete-record example.com <record-id>
+
+# 도메인 등록 (Cloudflare)
+dure dns check-availability --account-id <id> example.com
+dure dns register-domain    --account-id <id> example.com --years 1
+dure dns list-domains       --account-id <id>
+```
+
+### SSH
+
+```bash
+dure ssh status
+dure ssh add  <host> --password <password>
+dure ssh add  <host> --key-file ~/.ssh/id_ed25519
+dure ssh del  <host>
+dure ssh init <host>   # 연결 테스트
+```
+
+### Mycart
+
+```bash
+dure mycart add     <domain> <email> <password> --platform <id> --ssh-host <host>
+dure mycart list
+dure mycart stats   <domain>
+dure mycart logs    <domain>
+dure mycart crontab <domain>
+```
+
+### 키 관리
+
+```bash
+dure key status
+dure key add  <service> <username> <password>
+dure key del  <service>
+dure key save export keychain.kdbx
+dure key load import keychain.kdbx
+```
+
+---
+
+## 아키텍처
+
+**기술 스택**
+
+| 구성 요소 | 라이브러리 |
+|-----------|-----------|
+| 언어 | Rust nightly |
+| UI | egui 0.33 + eframe (Material3) |
+| 비동기 | smol 2.0 — tokio, OpenSSL 미사용 |
+| 데이터베이스 | Diesel 2.3 (SQLite / PostgreSQL) |
+| SSH | russh 0.45 (순수 Rust) |
+| HTTP | ureq 2.12 |
+| TLS | rustls 0.23 |
+
+**플랫폼 지원**
+
+| 플랫폼 | GUI | CLI | 배포 방법 |
+|--------|-----|-----|-----------|
+| Linux x86_64 | O | O | GitHub Releases, Snap Store |
+| Linux aarch64 | — | O | GitHub Releases, Snap Store |
+| macOS (Intel + Apple Silicon) | O | O | GitHub Releases |
+| Windows x86_64 | O | O | GitHub Releases |
+| Android | O | — | Google Play (`app.dure.installer`) |
+
+**레이어 구조**: UI → ViewModel(액터 기반, smol) → Calc(비즈니스 로직) / API(GCP, Cloudflare, SSH)
+
+---
+
+## 에코시스템
+
+| 프로젝트 | 역할 |
+|---------|------|
+| **[dure-installer](https://github.com/dure-one/dure-installer)** | Mycart & Prosody 설치·관리 도구 (현재 프로젝트) |
+| **[dure-responder](https://github.com/dure-one/dure-responder)** | 워크플로우 자동화 기반 고객 요청 자동 응답기 |
+| **[dure-sijang](https://github.com/dure-one/dure-sijang)** | Dure 에코시스템용 고객 쇼핑 클라이언트 |
+| **[dure.one](https://dure.one)** | 사업체 디렉토리 리스팅 서비스 |
+
+---
+
+## 기여
+
+[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)와 [CREDITS.md](./CREDITS.md)를 참고하세요.
+
+---
+
+## 보안
+
+취약점은 [SECURITY.md](./SECURITY.md)를 통해 신고해 주세요.
+
+---
+
+## 라이선스
+
+**MIT** 또는 **Apache-2.0** 중 선택하여 사용할 수 있는 듀얼 라이선스입니다.
+
+[LICENSE-MIT](./LICENSE-MIT) 및 [LICENSE-Apache-2.0](./LICENSE-Apache-2.0) 참조.
+
+---
+
+## 감사의 글
+
+[egui](https://github.com/emilk/egui), [smol](https://github.com/smol-rs/smol), [russh](https://github.com/warp-tech/russh), [diesel](https://diesel.rs/), [ureq](https://github.com/algesten/ureq)를 기반으로 제작되었습니다.
