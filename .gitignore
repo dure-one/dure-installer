@@ -141,3 +141,8 @@ rust-analyzer.core
 mobile/migrations/.diesel_lock
 scripts/certificate*
 mobile/resources/MaterialSymbolsOutlined_subset.ttf
+
+# Jekyll build output
+_site/
+.bundle/
+Gemfile.lock
