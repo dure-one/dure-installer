@@ -1578,7 +1578,7 @@ impl SshTab {
                 host,
                 port,
                 use_password,
-                password,
+                password_keyring_domain,
                 use_private_key,
                 keyring_domain,
                 su_keyring_domain,
@@ -1588,7 +1588,7 @@ impl SshTab {
                     host,
                     port,
                     use_password,
-                    password,
+                    password_keyring_domain,
                     use_private_key,
                     keyring_domain,
                     su_keyring_domain,
@@ -1605,7 +1605,7 @@ impl SshTab {
                 host,
                 port,
                 use_password,
-                password,
+                password_keyring_domain,
                 use_private_key,
                 keyring_domain,
                 su_keyring_domain,
@@ -1616,7 +1616,7 @@ impl SshTab {
                     host,
                     port,
                     use_password,
-                    password,
+                    password_keyring_domain,
                     use_private_key,
                     keyring_domain,
                     su_keyring_domain,
@@ -2176,7 +2176,7 @@ impl SshTab {
         host: String,
         port_str: String,
         use_password: bool,
-        password: String,
+        password_keyring_domain: Option<String>,
         use_private_key: bool,
         keyring_domain: Option<String>,
         su_keyring_domain: Option<String>,
@@ -2203,7 +2203,8 @@ impl SshTab {
 
                     let host_config = SshHostConfig {
                         host: host.clone(),
-                        password: if use_password { Some(password) } else { None },
+                        password: None,
+                        password_keyring_domain: if use_password { password_keyring_domain } else { None },
                         private_key_path: None,
                         keyring_domain: if use_private_key { keyring_domain } else { None },
                         su_keyring_domain,
@@ -2251,11 +2252,21 @@ impl SshTab {
                                 .and_then(|keys| keys.into_iter().find(|k| k.domain == su_domain))
                                 .map(|k| k.password)
                         });
+                        let password = host_config.password_keyring_domain.as_deref()
+                            .and_then(|pw_domain| {
+                                kdbx.as_deref().and_then(|handle| {
+                                    crate::calc::keyring::list_keys_from_handle(handle)
+                                        .ok()
+                                        .and_then(|keys| keys.into_iter().find(|k| k.domain == pw_domain))
+                                        .map(|k| k.password)
+                                })
+                            })
+                            .or_else(|| host_config.password.clone());
                         self.edit_dialog.open(
                             host.to_string(),
                             host_config.host.clone(),
                             host_config.port,
-                            host_config.password.clone(),
+                            password,
                             host_config.keyring_domain.clone(),
                             su_password,
                         );
@@ -2278,7 +2289,7 @@ impl SshTab {
         host: String,
         port_str: String,
         use_password: bool,
-        password: String,
+        password_keyring_domain: Option<String>,
         use_private_key: bool,
         keyring_domain: Option<String>,
         su_keyring_domain: Option<String>,
@@ -2304,7 +2315,8 @@ impl SshTab {
                     {
                         host_config.host = host.clone();
                         host_config.port = port;
-                        host_config.password = if use_password { Some(password) } else { None };
+                        host_config.password = None;
+                        host_config.password_keyring_domain = if use_password { password_keyring_domain } else { None };
                         host_config.private_key_path = None;
                         host_config.keyring_domain = if use_private_key { keyring_domain } else { None };
                         host_config.su_keyring_domain = su_keyring_domain;

@@ -344,7 +344,7 @@ impl InstallDure {
                 .collect();
 
             if !options.is_empty() {
-                egui::ComboBox::from_id_source("version_select")
+                egui::ComboBox::from_id_salt("version_select")
                     .selected_text(selected_text)
                     .show_ui(ui, |ui| {
                         for (idx, option) in options.iter().enumerate() {
@@ -394,7 +394,7 @@ impl InstallDure {
                 }
             };
 
-            egui::ComboBox::from_id_source("acme_provider_select")
+            egui::ComboBox::from_id_salt("acme_provider_select")
                 .selected_text(provider_text)
                 .show_ui(ui, |ui| {
                     if ui

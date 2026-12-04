@@ -597,6 +597,7 @@ impl SshActor {
                 let ssh_host = crate::config::SshHostConfig {
                     host: host_clone.clone(),
                     password: None,
+                    password_keyring_domain: None,
                     private_key_path: if ssh_key_path.is_empty() {
                         None
                     } else {

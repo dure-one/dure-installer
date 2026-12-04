@@ -28,6 +28,7 @@ impl EditHostDialog {
         self.port = port.to_string();
         self.use_password = password.is_some();
         self.password = password.unwrap_or_default();
+        // password field is pre-filled from kdbx by caller
         self.use_private_key = keyring_domain.is_some();
         self.selected_key_domain = keyring_domain.unwrap_or_default();
         self.su_password = su_password.unwrap_or_default();
@@ -262,6 +263,35 @@ impl EditHostDialog {
                 None
             };
 
+            let password_keyring_domain = if self.use_password && !self.password.is_empty() {
+                let domain = format!("ssh_pw.{}", self.host);
+                if let Some(handle) = kdbx {
+                    let save_result = crate::calc::keyring::update_key_to_handle(
+                        handle,
+                        &domain,
+                        "ssh",
+                        &self.password,
+                        None,
+                        None,
+                    )
+                    .or_else(|_| {
+                        crate::calc::keyring::add_key_to_handle(
+                            handle,
+                            &domain,
+                            "ssh",
+                            &self.password,
+                            None,
+                            None,
+                        )
+                    });
+                    if save_result.is_ok() { Some(domain) } else { None }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
             let su_keyring_domain = if needs_su && !self.su_password.is_empty() {
                 let domain = format!("su.{}", self.host);
                 if let Some(handle) = kdbx {
@@ -296,7 +326,7 @@ impl EditHostDialog {
                 host: self.host.clone(),
                 port: self.port.clone(),
                 use_password: self.use_password,
-                password: self.password.clone(),
+                password_keyring_domain,
                 use_private_key: self.use_private_key,
                 keyring_domain,
                 su_keyring_domain,

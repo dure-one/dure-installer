@@ -820,7 +820,7 @@ impl GcpWizard {
                 300.0
             };
 
-            egui::ComboBox::from_id_source("project_selector")
+            egui::ComboBox::from_id_salt("project_selector")
                 .selected_text(&combo_display)
                 .width(combo_width)
                 .show_ui(ui, |ui| {

@@ -235,8 +235,12 @@ pub struct MycartSiteConfig {
 pub struct SshHostConfig {
     /// SSH connection string (e.g., "username@dure.com")
     pub host: String,
-    /// Optional password for authentication
+    /// Optional password for authentication (plain text, legacy — prefer password_keyring_domain)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
+    /// Keyring domain for SSH password stored in kdbx (e.g., "ssh_pw.user@host")
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_keyring_domain: Option<String>,
     /// Optional path to private key file
     pub private_key_path: Option<String>,
     /// Optional keyring domain for private key (e.g., "gcp.platform.vm-name")
@@ -321,6 +325,7 @@ impl Default for SshHostConfig {
         Self {
             host: String::new(),
             password: None,
+            password_keyring_domain: None,
             private_key_path: None,
             keyring_domain: None,
             port: default_ssh_port(),

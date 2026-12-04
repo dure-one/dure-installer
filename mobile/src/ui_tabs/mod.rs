@@ -44,6 +44,6 @@ impl Tab {
 
     /// Get all tabs in order (NS tab excluded - kept in code for reference)
     pub fn all() -> Vec<Tab> {
-        vec![Tab::Platform, Tab::Ssh, Tab::Dns, Tab::Mycart]
+        vec![Tab::Platform, Tab::Dns, Tab::Ssh, Tab::Mycart]
     }
 }

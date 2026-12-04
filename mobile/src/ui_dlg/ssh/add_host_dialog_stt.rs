@@ -20,7 +20,7 @@ pub enum AddHostAction {
         host: String,
         port: String,
         use_password: bool,
-        password: String,
+        password_keyring_domain: Option<String>,
         use_private_key: bool,
         keyring_domain: Option<String>,
         su_keyring_domain: Option<String>,
