@@ -464,21 +464,21 @@ impl eframe::App for DureApp {
             self.perform_update();
         }
 
-        // Show database debugger (hidden, activated by Ctrl+Shift+D x3)
-        if self.dlg_db_debugger.open && self.current_profile.is_some() {
-            // Establish connection for debugger (only when open)
+        // Show profile debugger (hidden, activated by Ctrl+Shift+D x3)
+        if self.dlg_db_debugger.open {
+            let profile = self.current_profile.as_ref();
+            let kdbx = self.current_profile_kdbx.as_ref();
             match crate::calc::db::establish_connection_result() {
                 Ok(mut conn) => {
-                    self.dlg_db_debugger.show(ctx, Some(&mut conn));
+                    self.dlg_db_debugger
+                        .show(ctx, profile, Some(&mut conn), kdbx);
                 }
                 Err(e) => {
                     self.dlg_db_debugger.error_message =
                         Some(format!("DB connection failed: {}", e));
-                    self.dlg_db_debugger.show(ctx, None);
+                    self.dlg_db_debugger.show(ctx, profile, None, kdbx);
                 }
             }
-        } else {
-            self.dlg_db_debugger.show(ctx, None);
         }
 
         // Show install dialog (desktop only)

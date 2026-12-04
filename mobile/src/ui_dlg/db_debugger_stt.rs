@@ -1,11 +1,27 @@
-//! Database debugger dialog state
+//! Profile debugger dialog state
+
+#[derive(Default, PartialEq, Clone, Debug)]
+pub enum ProfileDebugTab {
+    #[default]
+    Config,
+    Keyring,
+    Database,
+}
 
 #[derive(Default)]
 pub struct DlgDbDebugger {
     pub open: bool,
+    pub active_tab: ProfileDebugTab,
+    // Config tab
+    pub config_text: String,
+    pub config_loaded: bool,
+    // Keyring tab
+    pub keyring_entries: Vec<crate::calc::keyring::KeyEntry>,
+    pub keyring_loaded: bool,
+    // Database tab
     pub selected_table: String,
     pub table_names: Vec<String>,
-    pub table_data: Vec<Vec<String>>, // Rows of columns
+    pub table_data: Vec<Vec<String>>,
     pub column_names: Vec<String>,
     pub error_message: Option<String>,
     pub key_sequence_count: u8,
@@ -25,27 +41,15 @@ mod tests {
         assert_eq!(state.key_sequence_count, 0);
         assert_eq!(state.last_key_time, 0.0);
         assert!(!state.data_loaded);
+        assert!(!state.config_loaded);
+        assert!(!state.keyring_loaded);
+        assert_eq!(state.active_tab, ProfileDebugTab::Config);
     }
 
     #[test]
-    fn test_open_state() {
-        let mut state = DlgDbDebugger::default();
-        assert!(!state.open);
-
-        state.open = true;
-        assert!(state.open);
-    }
-
-    #[test]
-    fn test_key_sequence_increment() {
-        let mut state = DlgDbDebugger::default();
-        assert_eq!(state.key_sequence_count, 0);
-
-        state.key_sequence_count += 1;
-        assert_eq!(state.key_sequence_count, 1);
-
-        state.key_sequence_count += 1;
-        assert_eq!(state.key_sequence_count, 2);
+    fn test_tab_default() {
+        let state = DlgDbDebugger::default();
+        assert_eq!(state.active_tab, ProfileDebugTab::Config);
     }
 
     #[test]

@@ -88,8 +88,11 @@ impl EditHostDialog {
 
             ui.checkbox(&mut self.use_private_key, &tr!("ssh-dialog-add-use-key"));
             if self.use_private_key {
+                let is_keyring = self.private_key_path == "(stored in keyring)";
                 ui.horizontal(|ui| {
-                    let display = if self.private_key_path.is_empty() {
+                    let display = if is_keyring {
+                        "🔐 (stored in keyring)".to_string()
+                    } else if self.private_key_path.is_empty() {
                         tr!("ssh-dialog-add-key-no-file").to_string()
                     } else {
                         std::path::Path::new(&self.private_key_path)
@@ -99,10 +102,17 @@ impl EditHostDialog {
                     };
                     ui.label(display);
                     #[cfg(feature = "gui")]
-                    if ui.button("Browse...").clicked() {
-                        self.file_dialog
-                            .get_or_insert_with(egui_file_dialog::FileDialog::new)
-                            .pick_file();
+                    {
+                        let btn_label = if is_keyring {
+                            "Replace key..."
+                        } else {
+                            "Browse..."
+                        };
+                        if ui.button(btn_label).clicked() {
+                            self.file_dialog
+                                .get_or_insert_with(egui_file_dialog::FileDialog::new)
+                                .pick_file();
+                        }
                     }
                 });
                 #[cfg(feature = "gui")]

@@ -2,7 +2,6 @@
 
 pub use super::db_debugger_stt::*;
 use diesel::prelude::*;
-use diesel::sql_types::Text;
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::dialog;
@@ -16,6 +15,8 @@ impl DlgDbDebugger {
     pub fn open(&mut self) {
         self.open = true;
         self.data_loaded = false;
+        self.config_loaded = false;
+        self.keyring_loaded = false;
         self.error_message = None;
     }
 
@@ -291,7 +292,13 @@ impl DlgDbDebugger {
         Ok((cols, rows))
     }
 
-    pub fn show(&mut self, ctx: &egui::Context, conn: Option<&mut SqliteConnection>) {
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        profile: Option<&crate::calc::profile::ProfileContext>,
+        conn: Option<&mut SqliteConnection>,
+        kdbx: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) {
         if !self.open {
             return;
         }
@@ -304,102 +311,62 @@ impl DlgDbDebugger {
 
         dialog(
             "db_debugger_window",
-            "🔍 Database Debugger (Hidden)",
+            "🔍 Profile Debugger (Hidden)",
             &mut open,
         )
-        .min_width(350.0)
-        .max_width(window_width - 120.0)
-        .max_height(window_height - 120.0)
-        .scrollable(true)
+        .min_width(400.0)
+        .max_width(window_width - 80.0)
+        .max_height(window_height - 80.0)
+        .scrollable(false)
         .content(|ui, _open| {
-            ui.heading("Database Debugger");
-            ui.label("⚠️ Hidden debug tool - Ctrl+Shift+D x3 to open");
+            ui.label("⚠️ Hidden debug tool — Ctrl+Shift+D ×3 to open");
             ui.separator();
 
-            if let Some(err) = &self.error_message {
-                ui.colored_label(
-                    egui_material3::theme::get_global_color("error"),
-                    format!("Error: {}", err),
-                );
-                ui.separator();
-            }
-
-            if let Some(conn) = conn {
-                // Load tables if not loaded
-                if self.table_names.is_empty() {
-                    self.load_tables(conn);
+            // Tab bar
+            use crate::ui_dlg::db_debugger_stt::ProfileDebugTab;
+            ui.horizontal(|ui| {
+                if ui
+                    .selectable_label(
+                        self.active_tab == ProfileDebugTab::Config,
+                        "📄 config.yml",
+                    )
+                    .clicked()
+                {
+                    self.active_tab = ProfileDebugTab::Config;
                 }
-
-                // Table selector
-                ui.horizontal(|ui| {
-                    ui.label("Table:");
-
-                    let prev_table = self.selected_table.clone();
-                    egui::ComboBox::from_id_salt("table_selector")
-                        .selected_text(&self.selected_table)
-                        .show_ui(ui, |ui| {
-                            for table in &self.table_names {
-                                ui.selectable_value(&mut self.selected_table, table.clone(), table);
-                            }
-                        });
-
-                    // Reload if table changed
-                    if prev_table != self.selected_table {
-                        self.data_loaded = false;
-                    }
-
-                    if ui.button("🔄 Reload").clicked() {
-                        self.data_loaded = false;
-                    }
-                });
-
-                ui.separator();
-
-                // Load data if needed
-                if !self.data_loaded && !self.selected_table.is_empty() {
-                    self.load_table_data(conn);
+                if ui
+                    .selectable_label(
+                        self.active_tab == ProfileDebugTab::Keyring,
+                        "🔐 key.kdbx",
+                    )
+                    .clicked()
+                {
+                    self.active_tab = ProfileDebugTab::Keyring;
+                    self.keyring_loaded = false;
                 }
-
-                // Display data
-                if self.data_loaded {
-                    ui.label(format!(
-                        "Showing {} rows from table: {}",
-                        self.table_data.len(),
-                        self.selected_table
-                    ));
-
-                    egui::ScrollArea::both()
-                        .max_height(ui.available_height() - 40.0)
-                        .show(ui, |ui| {
-                            if self.table_data.is_empty() {
-                                ui.label("No data in table");
-                            } else {
-                                // Table header
-                                egui::Grid::new("db_table_grid")
-                                    .striped(true)
-                                    .show(ui, |ui| {
-                                        // Header row
-                                        for col in &self.column_names {
-                                            ui.strong(col);
-                                        }
-                                        ui.end_row();
-
-                                        // Data rows
-                                        for row in &self.table_data {
-                                            for cell in row {
-                                                ui.label(cell);
-                                            }
-                                            ui.end_row();
-                                        }
-                                    });
-                            }
-                        });
+                if ui
+                    .selectable_label(
+                        self.active_tab == ProfileDebugTab::Database,
+                        "🗄 data.db",
+                    )
+                    .clicked()
+                {
+                    self.active_tab = ProfileDebugTab::Database;
                 }
-            } else {
-                ui.label("❌ No database connection (no profile loaded)");
-            }
-
+            });
             ui.separator();
+
+            match self.active_tab {
+                ProfileDebugTab::Config => {
+                    self.show_config_tab(ui, profile);
+                }
+                ProfileDebugTab::Keyring => {
+                    self.show_keyring_tab(ui, kdbx);
+                }
+                ProfileDebugTab::Database => {
+                    self.show_database_tab(ui, conn);
+                }
+            }
         })
         .primary_action(&tr!("close"), || {
             close_clicked.set(true);
@@ -408,6 +375,159 @@ impl DlgDbDebugger {
 
         if !open || close_clicked.get() {
             self.close();
+        }
+    }
+
+    fn show_config_tab(
+        &mut self,
+        ui: &mut egui::Ui,
+        profile: Option<&crate::calc::profile::ProfileContext>,
+    ) {
+        if !self.config_loaded {
+            self.config_text = match profile {
+                Some(p) => std::fs::read_to_string(&p.config_file)
+                    .unwrap_or_else(|e| format!("// Error reading config: {}", e)),
+                None => "// No profile loaded".to_string(),
+            };
+            self.config_loaded = true;
+        }
+
+        egui::ScrollArea::both()
+            .max_height(ui.available_height() - 10.0)
+            .show(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.config_text)
+                        .font(egui::TextStyle::Monospace)
+                        .code_editor()
+                        .lock_focus(true)
+                        .desired_width(f32::INFINITY),
+                );
+            });
+    }
+
+    fn show_keyring_tab(
+        &mut self,
+        ui: &mut egui::Ui,
+        kdbx: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) {
+        if !self.keyring_loaded {
+            self.keyring_entries = match kdbx {
+                Some(handle) => crate::calc::keyring::list_keys_from_handle(handle)
+                    .unwrap_or_default(),
+                None => vec![],
+            };
+            self.keyring_loaded = true;
+        }
+
+        if kdbx.is_none() {
+            ui.label("❌ No keyring open (no profile loaded)");
+            return;
+        }
+
+        ui.label(format!("{} entries", self.keyring_entries.len()));
+        ui.add_space(4.0);
+
+        egui::ScrollArea::both()
+            .max_height(ui.available_height() - 10.0)
+            .show(ui, |ui| {
+                egui::Grid::new("keyring_grid")
+                    .striped(true)
+                    .num_columns(4)
+                    .show(ui, |ui| {
+                        ui.strong("Domain");
+                        ui.strong("Username");
+                        ui.strong("SSH Key");
+                        ui.strong("Notes");
+                        ui.end_row();
+
+                        for entry in &self.keyring_entries {
+                            ui.label(&entry.domain);
+                            ui.label(&entry.username);
+                            ui.label(if entry.ssh_key.is_some() { "✓" } else { "—" });
+                            ui.label(entry.notes.as_deref().unwrap_or("—"));
+                            ui.end_row();
+                        }
+                    });
+            });
+    }
+
+    fn show_database_tab(
+        &mut self,
+        ui: &mut egui::Ui,
+        conn: Option<&mut SqliteConnection>,
+    ) {
+        if let Some(err) = &self.error_message {
+            ui.colored_label(
+                egui_material3::theme::get_global_color("error"),
+                format!("Error: {}", err),
+            );
+            ui.separator();
+        }
+
+        if let Some(conn) = conn {
+            if self.table_names.is_empty() {
+                self.load_tables(conn);
+            }
+
+            ui.horizontal(|ui| {
+                ui.label("Table:");
+
+                let prev_table = self.selected_table.clone();
+                egui::ComboBox::from_id_salt("table_selector")
+                    .selected_text(&self.selected_table)
+                    .show_ui(ui, |ui| {
+                        for table in &self.table_names {
+                            ui.selectable_value(&mut self.selected_table, table.clone(), table);
+                        }
+                    });
+
+                if prev_table != self.selected_table {
+                    self.data_loaded = false;
+                }
+
+                if ui.button("🔄 Reload").clicked() {
+                    self.data_loaded = false;
+                }
+            });
+
+            ui.separator();
+
+            if !self.data_loaded && !self.selected_table.is_empty() {
+                self.load_table_data(conn);
+            }
+
+            if self.data_loaded {
+                ui.label(format!(
+                    "{} rows — {}",
+                    self.table_data.len(),
+                    self.selected_table
+                ));
+
+                egui::ScrollArea::both()
+                    .max_height(ui.available_height() - 10.0)
+                    .show(ui, |ui| {
+                        if self.table_data.is_empty() {
+                            ui.label("No data in table");
+                        } else {
+                            egui::Grid::new("db_table_grid")
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    for col in &self.column_names {
+                                        ui.strong(col);
+                                    }
+                                    ui.end_row();
+                                    for row in &self.table_data {
+                                        for cell in row {
+                                            ui.label(cell);
+                                        }
+                                        ui.end_row();
+                                    }
+                                });
+                        }
+                    });
+            }
+        } else {
+            ui.label("❌ No database connection (no profile loaded)");
         }
     }
 }
