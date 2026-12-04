@@ -166,17 +166,46 @@ dure-installer operation list       # 운영 감사 로그 출력
 
 ## 아키텍처
 
-**기술 스택**
+```mermaid
+graph TD
+    subgraph Entry["진입점"]
+        DESKTOP["데스크톱 GUI\nLinux · macOS · Windows"]
+        ANDROID["Android\napp.dure.installer"]
+        CLI_E["CLI\n헤드리스 / 서버"]
+        WASM_E["WASM\n게스트 스토어"]
+    end
 
-| 구성 요소 | 라이브러리 |
-|-----------|-----------|
-| 언어 | Rust nightly |
-| UI | egui 0.33 + eframe (Material3) |
-| 비동기 | smol 2.0 — tokio, OpenSSL 미사용 |
-| 데이터베이스 | Diesel 2.3 (SQLite / PostgreSQL) |
-| SSH | russh 0.45 (순수 Rust) |
-| HTTP | ureq 2.12 |
-| TLS | rustls 0.23 |
+    subgraph UI_L["UI  ·  egui 0.33 + eframe Material3"]
+        TABS["탭\nplatform · ssh · dns · store"]
+        DLG["다이얼로그 & 위저드"]
+    end
+
+    subgraph VM_L["ViewModel  ·  smol 2.0  액터 채널"]
+        ACTORS["액터\nplatform · ssh · dns · mycart · session"]
+    end
+
+    subgraph CALC_L["Calc  ·  비즈니스 로직"]
+        BIZ["calc/\ndns · gcp · ssh · mycart\nkeyring · audit · crypt"]
+        DB["Diesel 2.3\nSQLite / PostgreSQL"]
+    end
+
+    subgraph API_L["API  ·  ureq 2.12 · rustls 0.23 · russh 0.45"]
+        GCP_A["GCP\ncompute · billing · dns · OAuth"]
+        CF_A["Cloudflare\ndns · OAuth PKCE"]
+        SSH_A["SSH\nrussh 0.45  순수 Rust"]
+        DNS_A["DNS 프로바이더\nDuckDNS · Porkbun · GCP DNS"]
+    end
+
+    DESKTOP --> TABS & DLG
+    ANDROID --> TABS & DLG
+    WASM_E  --> TABS
+    CLI_E   --> BIZ
+
+    TABS & DLG --> ACTORS
+    ACTORS     --> BIZ
+    BIZ        --> DB
+    BIZ        --> GCP_A & CF_A & SSH_A & DNS_A
+```
 
 **플랫폼 지원**
 
@@ -187,8 +216,6 @@ dure-installer operation list       # 운영 감사 로그 출력
 | macOS (Intel + Apple Silicon) | O | O | GitHub Releases |
 | Windows x86_64 | O | O | GitHub Releases |
 | Android | O | — | Google Play (`app.dure.installer`) |
-
-**레이어 구조**: UI → ViewModel(액터 기반, smol) → Calc(비즈니스 로직) / API(GCP, Cloudflare, SSH)
 
 ---
 
