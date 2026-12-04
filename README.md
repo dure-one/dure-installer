@@ -61,8 +61,8 @@ dure
 
 # CLI mode
 dure profile create mystore mypassword
-dure profile login mystore mypassword
-dure platform status
+dure profile login  mystore mypassword
+dure platform list
 ```
 
 ---
@@ -74,6 +74,7 @@ dure platform status
 ```bash
 dure profile create <name> <password>
 dure profile login  <name> <password>
+dure profile logout
 dure profile list
 dure profile delete <name>
 ```
@@ -81,56 +82,89 @@ dure profile delete <name>
 ### Platform (GCP)
 
 ```bash
-dure platform status          # list VMs
-dure platform add    <name>   # add GCP config
-dure platform init   <name>   # OAuth + project setup
+dure platform list
+dure platform add    <name> --gcp_project_id <project-id>
 dure platform del    <name>
+
+# VM lifecycle
+dure platform addvm  <name> --instance_name <vm-name> \
+    [--source_image Debian12] [--disk_size 20gb] [--swap_size Auto] \
+    [--region us-central1] [--zone us-central1-a] \
+    [--machine_type e2-micro] [--external_ip ephemeral]
+dure platform bindvm    <name> --instance_name <vm-name>
+dure platform listvm    <name>
+dure platform restartvm <name>
+dure platform delvm     <name>
+
+# Firewall
+dure platform listfw <name>
+dure platform addfw  <name>   # stub — use GUI
+dure platform delfw  <name>   # stub — use GUI
+dure platform editfw <name>   # stub — use GUI
 ```
 
 ### DNS
 
 ```bash
-# Zones and records
-dure dns list-zones
-dure dns create-zone  example.com
-dure dns create-record example.com A   www 1.2.3.4
-dure dns create-record example.com TXT @   "v=spf1 ~all"
-dure dns delete-record example.com <record-id>
+dure dns list
+dure dns add <domain> [--platform_name <name>] [--cdn_mode behindcdn|barehost]
+# Note: dns add requires Cloudflare OAuth via browser — use GUI for first-time setup
 
-# Domain registration (Cloudflare)
-dure dns check-availability --account-id <id> example.com
-dure dns register-domain    --account-id <id> example.com --years 1
-dure dns list-domains       --account-id <id>
+dure dns checkns       <domain>   # nameserver propagation
+dure dns checksettings <domain>   # A/CNAME record check
+dure dns httpscheck    <domain>   # HTTPS reachability check
 ```
 
 ### SSH
 
 ```bash
-dure ssh status
-dure ssh add  <host> --password <password>
-dure ssh add  <host> --key-file ~/.ssh/id_ed25519
-dure ssh del  <host>
-dure ssh init <host>   # test connection
+dure ssh list
+dure ssh add    <user@host> [--password <pw>] [--private_key <path>] \
+                            [--sudo_password <pw>] [--port 22]
+dure ssh delete <user@host>
+dure ssh check                    # connection check for all hosts
+
+# Per-host diagnostics
+dure ssh checkhost    <user@host>
+dure ssh checkdocker  <user@host>
+dure ssh checkdure    <user@host>
+
+# Per-host install / remove
+dure ssh installhost  <user@host>   # swap + nftables
+dure ssh installdocker <user@host>
+dure ssh removedocker  <user@host>
+dure ssh installdure   <user@host>
+dure ssh removedure    <user@host>
+
+dure ssh tunnel <user@host>         # stub — use GUI
 ```
 
 ### Mycart
 
 ```bash
-dure mycart add    <domain> <email> <password> --platform <id> --ssh-host <host>
 dure mycart list
-dure mycart stats  <domain>
-dure mycart logs   <domain>
-dure mycart crontab <domain>
+dure mycart add    <address> --admin_email <email> --admin_password <pw> \
+                             [--platform_name <name>] [--ssh_host <user@host>]
+dure mycart delete <address>
+dure mycart crontab <address>
+
+# Service diagnostics (requires ssh_host configured for site)
+dure mycart checkmycart      <address>   # config + last 200 log lines
+dure mycart checkxmppproxy   <address>   # Prosody config + logs
+dure mycart checkfail2banrs  <address>   # nft ruleset + fail2ban logs
 ```
 
 ### Keys
 
 ```bash
-dure key status
-dure key add  <service> <username> <password>
-dure key del  <service>
-dure key save export keychain.kdbx
-dure key load import keychain.kdbx
+dure key list [--password <master-pw>]
+```
+
+### Config
+
+```bash
+dure config show          # dump active profile config.yml
+dure operation list       # show operation audit log
 ```
 
 ---
