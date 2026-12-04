@@ -221,6 +221,9 @@ pub enum DnsCommands {
     Checksettings {
         /// Domain name
         domain: String,
+        /// CDN mode: behindcdn or barehost (default: barehost)
+        #[arg(long = "cdn-mode")]
+        cdn_mode: Option<String>,
     },
     /// Check HTTPS configuration for domain
     Httpscheck {
@@ -479,8 +482,8 @@ pub fn run_cli_mode() -> anyhow::Result<()> {
                     DnsCommands::Checkns { domain } => {
                         commands::dns::execute_dns_checkns(&profile, domain)?;
                     }
-                    DnsCommands::Checksettings { domain } => {
-                        commands::dns::execute_dns_checksettings(&profile, domain)?;
+                    DnsCommands::Checksettings { domain, cdn_mode } => {
+                        commands::dns::execute_dns_checksettings(&profile, domain, cdn_mode)?;
                     }
                     DnsCommands::Httpscheck { domain } => {
                         commands::dns::execute_dns_httpscheck(&profile, domain)?;
