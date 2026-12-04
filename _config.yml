@@ -1,3 +1,5 @@
+# example configuration : https://github.com/nikescar/mdx-sitegen-solidbase/blob/main/_config.yml
+# example configuration : https://github.com/kobaltedev/solidbase/blob/main/docs/app.config.ts
 # configuration for vite.docs solidbase https://github.com/nikescar/mdx-sitegen-solidbase
 # Site settings
 title: dure
@@ -43,6 +45,7 @@ include:
   - index.md
   - fastlane
   - README.md
+  - README.ko.md
   - install.sh
   # - google1fadff23415819bc.html
 
@@ -52,8 +55,11 @@ theme_config:
   social_links:
     gitHub: 'https://github.com/dure-one/dure-installer'
   nav:
+    Home: /
     Readme: /readme
   sidebar:
+    - Home:
+      - Home: []
 
 # gitHub pages deployment(gh-pages.publish) settings # https://github.com/new
 # 1. Create a GitHub repository
