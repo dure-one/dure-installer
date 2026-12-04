@@ -172,7 +172,6 @@ graph TD
         DESKTOP["Desktop GUI\nLinux · macOS · Windows"]
         ANDROID["Android\napp.dure.installer"]
         CLI_E["CLI\nHeadless / Server"]
-        WASM_E["WASM\nGuest Store"]
     end
 
     subgraph UI_L["UI  ·  egui 0.33 + eframe Material3"]
@@ -190,32 +189,20 @@ graph TD
     end
 
     subgraph API_L["API  ·  ureq 2.12 · rustls 0.23 · russh 0.45"]
-        GCP_A["GCP\ncompute · billing · dns · OAuth"]
+        GCP_A["GCP\ncompute · billing · OAuth"]
         CF_A["Cloudflare\ndns · OAuth PKCE"]
         SSH_A["SSH\nrussh 0.45  pure Rust"]
-        DNS_A["DNS Providers\nDuckDNS · Porkbun · GCP DNS"]
     end
 
     DESKTOP --> TABS & DLG
     ANDROID --> TABS & DLG
-    WASM_E  --> TABS
     CLI_E   --> BIZ
 
     TABS & DLG --> ACTORS
     ACTORS     --> BIZ
     BIZ        --> DB
-    BIZ        --> GCP_A & CF_A & SSH_A & DNS_A
+    BIZ        --> GCP_A & CF_A & SSH_A
 ```
-
-**Platform support**
-
-| Platform | GUI | CLI | Distribution |
-|----------|-----|-----|--------------|
-| Linux x86_64 | yes | yes | GitHub Releases |
-| Linux aarch64 | — | yes | GitHub Releases |
-| macOS (Intel + Apple Silicon) | yes | yes | GitHub Releases |
-| Windows x86_64 | yes | yes | GitHub Releases |
-| Android | yes | — | Google Play (`app.dure.installer`) |
 
 ---
 
