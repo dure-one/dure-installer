@@ -14,6 +14,7 @@ pub struct DeleteVmDialog {
 
 pub enum DeleteVmAction {
     Delete {
+        platform: String,
         vm_name: String,
         zone: String,
         force: bool,

@@ -196,7 +196,9 @@ impl DeleteVmDialog {
                         None
                     };
 
+                    let platform = self.platform.clone();
                     let result = DeleteVmAction::Delete {
+                        platform,
                         vm_name: name,
                         zone,
                         force: self.hard_delete,

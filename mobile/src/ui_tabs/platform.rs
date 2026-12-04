@@ -2575,6 +2575,7 @@ impl PlatformTab {
         // Delete VM dialog
         match self.delete_vm_dialog.show(ui.ctx()) {
             crate::ui_dlg::platform::DeleteVmAction::Delete {
+                platform,
                 vm_name,
                 zone,
                 force,
@@ -2582,6 +2583,7 @@ impl PlatformTab {
             } => {
                 self.handle_delete_vm(
                     current_profile,
+                    platform,
                     vm_name,
                     zone,
                     force,
@@ -3042,10 +3044,19 @@ impl PlatformTab {
                                 });
 
                                 if !exists {
+                                    let key_file_path =
+                                        vm.ssh_key_name.as_ref().and_then(|key_name| {
+                                            crate::get_app_config_dir().ok().map(|d| {
+                                                d.join("ssh")
+                                                    .join(format!("{}.pem", key_name))
+                                                    .to_string_lossy()
+                                                    .into_owned()
+                                            })
+                                        });
                                     new_ssh_hosts.push(crate::config::SshHostConfig {
                                         host: format!("root@{}", external_ip),
                                         password: None,
-                                        private_key_path: None,
+                                        private_key_path: key_file_path,
                                         keyring_domain: vm.ssh_key_name.clone(),
                                         port: 22,
                                         initialized: false,
@@ -3860,6 +3871,7 @@ impl PlatformTab {
     fn handle_delete_vm(
         &mut self,
         profile: &crate::calc::profile::ProfileContext,
+        platform: String,
         instance_name: String,
         zone: String,
         force: bool,
@@ -3868,7 +3880,6 @@ impl PlatformTab {
     ) {
         if let Some(vm) = vm {
             let profile_config_path = profile.config_file.clone();
-            let platform = self.delete_vm_dialog.platform.clone();
 
             if let Err(e) = vm.delete_vm(
                 profile_config_path,
@@ -4690,10 +4701,8 @@ impl PlatformTab {
         use crate::dure_info;
 
         dure_info!("Edit firewall rule at index {}", rule_idx);
-        self.add_firewall_dialog.form_data = rule_data;
-        self.add_firewall_dialog.edit_idx = Some(rule_idx);
-        self.add_firewall_dialog.platform = self.firewall_dialog.platform.clone();
-        self.add_firewall_dialog.open = true;
+        let platform = self.firewall_dialog.platform.clone();
+        self.add_firewall_dialog.open(platform, rule_data, Some(rule_idx));
     }
 
     fn handle_firewall_delete_rule(&mut self, rule_name: String, rule_idx: Option<usize>) {

@@ -1556,9 +1556,16 @@ impl GcpWizard {
 
                         // Add SSH host entry if external IP is available
                         if let Some(external_ip) = &instance.external_ip {
+                            let key_file_path = crate::get_app_config_dir().ok().map(|d| {
+                                d.join("ssh")
+                                    .join(format!("{}.pem", ssh_key_name))
+                                    .to_string_lossy()
+                                    .into_owned()
+                            });
                             let ssh_host = crate::config::SshHostConfig {
                                 host: format!("root@{}", external_ip),
                                 keyring_domain: Some(ssh_key_name.clone()),
+                                private_key_path: key_file_path,
                                 initialized: true,
                                 platform_id: Some(self.platform_name.clone()),
                                 ..Default::default()
@@ -2120,6 +2127,14 @@ impl GcpWizard {
                 &kdbx_handle,
             )
             .map_err(|e| format!("Failed to store SSH key: {}", e))?;
+
+            // Also write private key to file so SSH host can reference it by path
+            let ssh_key_name = format!("gcp.{}.{}", platform_name, instance_name);
+            if let Ok(app_dir) = crate::get_app_config_dir() {
+                let ssh_dir = app_dir.join("ssh");
+                let _ = std::fs::create_dir_all(&ssh_dir);
+                let _ = std::fs::write(ssh_dir.join(format!("{}.pem", ssh_key_name)), ssh_private_key.as_bytes());
+            }
 
             // Create instance request with startup script
             let mut instance_req =
