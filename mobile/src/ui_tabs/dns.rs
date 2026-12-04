@@ -1009,6 +1009,7 @@ impl DnsTab {
         zone_id: &str,
         vm_ip: &str,
         access_token: &str,
+        cdn_mode: crate::ui_dlg::dns_wizard::CdnMode,
     ) {
         dure_info!(project_id = domain, "Creating DNS records");
 
@@ -1022,7 +1023,7 @@ impl DnsTab {
         // Log operation start
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let log = NewOperationLog::dns(&domain, "create_xmpp_records", "cloudflare")
+            let log = NewOperationLog::dns(&domain, "create_dns_records", "cloudflare")
                 .status(OperationStatus::Running);
             if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
                 let _ = crate::storage::models::opslog::create_log(&mut conn, log);
@@ -1031,17 +1032,24 @@ impl DnsTab {
 
         let promise = Promise::spawn_thread("create_dns_records", move || {
             use crate::api::cloudflare::dns::CloudflareClient;
+            use crate::ui_dlg::dns_wizard::CdnMode;
 
             let client = CloudflareClient::new(access_token);
-            client
-                .create_default_xmpp_records(&zone_id, &domain, &vm_ip)
-                .map_err(|e| format!("Create failed: {}", e))
+            match cdn_mode {
+                CdnMode::BehindCdn => client
+                    .create_cdn_records(&zone_id, &domain, &vm_ip)
+                    .map_err(|e| format!("Create failed: {}", e)),
+                CdnMode::BareHost => client
+                    .create_default_xmpp_records(&zone_id, &domain, &vm_ip)
+                    .map_err(|e| format!("Create failed: {}", e)),
+            }
         });
 
         self.dns_create_promise = Some(promise);
     }
 
     fn handle_dns_setup(&mut self) {
+        let cdn_mode = self.dns_settings_dialog.cdn_mode();
         let setup_data = self.selected_domain.as_ref().and_then(|domain| {
             self.domain_rows
                 .iter()
@@ -1058,7 +1066,7 @@ impl DnsTab {
         });
 
         if let Some((domain, zone_id, vm_ip, token)) = setup_data {
-            self.create_dns_records_for_domain(&domain, &zone_id, &vm_ip, &token);
+            self.create_dns_records_for_domain(&domain, &zone_id, &vm_ip, &token, cdn_mode);
         }
     }
 
@@ -1386,6 +1394,7 @@ impl DnsTab {
                         name: r.name.clone(),
                         record_type: r.record_type.to_uppercase(),
                         value: r.content.clone(),
+                        proxied: r.proxied,
                     })
                     .collect(),
                 Err(e) => {
@@ -2724,15 +2733,38 @@ mod tests {
 
     #[test]
     fn test_create_dns_records_for_domain() {
+        use crate::ui_dlg::dns_wizard::CdnMode;
         let mut tab = DnsTab::default();
 
-        tab.create_dns_records_for_domain("test.com", "zone-123", "1.2.3.4", "token-abc");
+        tab.create_dns_records_for_domain(
+            "test.com",
+            "zone-123",
+            "1.2.3.4",
+            "token-abc",
+            CdnMode::BareHost,
+        );
 
         assert!(tab.dns_create_promise.is_some());
         assert!(tab
             .dns_operation_log
             .iter()
             .any(|log| log.contains("dns-create-starting")));
+    }
+
+    #[test]
+    fn test_create_dns_records_cdn_mode_spawns_promise() {
+        use crate::ui_dlg::dns_wizard::CdnMode;
+        let mut tab = DnsTab::default();
+
+        tab.create_dns_records_for_domain(
+            "test.com",
+            "zone-123",
+            "1.2.3.4",
+            "token-abc",
+            CdnMode::BehindCdn,
+        );
+
+        assert!(tab.dns_create_promise.is_some());
     }
 
     #[test]

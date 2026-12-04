@@ -1,7 +1,8 @@
 pub use super::dns_settings_dialog_stt::*;
+use crate::ui_dlg::dns_wizard::CdnMode;
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, MaterialButton};
+use egui_material3::{dialog, radio_list_tile, MaterialButton};
 use std::cell::Cell;
 
 impl DnsSettingsDialog {
@@ -12,6 +13,9 @@ impl DnsSettingsDialog {
     pub fn open(&mut self, result: Option<(SettingsCheckResult, Vec<String>)>) {
         self.open = true;
         self.result = result;
+        // Reset mode-change tracking on each open so first render auto-applies
+        self.last_cdn_mode = None;
+        self.dns_verified = None;
     }
 
     pub fn close(&mut self) {
@@ -23,6 +27,12 @@ impl DnsSettingsDialog {
     pub fn show(&mut self, ctx: &egui::Context) -> DnsSettingsAction {
         if !self.open {
             return DnsSettingsAction::None;
+        }
+
+        // Mode-change reset (mirrors dns_wizard step4)
+        if self.last_cdn_mode != self.cdn_mode {
+            self.last_cdn_mode = self.cdn_mode;
+            self.dns_verified = None;
         }
 
         let auth_clicked = Cell::new(false);
@@ -41,117 +51,109 @@ impl DnsSettingsDialog {
         .max_height(window_height - 120.0)
         .scrollable(true)
         .content(|ui, _open| {
-            if let Some((check_result, display_msgs)) = &self.result {
-                ui.heading(&tr!("dns-settings-status-heading"));
+            // Auth button — shown when no OAuth token available
+            if !self.has_oauth_token {
+                ui.add_space(4.0);
+                if ui
+                    .add(MaterialButton::filled(tr!("dns-settings-auth-button")))
+                    .clicked()
+                {
+                    auth_clicked.set(true);
+                }
                 ui.add_space(8.0);
+            }
 
-                // Show display messages
-                if !display_msgs.is_empty() {
-                    ui.group(|ui| {
-                        for msg in display_msgs {
-                            ui.label(msg);
-                        }
-                    });
-                }
-
-                // Show missing records
-                if !check_result.missing_records.is_empty() {
-                    ui.add_space(8.0);
-                    ui.label(tr!("dns-settings-missing-label"));
-                    ui.group(|ui| {
-                        for record in &check_result.missing_records {
-                            ui.label(format!("  • {}", record));
-                        }
-                    });
-                }
-
-                // Show fetched DNS records
+            // Current (as-is) DNS records
+            if let Some((check_result, _)) = &self.result {
                 if !check_result.fetched_records.is_empty() {
-                    ui.add_space(8.0);
                     ui.label("Current DNS Records:");
-                    ui.add_space(4.0);
-
+                    ui.add_space(2.0);
                     egui::ScrollArea::vertical()
-                        .max_height(200.0)
+                        .id_source("dns_settings_current_records")
+                        .max_height(150.0)
                         .show(ui, |ui| {
                             for record in &check_result.fetched_records {
+                                let proxied = if record.proxied { " [proxied]" } else { "" };
                                 ui.monospace(format!(
-                                    "{:<30} {:<8} {}",
-                                    record.name, record.record_type, record.value
+                                    "{:<30} {:<8} {}{}",
+                                    record.name, record.record_type, record.value, proxied
                                 ));
                             }
                         });
-                }
-
-                // Show error if any
-                if let Some(error) = &check_result.error {
-                    use egui_material3::theme::get_global_color;
                     ui.add_space(8.0);
-                    ui.colored_label(
-                        get_global_color("error"),
-                        tr!("dns-settings-error", {error: error}),
-                    );
-
-                    // Show authentication button if no OAuth token
-                    if !self.has_oauth_token {
-                        ui.add_space(8.0);
-                        if ui
-                            .add(MaterialButton::filled(tr!("dns-settings-auth-button")))
-                            .clicked()
-                        {
-                            auth_clicked.set(true);
-                        }
-                    }
-                }
-
-                // Show Setup DNS button if authenticated and records missing
-                if self.has_oauth_token
-                    && !check_result.records_valid
-                    && !check_result.missing_records.is_empty()
-                {
-                    ui.add_space(8.0);
-                    ui.separator();
-                    ui.add_space(8.0);
-
-                    ui.label(tr!("dns-settings-setup-prompt"));
-                    ui.add_space(4.0);
-
-                    // DNS record preview
-                    if let (Some(domain), Some(vm_ip)) = (&self.domain, &self.vm_ip) {
-                        ui.group(|ui| {
-                            ui.label(format!("A    {}  →  {}", domain, vm_ip));
-                            ui.label(format!("CNAME    conference.{}  →  {}", domain, domain));
-                            ui.label(format!(
-                                "SRV    _xmpp-client._tcp.{}  →  {}",
-                                domain, domain
-                            ));
-                            ui.label(format!(
-                                "SRV    _xmpp-server._tcp.{}  →  {}",
-                                domain, domain
-                            ));
-                        });
-                    }
-
-                    ui.add_space(8.0);
-
-                    if ui
-                        .add(MaterialButton::filled(tr!("dns-settings-setup-button")))
-                        .clicked()
-                    {
-                        setup_clicked.set(true);
-                    }
                 }
             }
 
-            // Show operation log if any
+            // CDN mode selector
+            ui.add(
+                radio_list_tile(&mut self.cdn_mode, CdnMode::BehindCdn)
+                    .title("Behind CDN")
+                    .subtitle("Proxied A records only — hides server IP, XMPP won't work"),
+            );
+            ui.add(
+                radio_list_tile(&mut self.cdn_mode, CdnMode::BareHost)
+                    .title("Bare Host")
+                    .subtitle("Full XMPP records, fail2ban/WAF protection, server IP exposed"),
+            );
+            ui.add_space(4.0);
+
+            // To-be record preview
+            ui.label("After Setup:");
+            ui.add_space(2.0);
+            ui.group(|ui| {
+                if let (Some(ip), Some(domain)) = (&self.vm_ip, &self.domain) {
+                    let ip = ip.clone();
+                    let domain = domain.clone();
+                    match self.cdn_mode.unwrap_or(CdnMode::BareHost) {
+                        CdnMode::BehindCdn => {
+                            ui.monospace(format!("{}    A    {} proxied=true", domain, ip));
+                            ui.monospace(format!("www.{}    A    {} proxied=true", domain, ip));
+                        }
+                        CdnMode::BareHost => {
+                            ui.monospace(format!("{}    A    {} (GCP SERVER)", domain, ip));
+                            ui.monospace(format!("xmpp.{}    A    {} (GCP SERVER)", domain, ip));
+                            ui.monospace(format!("www.{}    CNAME    {}", domain, domain));
+                            ui.monospace(format!(
+                                "_xmpp-client    SRV    5 5222 xmpp.{}",
+                                domain
+                            ));
+                            ui.monospace(format!(
+                                "_xmpp-server    SRV    5 5269 xmpp.{}",
+                                domain
+                            ));
+                            ui.monospace(format!(
+                                "_xmpps-client    SRV    5 5223 xmpp.{}",
+                                domain
+                            ));
+                            ui.monospace(format!(
+                                "_xmpps-server    SRV    5 5270 xmpp.{}",
+                                domain
+                            ));
+                        }
+                    }
+                }
+            });
+
+            ui.add_space(8.0);
+
+            if self.has_oauth_token {
+                if ui
+                    .add(MaterialButton::filled(tr!("dns-settings-setup-button")))
+                    .clicked()
+                {
+                    setup_clicked.set(true);
+                }
+            }
+
+            // Operation log
             if !self.operation_log.is_empty() {
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(8.0);
                 ui.label(tr!("dns-settings-op-log-label"));
                 ui.group(|ui| {
-                    for log_entry in &self.operation_log {
-                        ui.label(log_entry);
+                    for entry in &self.operation_log {
+                        ui.label(entry);
                     }
                 });
             }
@@ -159,7 +161,6 @@ impl DnsSettingsDialog {
         .action(tr!("close"), || {})
         .show(ctx);
 
-        // Handle actions
         if auth_clicked.get() {
             if let Some(domain) = self.domain.clone() {
                 DnsSettingsAction::Authenticate { domain }

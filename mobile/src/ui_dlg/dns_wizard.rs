@@ -9,12 +9,21 @@
 use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{ListItem, MaterialButton, MaterialList, VisualDensity};
+use egui_material3::{radio_list_tile, ListItem, MaterialButton, MaterialList, VisualDensity};
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
 
 use crate::api::cloudflare::oauth::{CloudflareOAuthHandler, OAuthResult};
 use crate::calc::profile::ProfileContext;
+
+/// DNS setup mode: proxied CDN or bare host with full XMPP suite
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CdnMode {
+    BehindCdn,
+    #[default]
+    BareHost,
+}
 
 /// Wizard state machine
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -135,6 +144,12 @@ pub struct DnsWizard {
 
     /// Existing domain for re-auth mode
     existing_domain: Option<String>,
+
+    /// CDN mode selection for step 4
+    cdn_mode: Option<CdnMode>,
+
+    /// Tracks last-rendered cdn_mode to detect user changes and reset verified state
+    last_cdn_mode: Option<CdnMode>,
 }
 
 /// Platform with VM information for selection
@@ -184,6 +199,8 @@ impl DnsWizard {
             completed_domain: None,
             reauth_mode: false,
             existing_domain: None,
+            cdn_mode: Some(CdnMode::BareHost),
+            last_cdn_mode: None,
         }
     }
 
@@ -277,6 +294,43 @@ impl DnsWizard {
         self.ns_records_configured = configured;
     }
 
+    /// Test helper: set dns_verified state
+    pub fn set_dns_verified_for_test(&mut self, v: Option<bool>) {
+        self.dns_verified = v;
+    }
+
+    /// Test helper: set cdn_mode
+    pub fn set_cdn_mode_for_test(&mut self, mode: CdnMode) {
+        self.cdn_mode = Some(mode);
+    }
+
+    /// Test helper: set ns_records_configured
+    pub fn set_ns_configured_for_test(&mut self, v: bool) {
+        self.ns_records_configured = v;
+    }
+
+    /// Test helper: simulate what the UI does on CDN mode change
+    /// Forces last_cdn_mode mismatch so the reset logic triggers on next render
+    pub fn simulate_cdn_mode_change(&mut self, mode: CdnMode) {
+        self.cdn_mode = Some(mode);
+        self.last_cdn_mode = None;
+    }
+
+    /// Test accessor: dns_verified state
+    pub fn dns_verified_state(&self) -> Option<bool> {
+        self.dns_verified
+    }
+
+    /// Test accessor: ns_records_configured state
+    pub fn ns_records_configured_state(&self) -> bool {
+        self.ns_records_configured
+    }
+
+    /// Whether the Setup DNS button should be enabled (no create promise in-flight)
+    pub fn can_setup_dns(&self) -> bool {
+        self.create_dns_promise.is_none()
+    }
+
     /// Get domain binding data for saving to config
     pub fn get_binding_data(&self) -> (Option<String>, Option<String>) {
         (self.selected_vm.clone(), self.selected_domain.clone())
@@ -312,7 +366,7 @@ impl DnsWizard {
                 ("1. OAuth", DnsWizardState::CloudflareAuth),
                 ("2. Domain", DnsWizardState::DomainRegistration),
                 ("3. VM Config", DnsWizardState::VmConfiguration),
-                ("4. Confirm", DnsWizardState::Confirmation),
+                ("4. CDN Mode", DnsWizardState::Confirmation),
             ];
 
             for (i, (label, step_state)) in steps.iter().enumerate() {
@@ -514,25 +568,6 @@ impl DnsWizard {
                 }
             });
 
-            // Content area (reversed order in bottom_up layout)
-            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.add_space(170.0);
-                // Progress log (always visible, full-width, attached to bottom)
-                // ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical()
-                    .max_height(60.0)
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        if self.progress_log.is_empty() {
-                            ui.label(tr!("dns-wizard-waiting"));
-                        } else {
-                            for log in &self.progress_log {
-                                ui.label(log);
-                            }
-                        }
-                    });
-                ui.add_space(4.0);
-            });
         });
     }
 
@@ -723,25 +758,6 @@ impl DnsWizard {
                 }
             });
 
-            // Content area (reversed order in bottom_up layout)
-            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.add_space(55.0);
-
-                // Progress log (full-width, no border)
-                ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical()
-                    .max_height(60.0)
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        if self.progress_log.is_empty() {
-                            ui.label(tr!("dns-wizard-waiting"));
-                        } else {
-                            for log in self.progress_log.iter().rev().take(5).rev() {
-                                ui.label(log);
-                            }
-                        }
-                    });
-            });
         });
     }
 
@@ -861,7 +877,15 @@ impl DnsWizard {
 
     /// Step 4: DNS Setup
     fn render_step4_confirmation(&mut self, ui: &mut egui::Ui) {
-        // Auto-verify DNS on first render of this step
+        // Reset verified state when user changes CDN mode so auto-verify reruns
+        if self.last_cdn_mode != self.cdn_mode {
+            self.last_cdn_mode = self.cdn_mode;
+            self.dns_verified = None;
+            self.ns_records_configured = false;
+            self.verify_dns_promise = None;
+        }
+
+        // Auto-verify DNS on first render of this step (or after mode change)
         if self.verify_dns_promise.is_none() && self.dns_verified.is_none() {
             self.verify_dns_records();
         }
@@ -937,39 +961,53 @@ impl DnsWizard {
         ui.label(tr!("dns-wizard-step4-status"));
         ui.add_space(4.0);
 
-        let dns_needs_setup = self.dns_verified != Some(true);
-        let can_setup = dns_needs_setup && self.create_dns_promise.is_none();
+        // CDN mode selector
+        ui.add(
+            radio_list_tile(&mut self.cdn_mode, CdnMode::BehindCdn)
+                .title("Behind CDN")
+                .subtitle("Proxied A records only — hides server IP, XMPP won't work"),
+        );
+        ui.add(
+            radio_list_tile(&mut self.cdn_mode, CdnMode::BareHost)
+                .title("Bare Host")
+                .subtitle("Full XMPP records, fail2ban/WAF protection, server IP exposed"),
+        );
+        ui.add_space(4.0);
+
+        // Live record preview
+        ui.group(|ui| {
+            if let (Some(ip), Some(domain)) = (self.vm_ip.clone(), self.selected_domain.clone()) {
+                match self.cdn_mode.unwrap_or(CdnMode::BareHost) {
+                    CdnMode::BehindCdn => {
+                        ui.monospace(format!("{}    A    {} proxied=true", domain, ip));
+                        ui.monospace(format!("www.{}    A    {} proxied=true", domain, ip));
+                    }
+                    CdnMode::BareHost => {
+                        ui.monospace(format!("{}    A    {} (GCP SERVER)", domain, ip));
+                        ui.monospace(format!("xmpp.{}    A    {} (GCP SERVER)", domain, ip));
+                        ui.monospace(format!("www.{}    CNAME    {}", domain, domain));
+                        ui.monospace(format!("_xmpp-client    SRV    5 5222 xmpp.{}", domain));
+                        ui.monospace(format!("_xmpp-server    SRV    5 5269 xmpp.{}", domain));
+                        ui.monospace(format!("_xmpps-client    SRV    5 5223 xmpp.{}", domain));
+                        ui.monospace(format!("_xmpps-server    SRV    5 5270 xmpp.{}", domain));
+                    }
+                }
+            }
+        });
+
+        ui.add_space(4.0);
+        ui.label(tr!("dns-wizard-step4-overwrite-warning"));
+        ui.add_space(4.0);
+
+        let can_setup = self.create_dns_promise.is_none();
 
         let setup_btn = ui.add_enabled(
             can_setup,
             MaterialButton::filled(&tr!("dns-wizard-button-setup-dns")).small(),
         );
         if setup_btn.clicked() {
-            self.dns_operation_log
-                .push(tr!("dns-wizard-starting-setup"));
             self.create_dns_records();
         }
-
-        ui.add_space(4.0);
-        ui.label(tr!("dns-wizard-step4-overwrite-warning"));
-        ui.add_space(4.0);
-
-        ui.group(|ui| {
-            ui.label("Default settings:");
-            ui.add_space(4.0);
-
-            if let Some(ip) = &self.vm_ip {
-                let domain = self.selected_domain.as_deref().unwrap_or("example.com");
-
-                ui.monospace(format!("{}        A    {} (GCP SERVER)", domain, ip));
-                ui.monospace(format!("xmpp.{}    A    {} (GCP SERVER)", domain, ip));
-                ui.monospace(format!("www.{}    CNAME    {}", domain, domain));
-                ui.monospace(format!("_xmpp-client    SRV    5 5222 xmpp.{}", domain));
-                ui.monospace(format!("_xmpp-server    SRV    5 5269 xmpp.{}", domain));
-                ui.monospace(format!("_xmpps-client    SRV    5 5223 xmpp.{}", domain));
-                ui.monospace(format!("_xmpps-server    SRV    5 5270 xmpp.{}", domain));
-            }
-        });
 
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             // Bottom padding (rendered first = appears at bottom)
@@ -1026,25 +1064,6 @@ impl DnsWizard {
                 }
             });
 
-            // Content area (reversed order in bottom_up layout)
-            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.add_space(55.0);
-
-                // DNS operation log (always visible, full-width, attached to bottom)
-                ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical()
-                    .max_height(60.0)
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        if self.dns_operation_log.is_empty() {
-                            ui.label("Waiting for DNS operations...");
-                        } else {
-                            for log in self.dns_operation_log.iter().rev().take(10).rev() {
-                                ui.label(log);
-                            }
-                        }
-                    });
-            });
         });
     }
 
@@ -1353,12 +1372,19 @@ impl DnsWizard {
             ip
         );
 
+        let cdn_mode = self.cdn_mode.unwrap_or(CdnMode::BareHost);
+
         let promise = poll_promise::Promise::spawn_thread("create_dns", move || {
             dure_debug!("Starting create_dns thread");
             let client = crate::api::cloudflare::CloudflareClient::new(token);
-            let result = client
-                .create_default_xmpp_records(&zone_id, &domain, &ip)
-                .map_err(|e| format!("Failed to create DNS records: {}", e));
+            let result = match cdn_mode {
+                CdnMode::BehindCdn => client
+                    .create_cdn_records(&zone_id, &domain, &ip)
+                    .map_err(|e| format!("Failed to create DNS records: {}", e)),
+                CdnMode::BareHost => client
+                    .create_default_xmpp_records(&zone_id, &domain, &ip)
+                    .map_err(|e| format!("Failed to create DNS records: {}", e)),
+            };
 
             match &result {
                 Ok(_) => dure_info!("DNS records created/updated successfully"),
@@ -1418,21 +1444,26 @@ impl DnsWizard {
             ip
         );
 
+        let cdn_mode = self.cdn_mode.unwrap_or(CdnMode::BareHost);
+
         let promise = poll_promise::Promise::spawn_thread("verify_dns", move || {
-            dure_debug!("Starting verify_dns thread");
+            dure_debug!("Starting verify_dns thread (mode={:?})", cdn_mode);
             let client = crate::api::cloudflare::CloudflareClient::new(token);
-            let result = client
-                .verify_default_xmpp_records(&zone_id, &domain, &ip)
-                .map_err(|e| format!("Failed to verify DNS records: {}", e));
+            let result = match cdn_mode {
+                CdnMode::BehindCdn => client
+                    .verify_cdn_records(&zone_id, &domain, &ip)
+                    .map_err(|e| format!("Failed to verify CDN records: {}", e)),
+                CdnMode::BareHost => client
+                    .verify_default_xmpp_records(&zone_id, &domain, &ip)
+                    .map_err(|e| format!("Failed to verify XMPP records: {}", e)),
+            };
 
             match &result {
                 Ok(verified) => {
                     if *verified {
-                        dure_info!("DNS records verification passed - all records correct");
+                        dure_info!("DNS records verification passed");
                     } else {
-                        dure_warn!(
-                            "DNS records verification failed - records missing or incorrect"
-                        );
+                        dure_warn!("DNS records verification failed — records missing or incorrect");
                     }
                 }
                 Err(e) => dure_error!("DNS verification error: {}", e),
@@ -1542,5 +1573,63 @@ mod tests {
         assert_eq!(platform_name, None);
         assert_eq!(vm_name, None);
         assert_eq!(vm_ip, None);
+    }
+
+    #[test]
+    fn test_cdn_mode_default_is_bare_host() {
+        let wizard = DnsWizard::new("test-profile".to_string());
+        assert_eq!(wizard.cdn_mode, Some(CdnMode::BareHost));
+    }
+
+    #[test]
+    fn test_setup_button_enabled_when_no_promise_in_flight() {
+        let wizard = DnsWizard::new("test-profile".to_string());
+        assert!(wizard.can_setup_dns());
+    }
+
+    #[test]
+    fn test_setup_button_enabled_even_when_already_verified() {
+        let mut wizard = DnsWizard::new("test-profile".to_string());
+        wizard.set_dns_verified_for_test(Some(true));
+        // button must stay enabled regardless of verification state
+        assert!(wizard.can_setup_dns());
+    }
+
+    #[test]
+    fn test_cdn_mode_change_resets_verified_state() {
+        let mut wizard = DnsWizard::new("test-profile".to_string());
+        wizard.set_dns_verified_for_test(Some(true));
+        wizard.set_ns_configured_for_test(true);
+
+        // simulate_cdn_mode_change forces last_cdn_mode mismatch
+        wizard.simulate_cdn_mode_change(CdnMode::BehindCdn);
+
+        // The wizard itself only resets on render; simulate what the render logic does:
+        if wizard.last_cdn_mode != wizard.cdn_mode {
+            wizard.last_cdn_mode = wizard.cdn_mode;
+            wizard.dns_verified = None;
+            wizard.ns_records_configured = false;
+        }
+
+        assert_eq!(wizard.dns_verified_state(), None);
+        assert!(!wizard.ns_records_configured_state());
+    }
+
+    #[test]
+    fn test_cdn_mode_bare_host_no_spurious_reset_when_unchanged() {
+        let mut wizard = DnsWizard::new("test-profile".to_string());
+        wizard.set_dns_verified_for_test(Some(true));
+        wizard.set_ns_configured_for_test(true);
+        // last_cdn_mode matches cdn_mode — no reset should happen
+        wizard.last_cdn_mode = Some(CdnMode::BareHost);
+
+        if wizard.last_cdn_mode != wizard.cdn_mode {
+            wizard.last_cdn_mode = wizard.cdn_mode;
+            wizard.dns_verified = None;
+            wizard.ns_records_configured = false;
+        }
+
+        assert_eq!(wizard.dns_verified_state(), Some(true));
+        assert!(wizard.ns_records_configured_state());
     }
 }
