@@ -117,7 +117,7 @@ pub enum PlatformCommands {
         /// Platform name
         name: String,
         /// GCP project ID (if omitted, lists available projects)
-        #[arg(long)]
+        #[arg(long = "gcp_project_id")]
         gcp_project_id: Option<String>,
     },
     /// Delete a platform from config
@@ -129,25 +129,25 @@ pub enum PlatformCommands {
     Addvm {
         /// Platform name
         name: String,
-        #[arg(long)]
+        #[arg(long = "instance_name")]
         instance_name: String,
         /// Source image (Debian12 or Debian13)
-        #[arg(long, default_value = "Debian12")]
+        #[arg(long = "source_image", default_value = "Debian12")]
         source_image: String,
         /// Disk size (e.g. 20gb)
-        #[arg(long, default_value = "20gb")]
+        #[arg(long = "disk_size", default_value = "20gb")]
         disk_size: String,
         /// Swap size (Auto or specific size)
-        #[arg(long, default_value = "Auto")]
+        #[arg(long = "swap_size", default_value = "Auto")]
         swap_size: String,
         #[arg(long, default_value = "us-central1")]
         region: String,
         #[arg(long, default_value = "us-central1-a")]
         zone: String,
-        #[arg(long, default_value = "e2-micro")]
+        #[arg(long = "machine_type", default_value = "e2-micro")]
         machine_type: String,
         /// External IP type (ephemeral or static)
-        #[arg(long, default_value = "ephemeral")]
+        #[arg(long = "external_ip", default_value = "ephemeral")]
         external_ip: String,
     },
     /// Bind an existing VM instance to this platform
@@ -155,7 +155,7 @@ pub enum PlatformCommands {
         /// Platform name
         name: String,
         /// VM instance name to bind
-        #[arg(long)]
+        #[arg(long = "instance_name")]
         instance_name: String,
     },
     /// List all VMs for a platform
@@ -206,10 +206,10 @@ pub enum DnsCommands {
         /// Registered domain name
         domain: String,
         /// Platform name
-        #[arg(long)]
+        #[arg(long = "platform_name")]
         platform_name: Option<String>,
         /// CDN mode (behindcdn or barehost)
-        #[arg(long)]
+        #[arg(long = "cdn_mode")]
         cdn_mode: Option<String>,
     },
     /// Check nameserver propagation for domain
@@ -234,7 +234,11 @@ pub enum DnsCommands {
 #[derive(Subcommand)]
 pub enum KeyCommands {
     /// List all keys in the current keyring
-    List,
+    List {
+        /// Master password for the keyring (prompted if omitted)
+        #[arg(long)]
+        password: Option<String>,
+    },
 }
 
 // ==================== Mycart ====================
@@ -246,16 +250,16 @@ pub enum MycartCommands {
         /// Site address (domain)
         address: String,
         /// Admin email
-        #[arg(long)]
+        #[arg(long = "admin_email")]
         admin_email: String,
         /// Admin password
-        #[arg(long)]
+        #[arg(long = "admin_password")]
         admin_password: String,
         /// Platform name (optional)
-        #[arg(long)]
+        #[arg(long = "platform_name")]
         platform_name: Option<String>,
         /// SSH host (optional)
-        #[arg(long)]
+        #[arg(long = "ssh_host")]
         ssh_host: Option<String>,
     },
     /// Delete a mycart site
@@ -301,10 +305,10 @@ pub enum SshCommands {
         #[arg(long)]
         password: Option<String>,
         /// Path to private key file
-        #[arg(long)]
+        #[arg(long = "private_key")]
         private_key: Option<String>,
         /// Sudo password
-        #[arg(long)]
+        #[arg(long = "sudo_password")]
         sudo_password: Option<String>,
         /// SSH port (default: 22)
         #[arg(long, default_value = "22")]
@@ -521,8 +525,8 @@ pub fn run_cli_mode() -> anyhow::Result<()> {
                 },
 
                 Commands::Key { command } => match command {
-                    KeyCommands::List => {
-                        commands::keyring::execute_key_list(&profile)?;
+                    KeyCommands::List { password } => {
+                        commands::keyring::execute_key_list(&profile, password)?;
                     }
                 },
 

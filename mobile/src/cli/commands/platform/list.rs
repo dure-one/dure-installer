@@ -31,13 +31,14 @@ pub fn format_platform_list(config: &AppConfig) -> String {
 
     for platform in &config.platforms {
         let steps = format_steps(platform);
-        let project_id = platform
-            .gcp_selected_project_id
-            .as_deref()
-            .unwrap_or("(no project)");
+        let display_name = if !platform.name.is_empty() {
+            platform.name.as_str()
+        } else {
+            platform.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
+        };
         output.push_str(&format!(
             "{:<20} {:<8} {}\n",
-            project_id,
+            display_name,
             platform.platform_type.to_uppercase(),
             steps.chars().take(50).collect::<String>()
         ));
@@ -159,13 +160,14 @@ pub fn execute_platform_combined(profile: &ProfileContext) -> Result<()> {
 
     for platform in &config.platforms {
         let steps = format_steps(platform);
-        let project_id = platform
-            .gcp_selected_project_id
-            .as_deref()
-            .unwrap_or("(no project)");
+        let display_name = if !platform.name.is_empty() {
+            platform.name.as_str()
+        } else {
+            platform.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
+        };
         println!(
             "{:<20} {:<8} {}",
-            project_id,
+            display_name,
             platform.platform_type.to_uppercase(),
             steps.chars().take(50).collect::<String>()
         );
@@ -182,10 +184,12 @@ pub fn execute_platform_combined(profile: &ProfileContext) -> Result<()> {
             println!();
         }
 
-        let project_id = platform
-            .gcp_selected_project_id
-            .as_deref()
-            .unwrap_or("(no project)");
+        let display_name = if !platform.name.is_empty() {
+            platform.name.as_str()
+        } else {
+            platform.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
+        };
+        let project_id = display_name;
         println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         println!("Platform: {}", project_id);
         println!("Type: {}", platform.platform_type.to_uppercase());

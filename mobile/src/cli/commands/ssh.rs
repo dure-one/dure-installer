@@ -1,6 +1,5 @@
 //! SSH host management CLI commands
 
-use crate::{dure_error, dure_info, dure_warn};
 use anyhow::{Context, Result};
 
 use crate::calc::audit;
@@ -13,27 +12,27 @@ pub fn execute_ssh_list(profile: &ProfileContext) -> Result<()> {
     let app_config = AppConfig::load_or_default_for_profile(profile);
 
     if app_config.ssh_hosts.is_empty() {
-        dure_info!("No SSH hosts configured.");
-        dure_info!("");
-        dure_info!("Run 'dure ssh add user@hostname' to add a host");
+        println!("No SSH hosts configured.");
+        println!("");
+        println!("Run 'dure ssh add user@hostname' to add a host");
         return Ok(());
     }
 
-    dure_info!("SSH Hosts:");
-    dure_info!("");
+    println!("SSH Hosts:");
+    println!("");
 
     for (idx, host) in app_config.ssh_hosts.iter().enumerate() {
-        dure_info!("{}. {}", idx + 1, host.host);
-        dure_info!("   Port: {}", host.port);
+        println!("{}. {}", idx + 1, host.host);
+        println!("   Port: {}", host.port);
         if host.private_key_path.is_some() {
-            dure_info!("   Auth: Private key ({})", host.private_key_path.as_deref().unwrap_or(""));
+            println!("   Auth: Private key ({})", host.private_key_path.as_deref().unwrap_or(""));
         } else if host.password.is_some() {
-            dure_info!("   Auth: Password");
+            println!("   Auth: Password");
         } else {
-            dure_info!("   Auth: SSH agent");
+            println!("   Auth: SSH agent");
         }
-        dure_info!("   Initialized: {}", if host.initialized { "Yes" } else { "No" });
-        dure_info!("");
+        println!("   Initialized: {}", if host.initialized { "Yes" } else { "No" });
+        println!("");
     }
 
     Ok(())
@@ -67,18 +66,18 @@ pub fn execute_ssh_add(
         ..Default::default()
     };
 
-    dure_info!("Testing SSH connection to {}...", host);
+    println!("Testing SSH connection to {}...", host);
     match smol::block_on(async { ssh::test_connection(&ssh_host, None).await }) {
         Ok(result) => {
             if result.success {
-                dure_info!(" Connection successful");
+                println!(" Connection successful");
             } else {
-                dure_warn!(" Warning: {}", result.message);
+                println!(" Warning: {}", result.message);
             }
         }
         Err(e) => {
-            dure_error!(" Connection test failed: {}", e);
-            dure_info!("Host will be added anyway.");
+            eprintln!(" Connection test failed: {}", e);
+            println!("Host will be added anyway.");
         }
     }
 
@@ -86,7 +85,7 @@ pub fn execute_ssh_add(
     app_config.save_for_profile(profile)?;
 
     let _ = audit::push_cli_for_profile(profile, "system", "cli", "ssh add", &host);
-    dure_info!(" SSH host '{}' added successfully", host);
+    println!(" SSH host '{}' added successfully", host);
 
     Ok(())
 }
@@ -104,7 +103,7 @@ pub fn execute_ssh_del(profile: &ProfileContext, host: String) -> Result<()> {
 
     app_config.save_for_profile(profile)?;
     let _ = audit::push_cli_for_profile(profile, "system", "cli", "ssh del", &host);
-    dure_info!(" SSH host '{}' deleted successfully", host);
+    println!(" SSH host '{}' deleted successfully", host);
 
     Ok(())
 }
