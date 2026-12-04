@@ -1540,24 +1540,23 @@ impl SshTab {
 
         // Add host dialog
         use crate::ui_dlg::ssh::AddHostAction;
-        match self.add_dialog.show(ui.ctx()) {
+        match self.add_dialog.show(ui.ctx(), current_profile_kdbx.as_deref()) {
             AddHostAction::Add {
                 host,
                 port,
                 use_password,
                 password,
                 use_private_key,
-                private_key_path,
+                keyring_domain,
             } => {
                 self.handle_add_host(
                     profile,
-                    current_profile_kdbx,
                     host,
                     port,
                     use_password,
                     password,
                     use_private_key,
-                    private_key_path,
+                    keyring_domain,
                 );
             }
             _ => {}
@@ -1565,7 +1564,7 @@ impl SshTab {
 
         // Edit host dialog
         use crate::ui_dlg::ssh::EditHostAction;
-        match self.edit_dialog.show(ui.ctx()) {
+        match self.edit_dialog.show(ui.ctx(), current_profile_kdbx.as_deref()) {
             EditHostAction::Save {
                 original_host,
                 host,
@@ -1573,18 +1572,17 @@ impl SshTab {
                 use_password,
                 password,
                 use_private_key,
-                private_key_path,
+                keyring_domain,
             } => {
                 self.handle_edit_host(
                     profile,
-                    current_profile_kdbx,
                     original_host,
                     host,
                     port,
                     use_password,
                     password,
                     use_private_key,
-                    private_key_path,
+                    keyring_domain,
                 );
             }
             _ => {}
@@ -2138,17 +2136,15 @@ impl SshTab {
     fn handle_add_host(
         &mut self,
         profile: &Option<crate::calc::profile::ProfileContext>,
-        kdbx: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
         host: String,
         port_str: String,
         use_password: bool,
         password: String,
         use_private_key: bool,
-        private_key_path: String,
+        keyring_domain: Option<String>,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            // Validate port number
             let port = match port_str.parse::<u16>() {
                 Ok(p) => p,
                 Err(e) => {
@@ -2159,61 +2155,19 @@ impl SshTab {
                 }
             };
 
-            // Store SSH key in keyring if provided
-            let keyring_domain = if use_private_key && !private_key_path.is_empty() {
-                match kdbx {
-                    Some(handle) => match std::fs::read(&private_key_path) {
-                        Ok(key_bytes) => {
-                            let domain = format!("ssh.{}", host);
-                            match crate::calc::keyring::add_key_to_handle(
-                                handle, &domain, "ssh", "", Some(&key_bytes), None,
-                            ) {
-                                Ok(_) => {
-                                    dure_info!("SSH key for '{}' stored in keyring", host);
-                                    Some(domain)
-                                }
-                                Err(e) => {
-                                    self.error_dialog.open(format!(
-                                        "Failed to store SSH key in keyring: {}",
-                                        e
-                                    ));
-                                    return;
-                                }
-                            }
-                        }
-                        Err(e) => {
-                            self.error_dialog
-                                .open(format!("Failed to read SSH key file: {}", e));
-                            return;
-                        }
-                    },
-                    None => {
-                        self.error_dialog.open(
-                            "No profile keyring open. Open a profile first to store SSH keys."
-                                .to_string(),
-                        );
-                        return;
-                    }
-                }
-            } else {
-                None
-            };
-
             match load_config(profile) {
                 Ok((mut app_config, config_path)) => {
-                    // Check for duplicates
                     if app_config.ssh_hosts.iter().any(|h| h.host == host) {
                         self.error_dialog
                             .open(tr!("ssh-error-host-exists", {host: host.clone()}));
                         return;
                     }
 
-                    // Create new host config — keys live in keyring, not on disk
                     let host_config = SshHostConfig {
                         host: host.clone(),
                         password: if use_password { Some(password) } else { None },
                         private_key_path: None,
-                        keyring_domain,
+                        keyring_domain: if use_private_key { keyring_domain } else { None },
                         port,
                         ..Default::default()
                     };
@@ -2250,18 +2204,12 @@ impl SshTab {
                 Ok((app_config, _)) => {
                     if let Some(host_config) = app_config.ssh_hosts.iter().find(|h| h.host == host)
                     {
-                        // Show sentinel if key is in keyring; actual path otherwise
-                        let key_display = if host_config.keyring_domain.is_some() {
-                            Some("(stored in keyring)".to_string())
-                        } else {
-                            host_config.private_key_path.clone()
-                        };
                         self.edit_dialog.open(
                             host.to_string(),
                             host_config.host.clone(),
                             host_config.port,
                             host_config.password.clone(),
-                            key_display,
+                            host_config.keyring_domain.clone(),
                         );
                         dure_info!("Started editing host {}", host);
                     }
@@ -2278,14 +2226,13 @@ impl SshTab {
     fn handle_edit_host(
         &mut self,
         profile: &Option<crate::calc::profile::ProfileContext>,
-        kdbx: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
         original_host: String,
         host: String,
         port_str: String,
         use_password: bool,
         password: String,
         use_private_key: bool,
-        private_key_path: String,
+        keyring_domain: Option<String>,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -2299,59 +2246,6 @@ impl SshTab {
                 }
             };
 
-            // Update keyring if a real new key file was provided (not sentinel, not empty)
-            let new_keyring_domain: Option<Option<String>> =
-                if use_private_key
-                    && !private_key_path.is_empty()
-                    && private_key_path != "(stored in keyring)"
-                {
-                    match kdbx {
-                        Some(handle) => match std::fs::read(&private_key_path) {
-                            Ok(key_bytes) => {
-                                let domain = format!("ssh.{}", host);
-                                // Try update first, add if entry doesn't exist yet
-                                let result = crate::calc::keyring::update_key_to_handle(
-                                    handle, &domain, "ssh", "", Some(&key_bytes), None,
-                                );
-                                let result = if result.is_err() {
-                                    crate::calc::keyring::add_key_to_handle(
-                                        handle, &domain, "ssh", "", Some(&key_bytes), None,
-                                    )
-                                } else {
-                                    result
-                                };
-                                match result {
-                                    Ok(_) => {
-                                        dure_info!("SSH key for '{}' updated in keyring", host);
-                                        Some(Some(domain))
-                                    }
-                                    Err(e) => {
-                                        self.error_dialog.open(format!(
-                                            "Failed to update SSH key in keyring: {}",
-                                            e
-                                        ));
-                                        return;
-                                    }
-                                }
-                            }
-                            Err(e) => {
-                                self.error_dialog
-                                    .open(format!("Failed to read SSH key file: {}", e));
-                                return;
-                            }
-                        },
-                        None => {
-                            self.error_dialog.open(
-                                "No profile keyring open. Open a profile first to store SSH keys."
-                                    .to_string(),
-                            );
-                            return;
-                        }
-                    }
-                } else {
-                    None // No change to keyring_domain
-                };
-
             match load_config(profile) {
                 Ok((mut app_config, config_path)) => {
                     if let Some(host_config) = app_config
@@ -2362,11 +2256,8 @@ impl SshTab {
                         host_config.host = host.clone();
                         host_config.port = port;
                         host_config.password = if use_password { Some(password) } else { None };
-                        host_config.private_key_path = None; // Keys live in keyring only
-                        if let Some(domain) = new_keyring_domain {
-                            host_config.keyring_domain = domain;
-                        }
-                        // else: keep existing keyring_domain unchanged
+                        host_config.private_key_path = None;
+                        host_config.keyring_domain = if use_private_key { keyring_domain } else { None };
 
                         if let Err(e) = app_config.save(&config_path) {
                             self.error_dialog

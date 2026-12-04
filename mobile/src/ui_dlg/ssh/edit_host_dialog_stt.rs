@@ -7,7 +7,10 @@ pub struct EditHostDialog {
     pub use_password: bool,
     pub password: String,
     pub use_private_key: bool,
-    pub private_key_path: String,
+    pub selected_key_domain: String,
+    pub available_key_domains: Vec<String>,
+    pub domains_loaded: bool,
+    pub import_error: Option<String>,
     #[cfg(feature = "gui")]
     pub file_dialog: Option<egui_file_dialog::FileDialog>,
 }
@@ -20,7 +23,7 @@ pub enum EditHostAction {
         use_password: bool,
         password: String,
         use_private_key: bool,
-        private_key_path: String,
+        keyring_domain: Option<String>,
     },
     Cancel,
     None,

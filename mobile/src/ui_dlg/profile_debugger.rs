@@ -1,6 +1,6 @@
-//! Database debugger dialog
+//! Profile debugger dialog
 
-pub use super::db_debugger_stt::*;
+pub use super::profile_debugger_stt::*;
 use diesel::prelude::*;
 use eframe::egui;
 use egui_i18n::tr;
@@ -309,21 +309,23 @@ impl DlgDbDebugger {
         let window_width = ctx.viewport_rect().width();
         let window_height = ctx.viewport_rect().height();
 
+        let target_height = window_height * 0.75;
+
         dialog(
-            "db_debugger_window",
+            "profile_debugger_window",
             "🔍 Profile Debugger (Hidden)",
             &mut open,
         )
-        .min_width(400.0)
+        .min_width(500.0)
         .max_width(window_width - 80.0)
-        .max_height(window_height - 80.0)
+        .max_height(window_height * 0.8)
         .scrollable(false)
         .content(|ui, _open| {
             ui.label("⚠️ Hidden debug tool — Ctrl+Shift+D ×3 to open");
             ui.separator();
 
             // Tab bar
-            use crate::ui_dlg::db_debugger_stt::ProfileDebugTab;
+            use crate::ui_dlg::profile_debugger_stt::ProfileDebugTab;
             ui.horizontal(|ui| {
                 if ui
                     .selectable_label(
@@ -358,13 +360,13 @@ impl DlgDbDebugger {
 
             match self.active_tab {
                 ProfileDebugTab::Config => {
-                    self.show_config_tab(ui, profile);
+                    self.show_config_tab(ui, profile, target_height);
                 }
                 ProfileDebugTab::Keyring => {
-                    self.show_keyring_tab(ui, kdbx);
+                    self.show_keyring_tab(ui, kdbx, target_height);
                 }
                 ProfileDebugTab::Database => {
-                    self.show_database_tab(ui, conn);
+                    self.show_database_tab(ui, conn, target_height);
                 }
             }
         })
@@ -382,6 +384,7 @@ impl DlgDbDebugger {
         &mut self,
         ui: &mut egui::Ui,
         profile: Option<&crate::calc::profile::ProfileContext>,
+        min_height: f32,
     ) {
         if !self.config_loaded {
             self.config_text = match profile {
@@ -393,8 +396,10 @@ impl DlgDbDebugger {
         }
 
         egui::ScrollArea::both()
-            .max_height(ui.available_height() - 10.0)
+            .min_scrolled_height(min_height)
+            .max_height(ui.available_height().max(min_height))
             .show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.add(
                     egui::TextEdit::multiline(&mut self.config_text)
                         .font(egui::TextStyle::Monospace)
@@ -409,6 +414,7 @@ impl DlgDbDebugger {
         &mut self,
         ui: &mut egui::Ui,
         kdbx: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+        min_height: f32,
     ) {
         if !self.keyring_loaded {
             self.keyring_entries = match kdbx {
@@ -428,11 +434,14 @@ impl DlgDbDebugger {
         ui.add_space(4.0);
 
         egui::ScrollArea::both()
-            .max_height(ui.available_height() - 10.0)
+            .min_scrolled_height(min_height)
+            .max_height(ui.available_height().max(min_height))
             .show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 egui::Grid::new("keyring_grid")
                     .striped(true)
                     .num_columns(4)
+                    .min_col_width(80.0)
                     .show(ui, |ui| {
                         ui.strong("Domain");
                         ui.strong("Username");
@@ -455,6 +464,7 @@ impl DlgDbDebugger {
         &mut self,
         ui: &mut egui::Ui,
         conn: Option<&mut SqliteConnection>,
+        min_height: f32,
     ) {
         if let Some(err) = &self.error_message {
             ui.colored_label(
@@ -504,8 +514,10 @@ impl DlgDbDebugger {
                 ));
 
                 egui::ScrollArea::both()
-                    .max_height(ui.available_height() - 10.0)
+                    .min_scrolled_height(min_height)
+                    .max_height(ui.available_height().max(min_height))
                     .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
                         if self.table_data.is_empty() {
                             ui.label("No data in table");
                         } else {
