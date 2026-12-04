@@ -40,11 +40,6 @@ chmod +x dure-linux-x86_64
 sudo mv dure-linux-x86_64 /usr/local/bin/dure
 ```
 
-```bash
-# Snap
-sudo snap install dure
-```
-
 ### 소스에서 빌드
 
 ```bash
@@ -187,8 +182,8 @@ dure operation list       # 운영 감사 로그 출력
 
 | 플랫폼 | GUI | CLI | 배포 방법 |
 |--------|-----|-----|-----------|
-| Linux x86_64 | O | O | GitHub Releases, Snap Store |
-| Linux aarch64 | — | O | GitHub Releases, Snap Store |
+| Linux x86_64 | O | O | GitHub Releases |
+| Linux aarch64 | — | O | GitHub Releases |
 | macOS (Intel + Apple Silicon) | O | O | GitHub Releases |
 | Windows x86_64 | O | O | GitHub Releases |
 | Android | O | — | Google Play (`app.dure.installer`) |
