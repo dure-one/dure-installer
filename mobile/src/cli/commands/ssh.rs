@@ -13,27 +13,33 @@ pub fn execute_ssh_list(profile: &ProfileContext) -> Result<()> {
 
     if app_config.ssh_hosts.is_empty() {
         println!("No SSH hosts configured.");
-        println!("");
-        println!("Run 'dure ssh add user@hostname' to add a host");
+        println!();
+        println!("Run 'dure-installer ssh add user@hostname' to add a host");
         return Ok(());
     }
 
-    println!("SSH Hosts:");
-    println!("");
+    println!("{:<30} {:<6} {:<14} {}", "Host", "Port", "Auth", "Initialized");
+    println!("{:-<70}", "");
 
-    for (idx, host) in app_config.ssh_hosts.iter().enumerate() {
-        println!("{}. {}", idx + 1, host.host);
-        println!("   Port: {}", host.port);
-        if host.private_key_path.is_some() {
-            println!("   Auth: Private key ({})", host.private_key_path.as_deref().unwrap_or(""));
+    for host in &app_config.ssh_hosts {
+        let auth = if host.private_key_path.is_some() {
+            "private-key"
         } else if host.password.is_some() {
-            println!("   Auth: Password");
+            "password"
         } else {
-            println!("   Auth: SSH agent");
-        }
-        println!("   Initialized: {}", if host.initialized { "Yes" } else { "No" });
-        println!("");
+            "agent"
+        };
+        println!(
+            "{:<30} {:<6} {:<14} {}",
+            host.host,
+            host.port,
+            auth,
+            if host.initialized { "yes" } else { "no" }
+        );
     }
+
+    println!();
+    println!("Total: {}", app_config.ssh_hosts.len());
 
     Ok(())
 }
@@ -108,6 +114,19 @@ pub fn execute_ssh_del(profile: &ProfileContext, host: String) -> Result<()> {
     Ok(())
 }
 
+/// Open profile keyring (keyfile-only, no password). Returns None silently on failure.
+fn try_open_keyring(
+    profile: &ProfileContext,
+) -> Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>> {
+    crate::calc::keyring::DatabaseHandle::open(
+        profile.kdbx_path.clone(),
+        profile.kpkey_path.clone(),
+        None,
+    )
+    .ok()
+    .map(std::sync::Arc::new)
+}
+
 /// Check all SSH hosts (connection + install + docker + dure + tunnel)
 pub async fn execute_ssh_check(profile: &ProfileContext) -> Result<()> {
     let app_config = AppConfig::load_or_default_for_profile(profile);
@@ -117,10 +136,13 @@ pub async fn execute_ssh_check(profile: &ProfileContext) -> Result<()> {
         return Ok(());
     }
 
+    let keyring = try_open_keyring(profile);
+    let keyring_ref = keyring.as_ref();
+
     for host in &app_config.ssh_hosts {
         println!("Checking {}...", host.host);
 
-        match ssh::test_connection(host, None).await {
+        match ssh::test_connection(host, keyring_ref).await {
             Ok(result) => {
                 if result.success {
                     println!("  ✓ Connection: OK");
@@ -153,9 +175,11 @@ pub fn execute_ssh_stub(
 /// Check SSH host connectivity
 pub async fn execute_ssh_checkhost(profile: &ProfileContext, host: String) -> Result<()> {
     let host_config = find_host(profile, &host)?;
+    let keyring = try_open_keyring(profile);
+    let keyring_ref = keyring.as_ref();
 
     println!("Checking SSH connectivity: {}", host);
-    match ssh::test_connection(&host_config, None).await {
+    match ssh::test_connection(&host_config, keyring_ref).await {
         Ok(result) => {
             if result.success {
                 println!("✓ Connected");
@@ -167,7 +191,7 @@ pub async fn execute_ssh_checkhost(profile: &ProfileContext, host: String) -> Re
     }
 
     // Check host packages
-    match ssh::check_host_packages(&host_config, None).await {
+    match ssh::check_host_packages(&host_config, keyring_ref).await {
         Ok(missing) if missing.is_empty() => println!("✓ All base packages installed"),
         Ok(missing) => println!("✗ Missing packages: {}", missing.join(", ")),
         Err(e) => println!("✗ Package check failed: {}", e),

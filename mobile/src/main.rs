@@ -133,7 +133,7 @@ fn main() -> Result<()> {
         };
 
         dure::log_capture::init_combined_logger(level_filter);
-        dure_info!("Dure v{} starting", env!("CARGO_PKG_VERSION"));
+        dure_info!("Dure {} starting", option_env!("DURE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")));
     }
 
     // NOTE: Config and database are NOT loaded here - they are loaded after profile selection

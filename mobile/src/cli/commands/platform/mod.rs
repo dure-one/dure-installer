@@ -69,7 +69,7 @@ fn platform_not_found(config: &AppConfig, name: &str) -> anyhow::Error {
 
 // ==================== list / add / del ====================
 
-/// Add a new GCP platform
+/// Add a new GCP platform (runs OAuth flow to authenticate with Google)
 pub fn execute_platform_add(
     profile: &ProfileContext,
     name: String,
@@ -86,7 +86,7 @@ pub fn execute_platform_add(
         println!();
         println!("Run with project ID:");
         println!(
-            "  dure platform add {} --gcp_project_id <project_id>",
+            "  dure-installer platform add {} --gcp_project_id <project_id>",
             name
         );
         println!();
@@ -94,10 +94,37 @@ pub fn execute_platform_add(
         return Ok(());
     }
 
+    // Run GCP OAuth flow to get credentials
+    let oauth = crate::api::gcp::oauth::OAuthHandler::default();
+    if oauth.client_id().is_empty() {
+        println!("Warning: GCP OAuth credentials not compiled in.");
+        println!("Platform added without authentication — use GUI to complete OAuth setup.");
+        let platform = CloudPlatformConfig {
+            name: name.clone(),
+            platform_type: "gcp".to_string(),
+            gcp_selected_project_id: gcp_project_id.clone(),
+            ..Default::default()
+        };
+        config.platforms.push(platform);
+        config.save_for_profile(profile)?;
+        println!("✓ Platform '{}' added (unauthenticated)", name);
+        return Ok(());
+    }
+
+    println!("Opening browser for GCP OAuth authentication...");
+    println!("If the browser doesn't open, paste the URL shown into your browser.");
+    println!();
+
+    let oauth_result = oauth.run_oauth_flow()
+        .map_err(|e| anyhow!("GCP OAuth failed: {}", e))?;
+
     let platform = CloudPlatformConfig {
         name: name.clone(),
         platform_type: "gcp".to_string(),
         gcp_selected_project_id: gcp_project_id.clone(),
+        gcp_oauth_access_token: Some(oauth_result.access_token),
+        gcp_oauth_refresh_token: Some(oauth_result.refresh_token),
+        gcp_oauth_token_expiry: Some(oauth_result.expires_at as i64),
         ..Default::default()
     };
 
@@ -108,6 +135,7 @@ pub fn execute_platform_add(
     if let Some(ref pid) = gcp_project_id {
         println!("  GCP project: {}", pid);
     }
+    println!("  OAuth: authenticated");
 
     Ok(())
 }

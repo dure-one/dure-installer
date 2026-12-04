@@ -52,12 +52,12 @@ cargo build --release
 
 ```bash
 # GUI 모드
-dure
+dure-installer
 
 # CLI 모드
-dure profile create mystore mypassword
-dure profile login  mystore mypassword
-dure platform list
+dure-installer profile create mystore mypassword
+dure-installer profile login  mystore mypassword
+dure-installer platform list
 ```
 
 ---
@@ -67,99 +67,99 @@ dure platform list
 ### 프로필
 
 ```bash
-dure profile create <name> <password>
-dure profile login  <name> <password>
-dure profile logout
-dure profile list
-dure profile delete <name>
+dure-installer profile create <name> <password>
+dure-installer profile login  <name> <password>
+dure-installer profile logout
+dure-installer profile list
+dure-installer profile delete <name>
 ```
 
 ### 플랫폼 (GCP)
 
 ```bash
-dure platform list
-dure platform add    <name> --gcp_project_id <project-id>
-dure platform del    <name>
+dure-installer platform list
+dure-installer platform add    <name> --gcp_project_id <project-id>
+dure-installer platform del    <name>
 
 # VM 생명 주기
-dure platform addvm  <name> --instance_name <vm-name> \
+dure-installer platform addvm  <name> --instance_name <vm-name> \
     [--source_image Debian12] [--disk_size 20gb] [--swap_size Auto] \
     [--region us-central1] [--zone us-central1-a] \
     [--machine_type e2-micro] [--external_ip ephemeral]
-dure platform bindvm    <name> --instance_name <vm-name>
-dure platform listvm    <name>
-dure platform restartvm <name>
-dure platform delvm     <name>
+dure-installer platform bindvm    <name> --instance_name <vm-name>
+dure-installer platform listvm    <name>
+dure-installer platform restartvm <name>
+dure-installer platform delvm     <name>
 
 # 방화벽
-dure platform listfw <name>
-dure platform addfw  <name>   # 미구현 — GUI 사용
-dure platform delfw  <name>   # 미구현 — GUI 사용
-dure platform editfw <name>   # 미구현 — GUI 사용
+dure-installer platform listfw <name>
+dure-installer platform addfw  <name>   # 미구현 — GUI 사용
+dure-installer platform delfw  <name>   # 미구현 — GUI 사용
+dure-installer platform editfw <name>   # 미구현 — GUI 사용
 ```
 
 ### DNS
 
 ```bash
-dure dns list
-dure dns add <domain> [--platform_name <name>] [--cdn_mode behindcdn|barehost]
+dure-installer dns list
+dure-installer dns add <domain> [--platform_name <name>] [--cdn_mode behindcdn|barehost]
 # 참고: dns add는 브라우저를 통한 Cloudflare OAuth가 필요합니다 — 최초 설정은 GUI 사용
 
-dure dns checkns       <domain>   # 네임서버 전파 확인
-dure dns checksettings <domain>   # A/CNAME 레코드 확인
-dure dns httpscheck    <domain>   # HTTPS 접근 가능 여부 확인
+dure-installer dns checkns       <domain>   # 네임서버 전파 확인
+dure-installer dns checksettings <domain>   # A/CNAME 레코드 확인
+dure-installer dns httpscheck    <domain>   # HTTPS 접근 가능 여부 확인
 ```
 
 ### SSH
 
 ```bash
-dure ssh list
-dure ssh add    <user@host> [--password <pw>] [--private_key <path>] \
+dure-installer ssh list
+dure-installer ssh add    <user@host> [--password <pw>] [--private_key <path>] \
                             [--sudo_password <pw>] [--port 22]
-dure ssh delete <user@host>
-dure ssh check                    # 전체 호스트 연결 확인
+dure-installer ssh delete <user@host>
+dure-installer ssh check                    # 전체 호스트 연결 확인
 
 # 호스트별 진단
-dure ssh checkhost    <user@host>
-dure ssh checkdocker  <user@host>
-dure ssh checkdure    <user@host>
+dure-installer ssh checkhost    <user@host>
+dure-installer ssh checkdocker  <user@host>
+dure-installer ssh checkdure    <user@host>
 
 # 호스트별 설치 / 제거
-dure ssh installhost   <user@host>   # swap + nftables
-dure ssh installdocker <user@host>
-dure ssh removedocker  <user@host>
-dure ssh installdure   <user@host>
-dure ssh removedure    <user@host>
+dure-installer ssh installhost   <user@host>   # swap + nftables
+dure-installer ssh installdocker <user@host>
+dure-installer ssh removedocker  <user@host>
+dure-installer ssh installdure   <user@host>
+dure-installer ssh removedure    <user@host>
 
-dure ssh tunnel <user@host>          # 미구현 — GUI 사용
+dure-installer ssh tunnel <user@host>          # 미구현 — GUI 사용
 ```
 
 ### Mycart
 
 ```bash
-dure mycart list
-dure mycart add    <address> --admin_email <email> --admin_password <pw> \
+dure-installer mycart list
+dure-installer mycart add    <address> --admin_email <email> --admin_password <pw> \
                              [--platform_name <name>] [--ssh_host <user@host>]
-dure mycart delete <address>
-dure mycart crontab <address>
+dure-installer mycart delete <address>
+dure-installer mycart crontab <address>
 
 # 서비스 진단 (사이트에 ssh_host가 설정되어 있어야 합니다)
-dure mycart checkmycart      <address>   # 설정 + 최근 로그 200줄
-dure mycart checkxmppproxy   <address>   # Prosody 설정 + 로그
-dure mycart checkfail2banrs  <address>   # nft 규칙셋 + fail2ban 로그
+dure-installer mycart checkmycart      <address>   # 설정 + 최근 로그 200줄
+dure-installer mycart checkxmppproxy   <address>   # Prosody 설정 + 로그
+dure-installer mycart checkfail2banrs  <address>   # nft 규칙셋 + fail2ban 로그
 ```
 
 ### 키 관리
 
 ```bash
-dure key list [--password <master-pw>]
+dure-installer key list [--password <master-pw>]
 ```
 
 ### 설정
 
 ```bash
-dure config show          # 활성 프로필 config.yml 출력
-dure operation list       # 운영 감사 로그 출력
+dure-installer config show          # 활성 프로필 config.yml 출력
+dure-installer operation list       # 운영 감사 로그 출력
 ```
 
 ---

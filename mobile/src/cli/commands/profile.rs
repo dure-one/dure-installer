@@ -32,17 +32,32 @@ pub fn execute_profile_list() -> Result<()> {
     if profiles.is_empty() {
         println!("No profiles found.");
         println!();
-        println!("Run 'dure profile create <name>' to create a profile");
+        println!("Run 'dure-installer profile create <name>' to create a profile");
         return Ok(());
     }
 
-    println!("Available profiles:");
-    println!();
-    for (idx, name) in profiles.iter().enumerate() {
-        println!("{}. {}", idx + 1, name);
+    let active = ProfileManager::get_active_profile().unwrap_or(None);
+
+    println!("{:<24} {:<10} {}", "Name", "Status", "Config Dir");
+    println!("{:-<70}", "");
+
+    for name in &profiles {
+        let status = if active.as_deref() == Some(name.as_str()) {
+            "active"
+        } else {
+            "-"
+        };
+        let ctx = ProfileContext::new(name)?;
+        println!(
+            "{:<24} {:<10} {}",
+            name,
+            status,
+            ctx.config_dir.display()
+        );
     }
+
     println!();
-    println!("Run 'dure profile login <name>' to load a profile");
+    println!("Total: {}", profiles.len());
 
     Ok(())
 }

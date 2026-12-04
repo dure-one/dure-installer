@@ -54,23 +54,25 @@ pub fn list_mycart_sites(profile: &ProfileContext) -> Result<()> {
     if sites.is_empty() {
         println!("No mycart sites configured.");
         println!();
-        println!("Run 'dure mycart add <address> --admin_email <email> --admin_password <pw>' to add a site");
+        println!("Run 'dure-installer mycart add <address> --admin_email <email> --admin_password <pw>' to add a site");
         return Ok(());
     }
 
-    println!("Mycart Sites:");
-    println!();
-    for (idx, site) in sites.iter().enumerate() {
-        println!("{}. {}", idx + 1, site.site_address);
-        println!("   Email: {}", site.email);
-        if let Some(platform) = &site.platform_id {
-            println!("   Platform: {}", platform);
-        }
-        if let Some(ssh) = &site.ssh_host {
-            println!("   SSH Host: {}", ssh);
-        }
-        println!();
+    println!("{:<30} {:<26} {:<20} {}", "Address", "Email", "Platform", "SSH Host");
+    println!("{:-<90}", "");
+
+    for site in &sites {
+        println!(
+            "{:<30} {:<26} {:<20} {}",
+            site.site_address,
+            site.email,
+            site.platform_id.as_deref().unwrap_or("-"),
+            site.ssh_host.as_deref().unwrap_or("-"),
+        );
     }
+
+    println!();
+    println!("Total: {}", sites.len());
 
     Ok(())
 }

@@ -262,8 +262,32 @@ fn inject_git_version() {
     // Get build date (UTC)
     let build_date = chrono::Utc::now().format("%Y-%m-%d").to_string();
 
+    // Strip "g" prefix from hash portion of git describe
+    // e.g. v0.0.2-4-g0c01052 → v0.0.2-4-0c01052
+    // e.g. v0.0.2-4-g0c01052-dirty → v0.0.2-4-0c01052-dirty
+    let dure_version = {
+        // Pattern: replace -g{hex} with -{hex} anywhere in the string
+        let mut result = git_describe.clone();
+        // Find '-g' followed by hex chars
+        let mut i = 0;
+        while i + 2 < result.len() {
+            if result[i..].starts_with("-g") {
+                let after_g = &result[i + 2..];
+                let hex_len = after_g.chars().take_while(|c| c.is_ascii_hexdigit()).count();
+                if hex_len >= 6 {
+                    // Remove the 'g' at position i+1
+                    result.remove(i + 1);
+                    break;
+                }
+            }
+            i += 1;
+        }
+        result
+    };
+
     println!("cargo:rustc-env=APP_VERSION={}", app_version);
     println!("cargo:rustc-env=GIT_DESCRIBE={}", git_describe);
+    println!("cargo:rustc-env=DURE_VERSION={}", dure_version);
     println!("cargo:rustc-env=GIT_COMMIT={}", git_commit);
     println!("cargo:rustc-env=BUILD_DATE={}", build_date);
     println!("cargo:rerun-if-changed=../.git/HEAD");

@@ -37,7 +37,7 @@
 # Linux x86_64
 wget https://github.com/dure-one/dure-installer/releases/latest/download/dure-linux-x86_64
 chmod +x dure-linux-x86_64
-sudo mv dure-linux-x86_64 /usr/local/bin/dure
+sudo mv dure-linux-x86_64 /usr/local/bin/dure-installer
 ```
 
 ### Build from source
@@ -52,12 +52,12 @@ cargo build --release
 
 ```bash
 # GUI mode
-dure
+dure-installer
 
 # CLI mode
-dure profile create mystore mypassword
-dure profile login  mystore mypassword
-dure platform list
+dure-installer profile create mystore mypassword
+dure-installer profile login  mystore mypassword
+dure-installer platform list
 ```
 
 ---
@@ -67,99 +67,99 @@ dure platform list
 ### Profile
 
 ```bash
-dure profile create <name> <password>
-dure profile login  <name> <password>
-dure profile logout
-dure profile list
-dure profile delete <name>
+dure-installer profile create <name> <password>
+dure-installer profile login  <name> <password>
+dure-installer profile logout
+dure-installer profile list
+dure-installer profile delete <name>
 ```
 
 ### Platform (GCP)
 
 ```bash
-dure platform list
-dure platform add    <name> --gcp_project_id <project-id>
-dure platform del    <name>
+dure-installer platform list
+dure-installer platform add    <name> --gcp_project_id <project-id>
+dure-installer platform del    <name>
 
 # VM lifecycle
-dure platform addvm  <name> --instance_name <vm-name> \
+dure-installer platform addvm  <name> --instance_name <vm-name> \
     [--source_image Debian12] [--disk_size 20gb] [--swap_size Auto] \
     [--region us-central1] [--zone us-central1-a] \
     [--machine_type e2-micro] [--external_ip ephemeral]
-dure platform bindvm    <name> --instance_name <vm-name>
-dure platform listvm    <name>
-dure platform restartvm <name>
-dure platform delvm     <name>
+dure-installer platform bindvm    <name> --instance_name <vm-name>
+dure-installer platform listvm    <name>
+dure-installer platform restartvm <name>
+dure-installer platform delvm     <name>
 
 # Firewall
-dure platform listfw <name>
-dure platform addfw  <name>   # stub — use GUI
-dure platform delfw  <name>   # stub — use GUI
-dure platform editfw <name>   # stub — use GUI
+dure-installer platform listfw <name>
+dure-installer platform addfw  <name>   # stub — use GUI
+dure-installer platform delfw  <name>   # stub — use GUI
+dure-installer platform editfw <name>   # stub — use GUI
 ```
 
 ### DNS
 
 ```bash
-dure dns list
-dure dns add <domain> [--platform_name <name>] [--cdn_mode behindcdn|barehost]
+dure-installer dns list
+dure-installer dns add <domain> [--platform_name <name>] [--cdn_mode behindcdn|barehost]
 # Note: dns add requires Cloudflare OAuth via browser — use GUI for first-time setup
 
-dure dns checkns       <domain>   # nameserver propagation
-dure dns checksettings <domain>   # A/CNAME record check
-dure dns httpscheck    <domain>   # HTTPS reachability check
+dure-installer dns checkns       <domain>   # nameserver propagation
+dure-installer dns checksettings <domain>   # A/CNAME record check
+dure-installer dns httpscheck    <domain>   # HTTPS reachability check
 ```
 
 ### SSH
 
 ```bash
-dure ssh list
-dure ssh add    <user@host> [--password <pw>] [--private_key <path>] \
+dure-installer ssh list
+dure-installer ssh add    <user@host> [--password <pw>] [--private_key <path>] \
                             [--sudo_password <pw>] [--port 22]
-dure ssh delete <user@host>
-dure ssh check                    # connection check for all hosts
+dure-installer ssh delete <user@host>
+dure-installer ssh check                    # connection check for all hosts
 
 # Per-host diagnostics
-dure ssh checkhost    <user@host>
-dure ssh checkdocker  <user@host>
-dure ssh checkdure    <user@host>
+dure-installer ssh checkhost    <user@host>
+dure-installer ssh checkdocker  <user@host>
+dure-installer ssh checkdure    <user@host>
 
 # Per-host install / remove
-dure ssh installhost  <user@host>   # swap + nftables
-dure ssh installdocker <user@host>
-dure ssh removedocker  <user@host>
-dure ssh installdure   <user@host>
-dure ssh removedure    <user@host>
+dure-installer ssh installhost  <user@host>   # swap + nftables
+dure-installer ssh installdocker <user@host>
+dure-installer ssh removedocker  <user@host>
+dure-installer ssh installdure   <user@host>
+dure-installer ssh removedure    <user@host>
 
-dure ssh tunnel <user@host>         # stub — use GUI
+dure-installer ssh tunnel <user@host>         # stub — use GUI
 ```
 
 ### Mycart
 
 ```bash
-dure mycart list
-dure mycart add    <address> --admin_email <email> --admin_password <pw> \
+dure-installer mycart list
+dure-installer mycart add    <address> --admin_email <email> --admin_password <pw> \
                              [--platform_name <name>] [--ssh_host <user@host>]
-dure mycart delete <address>
-dure mycart crontab <address>
+dure-installer mycart delete <address>
+dure-installer mycart crontab <address>
 
 # Service diagnostics (requires ssh_host configured for site)
-dure mycart checkmycart      <address>   # config + last 200 log lines
-dure mycart checkxmppproxy   <address>   # Prosody config + logs
-dure mycart checkfail2banrs  <address>   # nft ruleset + fail2ban logs
+dure-installer mycart checkmycart      <address>   # config + last 200 log lines
+dure-installer mycart checkxmppproxy   <address>   # Prosody config + logs
+dure-installer mycart checkfail2banrs  <address>   # nft ruleset + fail2ban logs
 ```
 
 ### Keys
 
 ```bash
-dure key list [--password <master-pw>]
+dure-installer key list [--password <master-pw>]
 ```
 
 ### Config
 
 ```bash
-dure config show          # dump active profile config.yml
-dure operation list       # show operation audit log
+dure-installer config show          # dump active profile config.yml
+dure-installer operation list       # show operation audit log
 ```
 
 ---
