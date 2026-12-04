@@ -40,5 +40,4 @@ features:
 | 아키텍처 | Windows | macOS | Linux | Android |
 |:---------|:-------:|:-----:|:-----:|:-------:|
 | x86_64 | [GUI](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-x86_64.exe) | [GUI](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-x86_64-apple-darwin.tar.gz) | [GUI](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-x86_64-unknown-linux-musl.tar.gz) | [APK](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-all-signed.apk) |
-| i686 | [GUI](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-i686.exe) | — | — | — |
 | aarch64 | [GUI](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-aarch64.exe) | [GUI](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-aarch64-apple-darwin.tar.gz) | [GUI](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-aarch64-linux-android.tar.gz) | [APK](https://github.com/dure-one/dure-installer/releases/latest/download/dure-installer-all-signed.apk) |

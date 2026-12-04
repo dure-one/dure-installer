@@ -109,12 +109,6 @@ jobs:
             build-args: "--profile release-with-symbols"
             platform_type: windows
 
-          - name: Windows x86
-            os: windows-latest
-            target: i686-pc-windows-msvc
-            build-args: "--profile release-with-symbols"
-            platform_type: windows
-
           - name: Windows aarch64
             os: windows-latest
             target: aarch64-pc-windows-msvc
