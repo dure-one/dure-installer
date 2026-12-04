@@ -4,53 +4,74 @@ use crate::calc::profile::ProfileContext;
 use crate::cli::commands::platform::helpers::*;
 use crate::config::AppConfig;
 use anyhow::{anyhow, Result};
-use std::path::PathBuf;
 
-/// Get config file path
-fn get_config_path() -> Result<PathBuf> {
-    Ok(crate::get_app_config_dir()?.join("config.yml"))
-}
-
-/// Load application config for profile
 fn load_config(profile: &ProfileContext) -> Result<AppConfig> {
     Ok(AppConfig::load_or_default_for_profile(profile))
 }
 
-/// Format platform list for display
+fn platform_display_name(p: &crate::config::CloudPlatformConfig) -> &str {
+    if !p.name.is_empty() {
+        p.name.as_str()
+    } else {
+        p.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
+    }
+}
+
+/// Format platform list for display (DNS-list style)
 pub fn format_platform_list(config: &AppConfig) -> String {
     if config.platforms.is_empty() {
-        return "No platforms configured\n\nAdd a platform with: dure platform add <name> <type>"
+        return "No platforms configured.\n\nAdd a platform with: dure-installer platform add <name> --gcp_project_id <id>"
             .to_string();
     }
 
     let mut output = String::new();
-    output.push_str("Platform Status:\n");
-    output.push_str("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
-    output.push_str(&format!("{:<20} {:<8} {}\n", "Name", "Type", "Steps"));
-    output.push_str("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+    output.push_str(&format!(
+        "{:<24} {:<6} {:<22} {:<24} {}\n",
+        "Name", "Type", "VM", "SSH Host", "DNS Domain"
+    ));
+    output.push_str(&format!("{:-<90}\n", ""));
 
     for platform in &config.platforms {
-        let steps = format_steps(platform);
-        let display_name = if !platform.name.is_empty() {
-            platform.name.as_str()
-        } else {
-            platform.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
+        let name = platform_display_name(platform);
+
+        let vm = platform
+            .vms
+            .first()
+            .map(|v| v.name.as_str())
+            .unwrap_or("-");
+
+        // platform_id in SSH/DNS configs stores gcp_selected_project_id or name — match either
+        let project_id = platform.gcp_selected_project_id.as_deref().unwrap_or("");
+        let matches_platform = |pid: Option<&str>| {
+            pid == Some(project_id) || (!platform.name.is_empty() && pid == Some(platform.name.as_str()))
         };
+
+        let ssh = config
+            .ssh_hosts
+            .iter()
+            .find(|h| matches_platform(h.platform_id.as_deref()))
+            .map(|h| h.host.as_str())
+            .unwrap_or("-");
+
+        let dns = config
+            .dns_domains
+            .iter()
+            .find(|d| matches_platform(d.platform_id.as_deref()))
+            .map(|d| d.domain.as_str())
+            .unwrap_or("-");
+
         output.push_str(&format!(
-            "{:<20} {:<8} {}\n",
-            display_name,
+            "{:<24} {:<6} {:<22} {:<24} {}\n",
+            name,
             platform.platform_type.to_uppercase(),
-            steps.chars().take(50).collect::<String>()
+            vm,
+            ssh,
+            dns,
         ));
     }
 
-    output.push_str("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
-    output.push_str(&format!(
-        "\nSteps: Connected → Project → VM → Firewall → SSH\n"
-    ));
-    output.push_str(&format!("\nTotal platforms: {}\n", config.platforms.len()));
-    output.push_str("\nUse 'dure platform <name>' to see details and available actions.\n");
-
+    output.push('\n');
+    output.push_str(&format!("Total: {}\n", config.platforms.len()));
     output
 }
 
@@ -127,8 +148,7 @@ pub fn format_platform_show(config: &AppConfig, name: &str) -> Result<String> {
 /// Execute platform list command
 pub fn execute_platform_list(profile: &ProfileContext) -> Result<()> {
     let config = load_config(profile)?;
-    let output = format_platform_list(&config);
-    println!("{}", output);
+    print!("{}", format_platform_list(&config));
     Ok(())
 }
 
@@ -142,92 +162,5 @@ pub fn execute_platform_show(profile: &ProfileContext, name: String) -> Result<(
 
 /// Execute combined platform list and show (default when no subcommand)
 pub fn execute_platform_combined(profile: &ProfileContext) -> Result<()> {
-    let config = load_config(profile)?;
-
-    if config.platforms.is_empty() {
-        println!("No platforms configured");
-        println!();
-        println!("Add a platform with: dure platform add <name>");
-        println!("Example: dure platform add my-gcp --type gcp");
-        return Ok(());
-    }
-
-    // Show summary list
-    println!("Platform Summary:");
-    println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    println!("{:<20} {:<8} {}", "Name", "Type", "Steps");
-    println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-
-    for platform in &config.platforms {
-        let steps = format_steps(platform);
-        let display_name = if !platform.name.is_empty() {
-            platform.name.as_str()
-        } else {
-            platform.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
-        };
-        println!(
-            "{:<20} {:<8} {}",
-            display_name,
-            platform.platform_type.to_uppercase(),
-            steps.chars().take(50).collect::<String>()
-        );
-    }
-
-    println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    println!("\nSteps: Connected → Project → VM → Firewall → SSH");
-    println!("\nTotal platforms: {}", config.platforms.len());
-    println!();
-
-    // Show details for each platform
-    for (idx, platform) in config.platforms.iter().enumerate() {
-        if idx > 0 {
-            println!();
-        }
-
-        let display_name = if !platform.name.is_empty() {
-            platform.name.as_str()
-        } else {
-            platform.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
-        };
-        let project_id = display_name;
-        println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        println!("Platform: {}", project_id);
-        println!("Type: {}", platform.platform_type.to_uppercase());
-        println!();
-
-        println!("Connection Steps:");
-        let steps = format_steps(platform);
-        for step in steps.split("→") {
-            println!("  {}", step.trim());
-        }
-        println!();
-
-        println!("Details:");
-        let details = format_drawer_content(platform);
-        for line in details.lines() {
-            println!("  {}", line);
-        }
-        println!();
-
-        println!("Available Actions:");
-        println!("  dure platform {} <action>", project_id);
-        println!();
-        println!("  Actions:");
-        if platform.vms.is_empty() {
-            println!("    add-vm    - Add a new VM");
-        } else {
-            println!("    add-vm    - Add a new VM (disabled: VM exists)");
-        }
-        println!("    firewall  - Update firewall rules");
-        if !platform.vms.is_empty() {
-            println!("    restart   - Restart VM");
-            println!("    del-vm    - Delete VM");
-        }
-        if platform.gcp_selected_project_id.is_some() {
-            println!("    billing   - Show billing information");
-        }
-        println!("    delete    - Delete platform");
-    }
-
-    Ok(())
+    execute_platform_list(profile)
 }

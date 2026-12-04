@@ -15,6 +15,60 @@ pub async fn add_mycart_site(
     platform_name: Option<String>,
     ssh_host: Option<String>,
 ) -> Result<()> {
+    let config = AppConfig::load_or_default_for_profile(profile);
+
+    let platform_name = match platform_name {
+        Some(p) => Some(p),
+        None => match config.platforms.len() {
+            0 => None,
+            1 => {
+                let p = &config.platforms[0];
+                let name = if !p.name.is_empty() {
+                    p.name.clone()
+                } else {
+                    p.gcp_selected_project_id.clone().unwrap_or_default()
+                };
+                println!("Auto-selected platform: {}", name);
+                Some(name)
+            }
+            _ => {
+                let names: Vec<_> = config
+                    .platforms
+                    .iter()
+                    .map(|p| {
+                        if !p.name.is_empty() {
+                            p.name.as_str()
+                        } else {
+                            p.gcp_selected_project_id.as_deref().unwrap_or("(unknown)")
+                        }
+                    })
+                    .collect();
+                anyhow::bail!(
+                    "Multiple platforms configured — specify one with --platform_name.\nAvailable:\n{}",
+                    names.iter().map(|n| format!("  • {}", n)).collect::<Vec<_>>().join("\n")
+                );
+            }
+        },
+    };
+
+    let ssh_host = match ssh_host {
+        Some(h) => Some(h),
+        None => match config.ssh_hosts.len() {
+            0 => None,
+            1 => {
+                println!("Auto-selected SSH host: {}", config.ssh_hosts[0].host);
+                Some(config.ssh_hosts[0].host.clone())
+            }
+            _ => {
+                let hosts: Vec<_> = config.ssh_hosts.iter().map(|h| h.host.as_str()).collect();
+                anyhow::bail!(
+                    "Multiple SSH hosts configured — specify one with --ssh_host.\nAvailable:\n{}",
+                    hosts.iter().map(|h| format!("  • {}", h)).collect::<Vec<_>>().join("\n")
+                );
+            }
+        },
+    };
+
     println!("Adding mycart site: {}", address);
 
     mycart::add_mycart_site(

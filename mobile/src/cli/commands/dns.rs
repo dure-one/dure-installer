@@ -1,8 +1,10 @@
 //! DNS CLI commands
 
+use crate::api::cloudflare::dns::CloudflareClient;
+use crate::api::cloudflare::oauth::CloudflareOAuthHandler;
 use crate::calc::profile::ProfileContext;
-use crate::config::AppConfig;
-use anyhow::Result;
+use crate::config::{AppConfig, DnsDomainConfig};
+use anyhow::{Context, Result};
 
 /// List all DNS domains in profile config
 pub fn execute_dns_list(profile: &ProfileContext) -> Result<()> {
@@ -35,24 +37,65 @@ pub fn execute_dns_list(profile: &ProfileContext) -> Result<()> {
     Ok(())
 }
 
-/// Add a DNS domain (requires Cloudflare browser OAuth — CLI stub)
+/// Add a DNS domain via Cloudflare browser OAuth
 pub fn execute_dns_add(
-    _profile: &ProfileContext,
+    profile: &ProfileContext,
     domain: String,
     platform_name: Option<String>,
     cdn_mode: Option<String>,
 ) -> Result<()> {
-    println!("DNS add requires Cloudflare OAuth authentication via browser.");
-    println!();
-    println!("Domain:   {}", domain);
-    if let Some(p) = &platform_name {
-        println!("Platform: {}", p);
+    let mut config = AppConfig::load_or_default_for_profile(profile);
+
+    if config.dns_domains.iter().any(|d| d.domain == domain) {
+        anyhow::bail!("Domain '{}' already configured", domain);
     }
-    if let Some(m) = &cdn_mode {
-        println!("CDN mode: {}", m);
+
+    println!("Opening browser for Cloudflare OAuth...");
+    let oauth = CloudflareOAuthHandler::new()
+        .run_oauth_flow()
+        .context("Cloudflare OAuth failed")?;
+    println!("✓ Authenticated");
+
+    println!("Fetching zones...");
+    let zones = CloudflareClient::new(oauth.access_token.clone())
+        .list_zones()
+        .context("Failed to list Cloudflare zones")?;
+
+    let zone = zones
+        .into_iter()
+        .find(|z| z.name == domain || domain.ends_with(&format!(".{}", z.name)))
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "No Cloudflare zone found for '{}'. Add the domain to Cloudflare first.",
+                domain
+            )
+        })?;
+
+    println!("✓ Zone: {} ({})", zone.name, zone.id);
+    if !zone.name_servers.is_empty() {
+        println!("  Nameservers: {}", zone.name_servers.join(", "));
     }
-    println!();
-    println!("Please use the GUI to add DNS domains: dure --gui → DNS tab → Add domain");
+
+    let _ = cdn_mode; // stored via GUI wizard
+
+    let entry = DnsDomainConfig {
+        provider: "cloudflare".to_string(),
+        domain: domain.clone(),
+        zone_id: Some(zone.id),
+        account_id: Some(zone.account.id),
+        platform_id: platform_name,
+        oauth_access_token: Some(oauth.access_token),
+        oauth_refresh_token: oauth.refresh_token,
+        oauth_token_expiry: Some(oauth.expires_at),
+        last_ns_check: None,
+        last_settings_check: None,
+        last_https_check: None,
+    };
+
+    config.dns_domains.push(entry);
+    config.save_for_profile(profile)?;
+    println!("✓ Domain '{}' added", domain);
+
     Ok(())
 }
 

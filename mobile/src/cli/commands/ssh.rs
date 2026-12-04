@@ -74,16 +74,14 @@ pub fn execute_ssh_add(
 
     println!("Testing SSH connection to {}...", host);
     match smol::block_on(async { ssh::test_connection(&ssh_host, None).await }) {
+        Ok(result) if result.success => {
+            println!("✓ Connection successful");
+        }
         Ok(result) => {
-            if result.success {
-                println!(" Connection successful");
-            } else {
-                println!(" Warning: {}", result.message);
-            }
+            anyhow::bail!("Connection failed: {}\nHost not added.", result.message);
         }
         Err(e) => {
-            eprintln!(" Connection test failed: {}", e);
-            println!("Host will be added anyway.");
+            anyhow::bail!("Connection test error: {}\nHost not added.", e);
         }
     }
 
@@ -228,7 +226,7 @@ pub async fn execute_ssh_installhost(profile: &ProfileContext, host: String) -> 
         .ssh_hosts
         .iter_mut()
         .find(|h| h.host == host)
-        .context(format!("SSH host '{}' not found", host))?;
+        .with_context(|| format!("SSH host '{}' not found", host))?;
 
     println!("Installing base packages on: {}", host);
     let log = ssh::initialize_host(host_config).await?;
