@@ -341,6 +341,19 @@ impl Default for MycartTab {
 }
 
 impl MycartTab {
+    pub fn open_add_for_host(
+        &mut self,
+        host: String,
+        platform_id: Option<String>,
+        site_address: Option<String>,
+        admin_email: Option<String>,
+        admin_password: Option<String>,
+    ) {
+        let mut dialog = AddMycartDialog::new();
+        dialog.open_for_host(host, platform_id, site_address, admin_email, admin_password);
+        self.add_dialog = Some(dialog);
+    }
+
     pub fn ui(
         &mut self,
         current_profile: &Option<ProfileContext>,

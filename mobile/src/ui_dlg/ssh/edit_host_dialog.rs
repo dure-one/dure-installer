@@ -21,6 +21,7 @@ impl EditHostDialog {
         port: u16,
         password: Option<String>,
         keyring_domain: Option<String>,
+        su_password: Option<String>,
     ) {
         self.original_host = original_host;
         self.host = host;
@@ -29,6 +30,7 @@ impl EditHostDialog {
         self.password = password.unwrap_or_default();
         self.use_private_key = keyring_domain.is_some();
         self.selected_key_domain = keyring_domain.unwrap_or_default();
+        self.su_password = su_password.unwrap_or_default();
         self.available_key_domains.clear();
         self.domains_loaded = false;
         self.import_error = None;
@@ -47,6 +49,7 @@ impl EditHostDialog {
         self.available_key_domains.clear();
         self.domains_loaded = false;
         self.import_error = None;
+        self.su_password.clear();
         #[cfg(feature = "gui")]
         {
             self.file_dialog = None;
@@ -60,6 +63,70 @@ impl EditHostDialog {
     ) -> EditHostAction {
         if !self.open {
             return EditHostAction::None;
+        }
+
+        // When file picker is open, hide main dialog to fix z-order
+        #[cfg(feature = "gui")]
+        if let Some(ref mut fd) = self.file_dialog {
+            fd.update(ctx);
+            if let Some(path) = fd.take_picked() {
+                match std::fs::read(&path) {
+                    Ok(key_bytes) => {
+                        let domain = format!("ssh.{}", self.host);
+                        if let Some(handle) = kdbx {
+                            let result = crate::calc::keyring::update_key_to_handle(
+                                handle,
+                                &domain,
+                                "ssh",
+                                "",
+                                Some(&key_bytes),
+                                None,
+                            )
+                            .or_else(|_| {
+                                crate::calc::keyring::add_key_to_handle(
+                                    handle,
+                                    &domain,
+                                    "ssh",
+                                    "",
+                                    Some(&key_bytes),
+                                    None,
+                                )
+                            });
+                            match result {
+                                Ok(_) => {
+                                    if !self.available_key_domains.contains(&domain) {
+                                        self.available_key_domains.push(domain.clone());
+                                    }
+                                    self.selected_key_domain = domain;
+                                    self.import_error = None;
+                                }
+                                Err(e) => {
+                                    self.import_error =
+                                        Some(format!("Failed to save key: {}", e));
+                                    self.selected_key_domain.clear();
+                                }
+                            }
+                        } else {
+                            self.import_error =
+                                Some("No profile open — open a profile first.".to_string());
+                            self.selected_key_domain.clear();
+                        }
+                    }
+                    Err(e) => {
+                        self.import_error = Some(format!("Failed to read file: {}", e));
+                        self.selected_key_domain.clear();
+                    }
+                }
+                self.file_dialog = None;
+            } else {
+                use egui_file_dialog::DialogState;
+                if *fd.state() == DialogState::Cancelled || *fd.state() == DialogState::Closed {
+                    self.file_dialog = None;
+                } else {
+                    // File picker still open — skip rendering main dialog
+                    return EditHostAction::None;
+                }
+            }
         }
 
         let save_requested = Cell::new(false);
@@ -77,7 +144,6 @@ impl EditHostDialog {
                         .into_iter()
                         .map(|e| e.domain)
                         .collect();
-                // Ensure current domain is in the list
                 if !self.selected_key_domain.is_empty()
                     && !self.available_key_domains.contains(&self.selected_key_domain)
                 {
@@ -87,6 +153,8 @@ impl EditHostDialog {
             }
             self.domains_loaded = true;
         }
+
+        let needs_su = !self.host.is_empty() && !self.host.starts_with("root@");
 
         dialog(
             "edit_ssh_host_dialog",
@@ -120,6 +188,15 @@ impl EditHostDialog {
                 );
             }
             ui.add_space(8.0);
+
+            if needs_su {
+                ui.add(
+                    MaterialInput::outlined(&mut self.su_password)
+                        .label(&tr!("ssh-dialog-add-su-password-label"))
+                        .password(true),
+                );
+                ui.add_space(8.0);
+            }
 
             let prev_use_key = self.use_private_key;
             ui.checkbox(&mut self.use_private_key, &tr!("ssh-dialog-add-use-key"));
@@ -159,66 +236,12 @@ impl EditHostDialog {
                         {
                             #[cfg(feature = "gui")]
                             self.file_dialog
-                                .get_or_insert_with(egui_file_dialog::FileDialog::new)
+                                .get_or_insert_with(|| {
+                                    egui_file_dialog::FileDialog::new().as_modal(true)
+                                })
                                 .pick_file();
                         }
                     });
-
-                #[cfg(feature = "gui")]
-                if let Some(ref mut fd) = self.file_dialog {
-                    fd.update(ctx);
-                    if let Some(path) = fd.take_picked() {
-                        match std::fs::read(&path) {
-                            Ok(key_bytes) => {
-                                let domain = format!("ssh.{}", self.host);
-                                if let Some(handle) = kdbx {
-                                    // Try update first (replace), then insert if new
-                                    let result = crate::calc::keyring::update_key_to_handle(
-                                        handle,
-                                        &domain,
-                                        "ssh",
-                                        "",
-                                        Some(&key_bytes),
-                                        None,
-                                    )
-                                    .or_else(|_| {
-                                        crate::calc::keyring::add_key_to_handle(
-                                            handle,
-                                            &domain,
-                                            "ssh",
-                                            "",
-                                            Some(&key_bytes),
-                                            None,
-                                        )
-                                    });
-                                    match result {
-                                        Ok(_) => {
-                                            if !self.available_key_domains.contains(&domain) {
-                                                self.available_key_domains.push(domain.clone());
-                                            }
-                                            self.selected_key_domain = domain;
-                                            self.import_error = None;
-                                        }
-                                        Err(e) => {
-                                            self.import_error =
-                                                Some(format!("Failed to save key: {}", e));
-                                            self.selected_key_domain.clear();
-                                        }
-                                    }
-                                } else {
-                                    self.import_error =
-                                        Some("No profile open — open a profile first.".to_string());
-                                    self.selected_key_domain.clear();
-                                }
-                            }
-                            Err(e) => {
-                                self.import_error = Some(format!("Failed to read file: {}", e));
-                                self.selected_key_domain.clear();
-                            }
-                        }
-                        self.file_dialog = None;
-                    }
-                }
             }
         })
         .action(tr!("button-cancel"), || {
@@ -238,6 +261,36 @@ impl EditHostDialog {
             } else {
                 None
             };
+
+            let su_keyring_domain = if needs_su && !self.su_password.is_empty() {
+                let domain = format!("su.{}", self.host);
+                if let Some(handle) = kdbx {
+                    let save_result = crate::calc::keyring::update_key_to_handle(
+                        handle,
+                        &domain,
+                        "root",
+                        &self.su_password,
+                        None,
+                        None,
+                    )
+                    .or_else(|_| {
+                        crate::calc::keyring::add_key_to_handle(
+                            handle,
+                            &domain,
+                            "root",
+                            &self.su_password,
+                            None,
+                            None,
+                        )
+                    });
+                    if save_result.is_ok() { Some(domain) } else { None }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
             let result = EditHostAction::Save {
                 original_host: self.original_host.clone(),
                 host: self.host.clone(),
@@ -246,6 +299,7 @@ impl EditHostDialog {
                 password: self.password.clone(),
                 use_private_key: self.use_private_key,
                 keyring_domain,
+                su_keyring_domain,
             };
             self.close();
             result

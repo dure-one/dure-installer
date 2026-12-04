@@ -263,6 +263,9 @@ pub enum SshEvent {
         error: Option<String>,
         progress: Vec<String>,
         focus_tab: Option<crate::viewmodel::ssh::drawer_types::DrawerTab>,
+        site_address: Option<String>,
+        admin_email: Option<String>,
+        admin_password: Option<String>,
     },
 
     /// Dure removal completed

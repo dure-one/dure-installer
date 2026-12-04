@@ -518,10 +518,11 @@ ssh-button-remove-dure-tooltip = Dure 서비스 제거
 # SSH Add Host Dialog
 ssh-dialog-add-title = SSH 호스트 추가
 ssh-dialog-add-heading = 새로운 SSH 호스트 연결 구성:
-ssh-dialog-add-host-label = 호스트 (IP 또는 도메인):
+ssh-dialog-add-host-label = user@ip:
 ssh-dialog-add-port-label = 포트:
 ssh-dialog-add-use-password = 비밀번호 인증 사용
 ssh-dialog-add-password-label = 비밀번호:
+ssh-dialog-add-su-password-label = Sudo 비밀번호:
 ssh-dialog-add-use-key = 개인 키 인증 사용
 ssh-dialog-add-key-path-label = 개인 키 경로:
 ssh-dialog-add-key-no-file = 파일 미선택

@@ -535,10 +535,11 @@ ssh-button-remove-dure-tooltip = Uninstall Dure service
 # SSH Add Host Dialog
 ssh-dialog-add-title = Add SSH Host
 ssh-dialog-add-heading = Configure a new SSH host connection:
-ssh-dialog-add-host-label = Host (IP or domain):
+ssh-dialog-add-host-label = user@ip:
 ssh-dialog-add-port-label = Port:
 ssh-dialog-add-use-password = Use password authentication
 ssh-dialog-add-password-label = Password:
+ssh-dialog-add-su-password-label = Sudo Password:
 ssh-dialog-add-use-key = Use private key authentication
 ssh-dialog-add-key-path-label = Private key path:
 ssh-dialog-add-key-no-file = No file selected

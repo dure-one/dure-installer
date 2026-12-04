@@ -23,6 +23,22 @@ impl AddMycartDialog {
         self.open = true;
     }
 
+    pub fn open_for_host(
+        &mut self,
+        ssh_host: String,
+        platform_id: Option<String>,
+        site_address: Option<String>,
+        admin_email: Option<String>,
+        admin_password: Option<String>,
+    ) {
+        self.open();
+        self.ssh_host = ssh_host;
+        self.platform_id = platform_id.unwrap_or_default();
+        if let Some(v) = site_address { self.site_address = v; }
+        if let Some(v) = admin_email { self.admin_email = v; }
+        if let Some(v) = admin_password { self.password = v; }
+    }
+
     pub fn close(&mut self) {
         self.open = false;
     }

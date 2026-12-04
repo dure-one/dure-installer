@@ -616,6 +616,7 @@ impl SshActor {
                     tunnel_local_port: None,
                     tunnel_remote_host: None,
                     tunnel_remote_port: None,
+                    su_keyring_domain: None,
                 };
 
                 app_config.ssh_hosts.push(ssh_host);
@@ -2315,6 +2316,9 @@ impl SshActor {
                     error: Some(e.to_string()),
                     progress: Vec::new(),
                     focus_tab: Some(crate::viewmodel::ssh::DrawerTab::Dure),
+                    site_address: None,
+                    admin_email: None,
+                    admin_password: None,
                 })
                 .await;
                 return Ok(());
@@ -2352,12 +2356,18 @@ impl SshActor {
                     );
                 }
 
+                let get_env = |key: &str| {
+                    env_fields.iter().find(|f| f.key == key).map(|f| f.value.clone())
+                };
                 self.send_event(SshEvent::DureInstallCompleted {
                     host,
                     success: true,
                     error: None,
                     progress,
                     focus_tab: Some(crate::viewmodel::ssh::DrawerTab::Dure),
+                    site_address: get_env("MYCART_DOMAIN"),
+                    admin_email: get_env("MYCART_INITIAL_ADMIN_ID"),
+                    admin_password: get_env("MYCART_INITIAL_ADMIN_PW"),
                 })
                 .await;
             }
@@ -2371,6 +2381,9 @@ impl SshActor {
                     error: Some(e.to_string()),
                     progress: Vec::new(),
                     focus_tab: Some(crate::viewmodel::ssh::DrawerTab::Dure),
+                    site_address: None,
+                    admin_email: None,
+                    admin_password: None,
                 })
                 .await;
             }

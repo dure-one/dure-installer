@@ -479,6 +479,14 @@ pub struct SshTab {
     /// Track if initial tunnel cleanup has been done
     #[cfg_attr(feature = "serde", serde(skip))]
     initial_tunnel_cleanup_done: bool,
+
+    /// Hosts pending auto-refresh after install completes
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pending_refreshes: Vec<String>,
+
+    /// Pending mycart add from DureInstall success (host, platform_id, site_address, admin_email, admin_password)
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pending_mycart_add: Option<(String, Option<String>, Option<String>, Option<String>, Option<String>)>,
 }
 
 impl Default for SshTab {
@@ -500,6 +508,8 @@ impl Default for SshTab {
             refresh_until: None,
             install_dure_dialog: None,
             initial_tunnel_cleanup_done: false,
+            pending_refreshes: Vec::new(),
+            pending_mycart_add: None,
         }
     }
 }
@@ -708,6 +718,10 @@ impl SshTab {
         } else {
             false
         }
+    }
+
+    pub fn take_mycart_pending(&mut self) -> Option<(String, Option<String>, Option<String>, Option<String>, Option<String>)> {
+        self.pending_mycart_add.take()
     }
 
     /// Save SSH check cache results to config
@@ -1187,6 +1201,7 @@ impl SshTab {
                     };
                 }
                 if success {
+                    self.pending_refreshes.push(host.clone());
                     dure_info!("Docker installed successfully on {}", host);
                 } else {
                     dure_error!("Docker installation failed on {}", host);
@@ -1298,11 +1313,14 @@ impl SshTab {
                 error,
                 progress: _,
                 focus_tab,
+                site_address,
+                admin_email,
+                admin_password,
             }) => {
                 // Clone error early for dialog update
                 let error_msg = error.unwrap_or_else(|| tr!("ssh-error-unknown"));
 
-                if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
+                let row_platform_id = if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
                     // Auto-focus drawer tab if specified
                     if let Some(tab) = focus_tab {
                         row.drawer_state.active_tab = tab;
@@ -1324,7 +1342,10 @@ impl SshTab {
                             failed_at: chrono::Utc::now().timestamp(),
                         }
                     };
-                }
+                    row.platform_id.clone()
+                } else {
+                    None
+                };
 
                 // Update install wizard dialog if open for this host
                 if let Some(dialog) = &mut self.install_dure_dialog {
@@ -1341,6 +1362,8 @@ impl SshTab {
                 }
 
                 if success {
+                    self.pending_refreshes.push(host.clone());
+                    self.pending_mycart_add = Some((host.clone(), row_platform_id, site_address, admin_email, admin_password));
                     dure_info!("Dure installed successfully on {}", host);
                 } else {
                     dure_error!("Dure installation failed on {}", host);
@@ -1538,6 +1561,16 @@ impl SshTab {
         // SSH host table (header is inside render_table)
         self.render_table(ui, profile, vm.as_deref_mut(), current_profile_kdbx);
 
+        // Drain auto-refresh requests from install completions
+        if !self.pending_refreshes.is_empty() {
+            if let Some(ref vm) = vm {
+                let hosts: Vec<String> = self.pending_refreshes.drain(..).collect();
+                for h in hosts {
+                    let _ = vm.refresh_ssh_host(h, (*current_profile_kdbx).clone());
+                }
+            }
+        }
+
         // Add host dialog
         use crate::ui_dlg::ssh::AddHostAction;
         match self.add_dialog.show(ui.ctx(), current_profile_kdbx.as_deref()) {
@@ -1548,6 +1581,7 @@ impl SshTab {
                 password,
                 use_private_key,
                 keyring_domain,
+                su_keyring_domain,
             } => {
                 self.handle_add_host(
                     profile,
@@ -1557,6 +1591,7 @@ impl SshTab {
                     password,
                     use_private_key,
                     keyring_domain,
+                    su_keyring_domain,
                 );
             }
             _ => {}
@@ -1573,6 +1608,7 @@ impl SshTab {
                 password,
                 use_private_key,
                 keyring_domain,
+                su_keyring_domain,
             } => {
                 self.handle_edit_host(
                     profile,
@@ -1583,6 +1619,7 @@ impl SshTab {
                     password,
                     use_private_key,
                     keyring_domain,
+                    su_keyring_domain,
                 );
             }
             _ => {}
@@ -1772,7 +1809,7 @@ impl SshTab {
                     }
                 }
                 SshAction::Edit(host) => {
-                    self.start_edit_host(&host, profile);
+                    self.start_edit_host(&host, profile, current_profile_kdbx);
                 }
                 SshAction::Delete(host) => {
                     self.delete_host(&host, profile);
@@ -2142,6 +2179,7 @@ impl SshTab {
         password: String,
         use_private_key: bool,
         keyring_domain: Option<String>,
+        su_keyring_domain: Option<String>,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -2168,6 +2206,7 @@ impl SshTab {
                         password: if use_password { Some(password) } else { None },
                         private_key_path: None,
                         keyring_domain: if use_private_key { keyring_domain } else { None },
+                        su_keyring_domain,
                         port,
                         ..Default::default()
                     };
@@ -2197,6 +2236,7 @@ impl SshTab {
         &mut self,
         host: &str,
         profile: &Option<crate::calc::profile::ProfileContext>,
+        kdbx: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -2204,12 +2244,20 @@ impl SshTab {
                 Ok((app_config, _)) => {
                     if let Some(host_config) = app_config.ssh_hosts.iter().find(|h| h.host == host)
                     {
+                        let su_domain = format!("su.{}", host);
+                        let su_password = kdbx.as_deref().and_then(|handle| {
+                            crate::calc::keyring::list_keys_from_handle(handle)
+                                .ok()
+                                .and_then(|keys| keys.into_iter().find(|k| k.domain == su_domain))
+                                .map(|k| k.password)
+                        });
                         self.edit_dialog.open(
                             host.to_string(),
                             host_config.host.clone(),
                             host_config.port,
                             host_config.password.clone(),
                             host_config.keyring_domain.clone(),
+                            su_password,
                         );
                         dure_info!("Started editing host {}", host);
                     }
@@ -2233,6 +2281,7 @@ impl SshTab {
         password: String,
         use_private_key: bool,
         keyring_domain: Option<String>,
+        su_keyring_domain: Option<String>,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -2258,6 +2307,7 @@ impl SshTab {
                         host_config.password = if use_password { Some(password) } else { None };
                         host_config.private_key_path = None;
                         host_config.keyring_domain = if use_private_key { keyring_domain } else { None };
+                        host_config.su_keyring_domain = su_keyring_domain;
 
                         if let Err(e) = app_config.save(&config_path) {
                             self.error_dialog

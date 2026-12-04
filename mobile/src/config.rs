@@ -242,6 +242,9 @@ pub struct SshHostConfig {
     /// Optional keyring domain for private key (e.g., "gcp.platform.vm-name")
     #[serde(default)]
     pub keyring_domain: Option<String>,
+    /// Optional keyring domain for su/sudo password (e.g., "su.root@1.2.3.4")
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub su_keyring_domain: Option<String>,
     /// SSH port (default: 22)
     #[serde(default = "default_ssh_port")]
     pub port: u16,
@@ -333,6 +336,7 @@ impl Default for SshHostConfig {
             tunnel_local_port: None,
             tunnel_remote_host: None,
             tunnel_remote_port: None,
+            su_keyring_domain: None,
         }
     }
 }

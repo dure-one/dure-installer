@@ -148,6 +148,9 @@ mod tests {
             error: None,
             progress: Vec::new(),
             focus_tab: None,
+            site_address: None,
+            admin_email: None,
+            admin_password: None,
         };
         let _ev10 = super::super::SshEvent::DureRemoveCompleted {
             host: "test-host".to_string(),

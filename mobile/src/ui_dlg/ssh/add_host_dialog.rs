@@ -29,6 +29,7 @@ impl AddHostDialog {
         self.available_key_domains.clear();
         self.domains_loaded = false;
         self.import_error = None;
+        self.su_password.clear();
         #[cfg(feature = "gui")]
         {
             self.file_dialog = None;
@@ -42,6 +43,59 @@ impl AddHostDialog {
     ) -> AddHostAction {
         if !self.open {
             return AddHostAction::None;
+        }
+
+        // When file picker is open, hide main dialog to fix z-order
+        #[cfg(feature = "gui")]
+        if let Some(ref mut fd) = self.file_dialog {
+            fd.update(ctx);
+            if let Some(path) = fd.take_picked() {
+                match std::fs::read(&path) {
+                    Ok(key_bytes) => {
+                        let domain = format!("ssh.{}", self.host);
+                        if let Some(handle) = kdbx {
+                            match crate::calc::keyring::add_key_to_handle(
+                                handle,
+                                &domain,
+                                "ssh",
+                                "",
+                                Some(&key_bytes),
+                                None,
+                            ) {
+                                Ok(_) => {
+                                    if !self.available_key_domains.contains(&domain) {
+                                        self.available_key_domains.push(domain.clone());
+                                    }
+                                    self.selected_key_domain = domain;
+                                    self.import_error = None;
+                                }
+                                Err(e) => {
+                                    self.import_error =
+                                        Some(format!("Failed to save key: {}", e));
+                                    self.selected_key_domain.clear();
+                                }
+                            }
+                        } else {
+                            self.import_error =
+                                Some("No profile open — open a profile first.".to_string());
+                            self.selected_key_domain.clear();
+                        }
+                    }
+                    Err(e) => {
+                        self.import_error = Some(format!("Failed to read file: {}", e));
+                        self.selected_key_domain.clear();
+                    }
+                }
+                self.file_dialog = None;
+            } else {
+                use egui_file_dialog::DialogState;
+                if *fd.state() == DialogState::Cancelled || *fd.state() == DialogState::Closed {
+                    self.file_dialog = None;
+                } else {
+                    // File picker still open — skip rendering main dialog
+                    return AddHostAction::None;
+                }
+            }
         }
 
         let add_requested = Cell::new(false);
@@ -62,6 +116,8 @@ impl AddHostDialog {
             }
             self.domains_loaded = true;
         }
+
+        let needs_su = !self.host.is_empty() && !self.host.starts_with("root@");
 
         dialog(
             "add_ssh_host_dialog",
@@ -96,10 +152,18 @@ impl AddHostDialog {
             }
             ui.add_space(8.0);
 
+            if needs_su {
+                ui.add(
+                    MaterialInput::outlined(&mut self.su_password)
+                        .label(&tr!("ssh-dialog-add-su-password-label"))
+                        .password(true),
+                );
+                ui.add_space(8.0);
+            }
+
             let prev_use_key = self.use_private_key;
             ui.checkbox(&mut self.use_private_key, &tr!("ssh-dialog-add-use-key"));
             if self.use_private_key && !prev_use_key {
-                // Reset domain list on re-check
                 self.domains_loaded = false;
                 self.selected_key_domain.clear();
             }
@@ -136,54 +200,12 @@ impl AddHostDialog {
                         {
                             #[cfg(feature = "gui")]
                             self.file_dialog
-                                .get_or_insert_with(egui_file_dialog::FileDialog::new)
+                                .get_or_insert_with(|| {
+                                    egui_file_dialog::FileDialog::new().as_modal(true)
+                                })
                                 .pick_file();
                         }
                     });
-
-                #[cfg(feature = "gui")]
-                if let Some(ref mut fd) = self.file_dialog {
-                    fd.update(ctx);
-                    if let Some(path) = fd.take_picked() {
-                        match std::fs::read(&path) {
-                            Ok(key_bytes) => {
-                                let domain = format!("ssh.{}", self.host);
-                                if let Some(handle) = kdbx {
-                                    match crate::calc::keyring::add_key_to_handle(
-                                        handle,
-                                        &domain,
-                                        "ssh",
-                                        "",
-                                        Some(&key_bytes),
-                                        None,
-                                    ) {
-                                        Ok(_) => {
-                                            if !self.available_key_domains.contains(&domain) {
-                                                self.available_key_domains.push(domain.clone());
-                                            }
-                                            self.selected_key_domain = domain;
-                                            self.import_error = None;
-                                        }
-                                        Err(e) => {
-                                            self.import_error =
-                                                Some(format!("Failed to save key: {}", e));
-                                            self.selected_key_domain.clear();
-                                        }
-                                    }
-                                } else {
-                                    self.import_error =
-                                        Some("No profile open — open a profile first.".to_string());
-                                    self.selected_key_domain.clear();
-                                }
-                            }
-                            Err(e) => {
-                                self.import_error = Some(format!("Failed to read file: {}", e));
-                                self.selected_key_domain.clear();
-                            }
-                        }
-                        self.file_dialog = None;
-                    }
-                }
             }
         })
         .action(tr!("button-cancel"), || {
@@ -203,6 +225,36 @@ impl AddHostDialog {
             } else {
                 None
             };
+
+            let su_keyring_domain = if needs_su && !self.su_password.is_empty() {
+                let domain = format!("su.{}", self.host);
+                if let Some(handle) = kdbx {
+                    let save_result = crate::calc::keyring::add_key_to_handle(
+                        handle,
+                        &domain,
+                        "root",
+                        &self.su_password,
+                        None,
+                        None,
+                    )
+                    .or_else(|_| {
+                        crate::calc::keyring::update_key_to_handle(
+                            handle,
+                            &domain,
+                            "root",
+                            &self.su_password,
+                            None,
+                            None,
+                        )
+                    });
+                    if save_result.is_ok() { Some(domain) } else { None }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
             let result = AddHostAction::Add {
                 host: self.host.clone(),
                 port: self.port.clone(),
@@ -210,6 +262,7 @@ impl AddHostDialog {
                 password: self.password.clone(),
                 use_private_key: self.use_private_key,
                 keyring_domain,
+                su_keyring_domain,
             };
             self.close();
             result
