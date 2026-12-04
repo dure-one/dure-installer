@@ -14,6 +14,8 @@ impl BillingDialog {
         self.data = None;
         self.loading = false;
         self.error = None;
+        self.dataset.clear();
+        self.table.clear();
         self.open = true;
     }
 

@@ -7,6 +7,7 @@ use crate::{dure_debug, dure_error, dure_info};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use super::ensure_enabled::is_service_disabled_error;
 use super::GcpRestClient;
 
 /// API base URL for Public CA
@@ -70,15 +71,30 @@ impl GcpRestClient {
         if response.status() != 200 {
             let error_text = response.into_string().unwrap_or_default();
 
-            // Check for specific error cases
-            if error_text.contains("has not been used in project")
-                || error_text.contains("it is disabled")
-            {
-                return Err(anyhow::anyhow!(
-                    "Public Certificate Authority API is not enabled. \
-                    Please enable it in the GCP Console:\n{}",
-                    error_text
-                ));
+            // Auto-enable publicca API and retry once
+            if is_service_disabled_error(&error_text) {
+                dure_info!(
+                    "publicca API disabled for project {}, enabling automatically...",
+                    project_id
+                );
+                self.ensure_service_enabled(
+                    project_id,
+                    crate::api::gcp::serviceusage::PUBLICCA_SERVICE,
+                )?;
+                let retry = self.post(&url, "{}")?;
+                if retry.status() != 200 {
+                    let err = retry.into_string().unwrap_or_default();
+                    return Err(anyhow::anyhow!(
+                        "Failed to create EAB key after enabling publicca API: {}",
+                        err
+                    ));
+                }
+                let key: ExternalAccountKey = retry.into_json()?;
+                dure_info!(
+                    "Successfully created external account key after enabling API: key_id={}",
+                    key.key_id
+                );
+                return Ok(key);
             }
 
             if error_text.contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT")

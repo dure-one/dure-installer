@@ -11,6 +11,9 @@ use super::{GcpRestClient, GCP_SERVICE_USAGE_API_BASE};
 /// Compute Engine service name
 pub const COMPUTE_SERVICE: &str = "compute.googleapis.com";
 
+/// Public Certificate Authority API service name
+pub const PUBLICCA_SERVICE: &str = "publicca.googleapis.com";
+
 /// Max time to wait for a freshly enabled service to report ENABLED
 const ENABLE_TIMEOUT_SECS: u64 = 120;
 const ENABLE_POLL_SECS: u64 = 3;
