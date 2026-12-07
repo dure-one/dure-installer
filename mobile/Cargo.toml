@@ -51,13 +51,10 @@ chrono = { version = "0.4", features = ["serde"] }
 egui = { version = "0.33", default-features = false, features = ["default_fonts"], optional = true }
 eframe = { version = "0.33", default-features = false, features = [
     "default_fonts",
-    "glow",
     "persistence",
-    "android-native-activity",
 ], optional = true }
 egui_extras = { version = "0.33", default-features = false, features = ["image", "svg", "default", "all_loaders"], optional = true }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", default-features = false, features = ["spreadsheet", "svg_solar"], optional = true }
-# egui-material3 = { path = "../reference/egui-material3", default-features = false, features = ["spreadsheet"], optional = true }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["spreadsheet", "svg_solar"], optional = true }
 
 # i18n
 egui-i18n = { version = "0.2", features = ["fluent"], default-features = false, optional = true }
@@ -151,8 +148,8 @@ url = "2.5"
 # - OpenBSD: webauthn-rs (requires OpenSSL, but monoio/rust2go don't support OpenBSD)
 uuid = { version = "1.11", features = ["v4", "serde"] }
 
-# Desktop dependencies (excluding OpenBSD - tray-icon/muda lack OpenBSD support)
-[target.'cfg(all(not(any(target_os = "android", target_arch = "wasm32")), not(target_os = "openbsd")))'.dependencies]
+# tray-icon/muda have no BSD support — exclude all BSDs
+[target.'cfg(all(not(any(target_os = "android", target_arch = "wasm32")), not(any(target_os = "openbsd", target_os = "freebsd", target_os = "netbsd"))))'.dependencies]
 tray-icon = { version = "0.18", default-features = false, optional = true }
 
 # Android-specific dependencies
@@ -162,7 +159,8 @@ jni = { version = "0.21", default-features = false }
 android_logger = { version = "0.15", default-features = false }
 android-activity = { version = "0.6", default-features = false, features = ["native-activity"] }
 ndk-sys = { version = "0.6.0", default-features = false }
-eframe = { version = "0.33", default-features = false, features = ["default_fonts","glow","android-native-activity"] }
+eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "android-native-activity"] }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["glow"], optional = true }
 num_cpus = "1.17"
 dashmap = "6.1"
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
@@ -192,16 +190,24 @@ windows = { version = "0.58", features = [
     "Win32_System_Com",
     "Win32_Foundation",
 ] }
-eframe = { version = "0.33", default-features = false, features = ["default_fonts","glow"] }
+eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "wgpu"] }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu"], optional = true }
 
 # macOS-specific dependencies
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation = { version = "0.3", features = ["CFRunLoop"] }
-eframe = { version = "0.33", default-features = false, features = ["default_fonts","glow"] }
+eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "wgpu"] }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu"], optional = true }
 
 # Linux-specific dependencies
 [target.'cfg(target_os = "linux")'.dependencies]
-eframe = { version = "0.33", default-features = false, features = ["default_fonts","glow","x11", "wayland"], optional = true }
+eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "wgpu", "x11", "wayland"], optional = true }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu", "x11", "wayland"], optional = true }
+
+# BSD-specific dependencies (glow only — wgpu has no BSD backend)
+[target.'cfg(any(target_os = "openbsd", target_os = "freebsd", target_os = "netbsd"))'.dependencies]
+eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "x11"], optional = true }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["glow", "x11"], optional = true }
 
 # WASM-specific dependencies
 [target.'cfg(target_arch = "wasm32")'.dependencies]
