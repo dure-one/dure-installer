@@ -96,9 +96,9 @@ impl Domain {
     /// Get nameserver status summary
     pub fn nameserver_status(&self) -> String {
         if self.has_cloudflare_nameservers() {
-            format!("✓ Using Cloudflare NS: {}", self.nameservers.join(", "))
+            format!(" Using Cloudflare NS: {}", self.nameservers.join(", "))
         } else {
-            format!("⚠ External NS: {}", self.nameservers.join(", "))
+            format!(" External NS: {}", self.nameservers.join(", "))
         }
     }
 }
@@ -255,7 +255,7 @@ impl CloudflareRegistrarClient {
             anyhow::bail!("Domain registration failed");
         }
 
-        dure_info!("✓ Domain registered successfully: {}", domain);
+        dure_info!(" Domain registered successfully: {}", domain);
 
         Ok(register_response.result)
     }
@@ -302,7 +302,7 @@ impl CloudflareRegistrarClient {
             anyhow::bail!("Nameserver update failed");
         }
 
-        dure_info!("✓ Nameservers updated successfully");
+        dure_info!(" Nameservers updated successfully");
 
         Ok(())
     }
@@ -471,7 +471,7 @@ impl CloudflareRegistrarClient {
             anyhow::bail!("Registration creation failed");
         }
 
-        dure_info!("✓ Registration created: {}", request.domain_name);
+        dure_info!(" Registration created: {}", request.domain_name);
 
         Ok(create_response.result)
     }
@@ -530,7 +530,7 @@ mod tests {
         };
 
         let status = domain.nameserver_status();
-        assert!(status.contains("✓ Using Cloudflare NS"));
+        assert!(status.contains(" Using Cloudflare NS"));
     }
 
     #[test]

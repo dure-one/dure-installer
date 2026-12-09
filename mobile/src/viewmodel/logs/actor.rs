@@ -31,7 +31,7 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
 
                 buffer.push(formatted_line.clone());
                 log::debug!(
-                    "[LOG_ACTOR] ✓ Stored log for host '{}', buffer now has {} lines",
+                    "[LOG_ACTOR]  Stored log for host '{}', buffer now has {} lines",
                     host_id,
                     buffer.len()
                 );

@@ -436,7 +436,7 @@ impl DnsWizard {
                         // Enhanced error message with troubleshooting hints
                         let error_msg = if err.contains("OAuth authorization failed") {
                             format!(
-                                "❌ {}\n\n\
+                                " {}\n\n\
                                  Troubleshooting:\n\
                                  1. Check Cloudflare OAuth app redirect URI: http://localhost:51082/cf_callback\n\
                                  2. Verify all required scopes are granted\n\
@@ -445,13 +445,13 @@ impl DnsWizard {
                             )
                         } else if err.contains("Failed to bind to port") {
                             format!(
-                                "❌ {}\n\n\
+                                " {}\n\n\
                                  Port 51082 is already in use.\n\
                                  Close any other applications using this port and try again.",
                                 err
                             )
                         } else {
-                            format!("❌ OAuth failed: {}", err)
+                            format!(" OAuth failed: {}", err)
                         };
 
                         self.progress_log.push(error_msg.clone());
@@ -707,7 +707,7 @@ impl DnsWizard {
             ui.label(tr!("dns-wizard-no-domains"));
         } else {
             egui::ScrollArea::vertical()
-                .max_height(300.0)
+                .max_height(150.0)
                 .show(ui, |ui| {
                     for domain in &self.domains_list {
                         let domain_name = &domain.name;
@@ -725,39 +725,33 @@ impl DnsWizard {
                 });
         }
 
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            // Bottom padding (rendered first = appears at bottom)
-            ui.add_space(30.0);
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui
+                .add(MaterialButton::outlined(&tr!("dns-wizard-button-close")))
+                .clicked()
+            {
+                self.should_close = true;
+            }
 
-            // Buttons at bottom (rendered first in bottom_up layout)
-            ui.horizontal(|ui| {
-                if ui
-                    .add(MaterialButton::outlined(&tr!("dns-wizard-button-close")))
-                    .clicked()
-                {
-                    self.should_close = true;
-                }
+            ui.add_space(4.0);
 
-                ui.add_space(4.0);
+            if ui
+                .add(MaterialButton::outlined(&tr!("dns-wizard-button-previous")))
+                .clicked()
+            {
+                self.state = DnsWizardState::CloudflareAuth;
+            }
 
-                if ui
-                    .add(MaterialButton::outlined(&tr!("dns-wizard-button-previous")))
-                    .clicked()
-                {
-                    self.state = DnsWizardState::CloudflareAuth;
-                }
+            ui.add_space(4.0);
 
-                ui.add_space(4.0);
-
-                let next_btn = ui.add_enabled(
-                    self.can_proceed_from_step2(),
-                    MaterialButton::filled(&tr!("dns-wizard-button-next")),
-                );
-                if next_btn.clicked() {
-                    self.state = DnsWizardState::VmConfiguration;
-                }
-            });
-
+            let next_btn = ui.add_enabled(
+                self.can_proceed_from_step2(),
+                MaterialButton::filled(&tr!("dns-wizard-button-next")),
+            );
+            if next_btn.clicked() {
+                self.state = DnsWizardState::VmConfiguration;
+            }
         });
     }
 
@@ -834,7 +828,7 @@ impl DnsWizard {
                                         ui.set_width(ui.available_width());
                                         ui.horizontal(|ui| {
                                             ui.add_space(4.0);
-                                            ui.label("☁");
+                                            ui.label("");
                                             ui.add_space(8.0);
                                             ui.vertical(|ui| {
                                                 ui.label(
@@ -1111,7 +1105,7 @@ impl DnsWizard {
                 Ok(user_info) => {
                     self.cloudflare_account_id = user_info.account_id.clone();
                     self.progress_log.push(format!(
-                        "✓ Account: {} ({})",
+                        " Account: {} ({})",
                         user_info.account_name, user_info.account_id
                     ));
                     dure_info!(
@@ -1122,7 +1116,7 @@ impl DnsWizard {
                 }
                 Err(e) => {
                     self.progress_log
-                        .push(format!("⚠ Could not auto-fetch account: {}", e));
+                        .push(format!(" Could not auto-fetch account: {}", e));
                     dure_warn!("Failed to auto-fetch account ID: {}", e);
                 }
             }
@@ -1141,16 +1135,16 @@ impl DnsWizard {
                     self.api_connection_ok = valid;
                     if valid {
                         self.progress_log
-                            .push("✓ API token verified successfully".to_string());
+                            .push(" API token verified successfully".to_string());
                         dure_info!("API token verified successfully");
                     } else {
-                        self.progress_log.push("✗ Invalid API token".to_string());
+                        self.progress_log.push(" Invalid API token".to_string());
                         dure_warn!("Invalid API token");
                     }
                 }
                 Err(e) => {
                     self.progress_log
-                        .push(format!("✗ Token verification failed: {}", e));
+                        .push(format!(" Token verification failed: {}", e));
                     dure_error!("Token verification error: {}", e);
                 }
             }

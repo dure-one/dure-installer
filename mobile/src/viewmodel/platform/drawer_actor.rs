@@ -149,7 +149,7 @@ impl DrawerActor {
             .map_err(|e| anyhow::anyhow!("Failed to send GetProjectLogs command: {}", e))?;
 
         dure_debug!(
-            "[DRAWER_LOAD] ✓ GetLogs command sent for project '{}'",
+            "[DRAWER_LOAD]  GetLogs command sent for project '{}'",
             project_id
         );
 

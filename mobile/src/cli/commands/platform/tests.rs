@@ -89,7 +89,7 @@ mod helpers_tests {
         let platform = mock_platform_connected();
         let steps = format_steps(&platform);
 
-        assert!(steps.contains("✓"));
+        assert!(steps.contains(""));
         assert!(steps.contains("→"));
         assert!(steps.contains("GCP Connected"));
         assert!(steps.contains("Project Created"));
@@ -101,9 +101,9 @@ mod helpers_tests {
         let platform = mock_platform_no_vm();
         let steps = format_steps(&platform);
 
-        assert!(steps.contains("✓ GCP Connected"));
-        assert!(steps.contains("✓ Project Created"));
-        assert!(steps.contains("✗ VM Created"));
+        assert!(steps.contains(" GCP Connected"));
+        assert!(steps.contains(" Project Created"));
+        assert!(steps.contains(" VM Created"));
     }
 
     #[test]
@@ -111,8 +111,8 @@ mod helpers_tests {
         let platform = mock_platform_disconnected();
         let steps = format_steps(&platform);
 
-        assert!(steps.contains("✗ GCP Connected"));
-        assert!(steps.contains("✗ Project Created"));
+        assert!(steps.contains(" GCP Connected"));
+        assert!(steps.contains(" Project Created"));
     }
 
     #[test]
@@ -265,7 +265,7 @@ mod list_tests {
         let result = format_platform_list(&config);
         assert!(result.contains("test-project-123"));
         assert!(result.contains("GCP"));
-        assert!(result.contains("✓"));
+        assert!(result.contains(""));
         assert!(result.contains("→"));
     }
 

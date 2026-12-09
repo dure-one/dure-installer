@@ -47,13 +47,13 @@ impl std::error::Error for TokenRefreshError {}
 
 /// Required GCP OAuth scopes (from Outline-apps)
 const GCP_SCOPES: &[&str] = &[
-    "https://www.googleapis.com/auth/userinfo.email", // ✅ Safe - just email
+    "https://www.googleapis.com/auth/userinfo.email", //  Safe - just email
     "https://www.googleapis.com/auth/compute", // https://developers.google.com/identity/protocols/oauth2/scopes?text=cloudplatformprojects#compute
     "https://www.googleapis.com/auth/cloudplatformprojects", // https://docs.cloud.google.com/resource-manager/reference/rest/v3/projects/list
     "https://www.googleapis.com/auth/cloud-billing", // https://developers.google.com/identity/protocols/oauth2/scopes?text=cloudplatformprojects#cloudbilling
     "https://www.googleapis.com/auth/service.management", // https://developers.google.com/identity/protocols/oauth2/scopes?text=cloudplatformprojects#servicemanagement
-    "https://www.googleapis.com/auth/cloud-platform", // 🟡 BROAD - full cloud platform (required for Public CA API)
-    "https://www.googleapis.com/auth/ndev.clouddns.readwrite", // ✅ NEEDED - DNS management
+    "https://www.googleapis.com/auth/cloud-platform", //  BROAD - full cloud platform (required for Public CA API)
+    "https://www.googleapis.com/auth/ndev.clouddns.readwrite", //  NEEDED - DNS management
 ];
 
 // Note: For native apps, the "client secret" is not actually a secret.
@@ -344,7 +344,7 @@ fn send_success_response(stream: &mut TcpStream) -> Result<()> {
 </head>
 <body>
     <div class="container">
-        <div class="checkmark">✓</div>
+        <div class="checkmark"></div>
         <h1>Authorization Complete</h1>
         <p>You have successfully authorized Dure to access your Google Cloud Platform account.</p>
         <p>You can close this window and return to the application.</p>
@@ -405,7 +405,7 @@ fn send_error_response(stream: &mut TcpStream, error_msg: &str) -> Result<()> {
 </head>
 <body>
     <div class="container">
-        <div class="error">✗</div>
+        <div class="error"></div>
         <h1>Authorization Failed</h1>
         <p>{}</p>
         <p>Please close this window and try again.</p>

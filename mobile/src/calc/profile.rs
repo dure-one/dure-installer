@@ -706,8 +706,8 @@ mod tests {
                     .contains(r".local\share\dure_installer")
         );
 
-        dure_info!("✓ Config dir: {}", ctx.config_dir.display());
-        dure_info!("✓ Data dir: {}", ctx.data_dir.display());
-        dure_info!("✓ DB path: {}", ctx.db_path.display());
+        dure_info!(" Config dir: {}", ctx.config_dir.display());
+        dure_info!(" Data dir: {}", ctx.data_dir.display());
+        dure_info!(" DB path: {}", ctx.db_path.display());
     }
 }

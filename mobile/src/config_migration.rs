@@ -270,14 +270,14 @@ pub fn migrate_profile_database(
             new_db_path.display()
         )
     })?;
-    dure_info!("✓ Copied main database file");
+    dure_info!(" Copied main database file");
 
     // Copy WAL file if exists
     if old_wal_path.exists() {
         let new_wal_path = new_db_path.with_extension("db-wal");
         fs::copy(&old_wal_path, &new_wal_path)
             .with_context(|| format!("Failed to copy WAL file"))?;
-        dure_info!("✓ Copied WAL file");
+        dure_info!(" Copied WAL file");
     }
 
     // Copy SHM file if exists
@@ -285,7 +285,7 @@ pub fn migrate_profile_database(
         let new_shm_path = new_db_path.with_extension("db-shm");
         fs::copy(&old_shm_path, &new_shm_path)
             .with_context(|| format!("Failed to copy SHM file"))?;
-        dure_info!("✓ Copied SHM file");
+        dure_info!(" Copied SHM file");
     }
 
     // Verify new database is readable by attempting connection
@@ -293,7 +293,7 @@ pub fn migrate_profile_database(
     let verify_result = SqliteConnection::establish(new_db_path.to_str().unwrap());
     match verify_result {
         Ok(_conn) => {
-            dure_info!("✓ Verified new database is readable");
+            dure_info!(" Verified new database is readable");
         }
         Err(e) => {
             // Rollback - delete the copied files
@@ -307,18 +307,18 @@ pub fn migrate_profile_database(
 
     // Delete old files only after successful verification
     fs::remove_file(&old_db_path).with_context(|| format!("Failed to remove old database file"))?;
-    dure_info!("✓ Removed old database file");
+    dure_info!(" Removed old database file");
 
     if old_wal_path.exists() {
         fs::remove_file(&old_wal_path).with_context(|| format!("Failed to remove old WAL file"))?;
-        dure_info!("✓ Removed old WAL file");
+        dure_info!(" Removed old WAL file");
     }
 
     if old_shm_path.exists() {
         fs::remove_file(&old_shm_path).with_context(|| format!("Failed to remove old SHM file"))?;
-        dure_info!("✓ Removed old SHM file");
+        dure_info!(" Removed old SHM file");
     }
 
-    dure_info!("✓ Database migration completed successfully");
+    dure_info!(" Database migration completed successfully");
     Ok(())
 }

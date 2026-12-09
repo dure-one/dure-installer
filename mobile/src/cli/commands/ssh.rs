@@ -75,7 +75,7 @@ pub fn execute_ssh_add(
     println!("Testing SSH connection to {}...", host);
     match smol::block_on(async { ssh::test_connection(&ssh_host, None).await }) {
         Ok(result) if result.success => {
-            println!("✓ Connection successful");
+            println!(" Connection successful");
         }
         Ok(result) => {
             anyhow::bail!("Connection failed: {}\nHost not added.", result.message);
@@ -143,13 +143,13 @@ pub async fn execute_ssh_check(profile: &ProfileContext) -> Result<()> {
         match ssh::test_connection(host, keyring_ref).await {
             Ok(result) => {
                 if result.success {
-                    println!("  ✓ Connection: OK");
+                    println!("   Connection: OK");
                 } else {
-                    println!("  ✗ Connection: {}", result.message);
+                    println!("   Connection: {}", result.message);
                 }
             }
             Err(e) => {
-                println!("  ✗ Connection: {}", e);
+                println!("   Connection: {}", e);
             }
         }
 
@@ -180,19 +180,19 @@ pub async fn execute_ssh_checkhost(profile: &ProfileContext, host: String) -> Re
     match ssh::test_connection(&host_config, keyring_ref).await {
         Ok(result) => {
             if result.success {
-                println!("✓ Connected");
+                println!(" Connected");
             } else {
-                println!("✗ {}", result.message);
+                println!(" {}", result.message);
             }
         }
-        Err(e) => println!("✗ {}", e),
+        Err(e) => println!(" {}", e),
     }
 
     // Check host packages
     match ssh::check_host_packages(&host_config, keyring_ref).await {
-        Ok(missing) if missing.is_empty() => println!("✓ All base packages installed"),
-        Ok(missing) => println!("✗ Missing packages: {}", missing.join(", ")),
-        Err(e) => println!("✗ Package check failed: {}", e),
+        Ok(missing) if missing.is_empty() => println!(" All base packages installed"),
+        Ok(missing) => println!(" Missing packages: {}", missing.join(", ")),
+        Err(e) => println!(" Package check failed: {}", e),
     }
 
     Ok(())
@@ -205,15 +205,15 @@ pub async fn execute_ssh_checkdocker(profile: &ProfileContext, host: String) -> 
     println!("Checking Docker on: {}", host);
 
     match ssh::check_docker_version(&host_config, None).await {
-        Ok(Some(version)) => println!("✓ Docker installed: {}", version),
-        Ok(None) => println!("✗ Docker not installed"),
-        Err(e) => println!("✗ Docker check failed: {}", e),
+        Ok(Some(version)) => println!(" Docker installed: {}", version),
+        Ok(None) => println!(" Docker not installed"),
+        Err(e) => println!(" Docker check failed: {}", e),
     }
 
     match ssh::check_docker_running(&host_config).await {
-        Ok(true) => println!("✓ Docker daemon running"),
-        Ok(false) => println!("✗ Docker daemon not running"),
-        Err(e) => println!("✗ Docker status check failed: {}", e),
+        Ok(true) => println!(" Docker daemon running"),
+        Ok(false) => println!(" Docker daemon not running"),
+        Err(e) => println!(" Docker status check failed: {}", e),
     }
 
     Ok(())
@@ -236,7 +236,7 @@ pub async fn execute_ssh_installhost(profile: &ProfileContext, host: String) -> 
 
     host_config.initialized = true;
     app_config.save_for_profile(profile)?;
-    println!("✓ Host initialization complete");
+    println!(" Host initialization complete");
     Ok(())
 }
 
@@ -246,7 +246,7 @@ pub async fn execute_ssh_installdocker(profile: &ProfileContext, host: String) -
 
     println!("Installing Docker on: {}", host);
     ssh::install_docker(&host_config).await?;
-    println!("✓ Docker installed");
+    println!(" Docker installed");
     Ok(())
 }
 
@@ -262,7 +262,7 @@ pub async fn execute_ssh_removedocker(profile: &ProfileContext, host: String) ->
     )
     .await?;
     println!("{}", output);
-    println!("✓ Docker removed");
+    println!(" Docker removed");
     Ok(())
 }
 
@@ -275,17 +275,17 @@ pub async fn execute_ssh_checkdure(profile: &ProfileContext, host: String) -> Re
         ssh::check_dure_mycart(&host_config, None).await?;
 
     if installed {
-        println!("✓ Dure installed");
+        println!(" Dure installed");
     } else {
-        println!("✗ Dure not installed");
+        println!(" Dure not installed");
     }
 
     if all_running {
-        println!("✓ All services running");
+        println!(" All services running");
     } else if !services.is_empty() {
-        println!("⚠ Running services: {}", services.join(", "));
+        println!(" Running services: {}", services.join(", "));
     } else {
-        println!("✗ No dure services running");
+        println!(" No dure services running");
     }
 
     Ok(())
@@ -320,7 +320,7 @@ pub async fn execute_ssh_removedure(profile: &ProfileContext, host: String) -> R
     .await
     .unwrap_or_else(|e| format!("Failed: {e}"));
     println!("{}", output);
-    println!("✓ Dure removed");
+    println!(" Dure removed");
     Ok(())
 }
 

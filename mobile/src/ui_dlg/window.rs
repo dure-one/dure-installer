@@ -20,7 +20,7 @@ pub struct DlgWindow {
 impl Default for DlgWindow {
     fn default() -> Self {
         Self {
-            title: "🗖 Window Options".to_owned(),
+            title: " Window Options".to_owned(),
             title_bar: false,
             closable: false,
             collapsible: true,
@@ -37,7 +37,7 @@ impl Default for DlgWindow {
 
 impl crate::Demo for DlgWindow {
     fn name(&self) -> &'static str {
-        "🗖 Window Options"
+        " Window Options"
     }
 
     fn show(&mut self, ui: &mut egui::Ui, open: &mut bool) {

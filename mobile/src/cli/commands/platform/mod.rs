@@ -107,7 +107,7 @@ pub fn execute_platform_add(
         };
         config.platforms.push(platform);
         config.save_for_profile(profile)?;
-        println!("✓ Platform '{}' added (unauthenticated)", name);
+        println!(" Platform '{}' added (unauthenticated)", name);
         return Ok(());
     }
 
@@ -131,7 +131,7 @@ pub fn execute_platform_add(
     config.platforms.push(platform);
     config.save_for_profile(profile)?;
 
-    println!("✓ Platform '{}' added", name);
+    println!(" Platform '{}' added", name);
     if let Some(ref pid) = gcp_project_id {
         println!("  GCP project: {}", pid);
     }
@@ -153,7 +153,7 @@ pub fn execute_platform_del(profile: &ProfileContext, name: String) -> Result<()
     config.platforms.remove(idx);
     config.save_for_profile(profile)?;
 
-    println!("✓ Platform '{}' deleted", name);
+    println!(" Platform '{}' deleted", name);
     Ok(())
 }
 
@@ -303,7 +303,7 @@ pub async fn execute_platform_addvm(
 
     config.save_for_profile(profile)?;
 
-    println!("✓ VM '{}' created", instance_name);
+    println!(" VM '{}' created", instance_name);
     if let Some(ip) = external_ip {
         println!("  External IP: {}", ip);
     }
@@ -405,7 +405,7 @@ pub async fn execute_platform_bindvm(
 
     config.save_for_profile(profile)?;
 
-    println!("✓ VM '{}' bound to platform '{}'", instance_name, name);
+    println!(" VM '{}' bound to platform '{}'", instance_name, name);
     if let Some(ip) = external_ip {
         println!("  External IP: {}", ip);
     }
@@ -557,7 +557,7 @@ pub async fn execute_platform_restartvm(profile: &ProfileContext, name: String) 
     println!("Restarting VM '{}'...", vm.name);
     let client = GcpRestClient::new(access_token);
     let result = hosting::restart_vm(&client, &vm)?;
-    println!("✓ {}", result);
+    println!(" {}", result);
 
     Ok(())
 }
@@ -586,7 +586,7 @@ pub async fn execute_platform_delvm(profile: &ProfileContext, name: String) -> R
     println!("Deleting VM '{}'...", vm.name);
     let client = GcpRestClient::new(access_token);
     let result = hosting::delete_vm(&client, &vm)?;
-    println!("✓ {}", result);
+    println!(" {}", result);
 
     platform.vms.retain(|v| v.name != vm.name);
     config.save_for_profile(profile)?;

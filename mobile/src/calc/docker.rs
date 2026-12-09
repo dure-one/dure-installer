@@ -115,7 +115,7 @@ pub async fn install_docker_daemon(
 async fn detect_package_manager(_host_config: &SshHostConfig) -> Result<String> {
     use crate::dure_info;
     // All servers are Debian 13 - always use apt
-    dure_info!("📦 Using apt package manager (Debian 13)");
+    dure_info!(" Using apt package manager (Debian 13)");
     Ok("apt".to_string())
 }
 
@@ -126,17 +126,17 @@ async fn detect_docker_package(
 ) -> Result<String> {
     use crate::dure_info;
 
-    dure_info!("🔍 Detecting Docker package type...");
+    dure_info!(" Detecting Docker package type...");
 
     // Check for docker-ce first (official Docker)
     dure_info!("  Checking for docker-ce...");
     match ssh::execute_command(host_config, "dpkg -l | grep docker-ce", profile_keyring).await {
         Ok(output) => {
-            dure_info!("  ✅ Found docker-ce: {}", output.trim());
+            dure_info!("   Found docker-ce: {}", output.trim());
             return Ok("docker-ce".to_string());
         }
         Err(e) => {
-            dure_info!("  ❌ docker-ce not found: {}", e);
+            dure_info!("   docker-ce not found: {}", e);
         }
     }
 
@@ -144,11 +144,11 @@ async fn detect_docker_package(
     dure_info!("  Checking for docker.io...");
     match ssh::execute_command(host_config, "dpkg -l | grep docker.io", profile_keyring).await {
         Ok(output) => {
-            dure_info!("  ✅ Found docker.io: {}", output.trim());
+            dure_info!("   Found docker.io: {}", output.trim());
             return Ok("docker.io".to_string());
         }
         Err(e) => {
-            dure_info!("  ❌ docker.io not found: {}", e);
+            dure_info!("   docker.io not found: {}", e);
         }
     }
 
@@ -156,7 +156,7 @@ async fn detect_docker_package(
     dure_info!("  Checking for generic docker package...");
     match ssh::execute_command(host_config, "dpkg -l | grep docker", profile_keyring).await {
         Ok(output) => {
-            dure_info!("  ✅ Found docker packages: {}", output.trim());
+            dure_info!("   Found docker packages: {}", output.trim());
             // Return the first package name found
             if output.contains("docker-ce") {
                 return Ok("docker-ce".to_string());
@@ -167,7 +167,7 @@ async fn detect_docker_package(
             }
         }
         Err(e) => {
-            dure_info!("  ❌ No docker packages found: {}", e);
+            dure_info!("   No docker packages found: {}", e);
         }
     }
 

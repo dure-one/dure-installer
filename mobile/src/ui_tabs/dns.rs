@@ -369,7 +369,7 @@ fn refresh_oauth_token_standalone(
                 return Err(format!("Config save failed: {}", e));
             }
 
-            dure_info!("✓ OAuth token refreshed and saved to config");
+            dure_info!(" OAuth token refreshed and saved to config");
         } else {
             return Err("Domain not found in config".to_string());
         }
@@ -578,7 +578,7 @@ impl DnsTab {
                 .id(table_id)
                 .allow_selection(false)
                 .allow_drawer(true)
-                .min_row_height(96.0) // two button rows
+                .min_row_height(80.0)
                 .drawer_row_height(400.0)
                 .column(tr!("dns-table-col-dns"), col1_width, false)
                 .column(tr!("dns-table-col-operations"), col2_width, false);
@@ -944,7 +944,7 @@ impl DnsTab {
                                         nameservers: Vec::new(),
                                         error: Some(tr!("dns-check-ns-none")),
                                     },
-                                    vec![format!("✗ {}", tr!("dns-check-ns-none"))],
+                                    vec![format!(" {}", tr!("dns-check-ns-none"))],
                                 ))
                             }
                         }
@@ -957,7 +957,7 @@ impl DnsTab {
                                     nameservers: Vec::new(),
                                     error: Some(err_msg.clone()),
                                 },
-                                vec![format!("✗ {}", err_msg)],
+                                vec![format!(" {}", err_msg)],
                             ))
                         }
                     }
@@ -971,7 +971,7 @@ impl DnsTab {
                             nameservers: Vec::new(),
                             error: Some(err_msg.clone()),
                         },
-                        vec![format!("✗ {}", err_msg)],
+                        vec![format!(" {}", err_msg)],
                     ))
                 }
             }
@@ -1221,7 +1221,7 @@ impl DnsTab {
             );
         }
 
-        dure_info!("✓ OAuth token refreshed successfully");
+        dure_info!(" OAuth token refreshed successfully");
 
         Ok((oauth_result.access_token, oauth_result.expires_at))
     }
@@ -1259,7 +1259,7 @@ impl DnsTab {
             let display_msgs = if cached_check.records_valid {
                 vec![tr!("dns-settings-all-configured").to_string()]
             } else {
-                vec!["⚠ DNS records missing or incorrect - click Setup DNS in wizard".to_string()]
+                vec![" DNS records missing or incorrect - click Setup DNS in wizard".to_string()]
             };
             self.dns_settings_dialog.result = Some((cached_check, display_msgs));
         }
@@ -1286,7 +1286,7 @@ impl DnsTab {
                     if let Some(ref refresh_tok) = refresh_token {
                         match refresh_oauth_token_standalone(&domain, refresh_tok, &config_path) {
                             Ok((new_access, new_expiry, _new_refresh)) => {
-                                dure_info!("✓ Token auto-refreshed, retrying DNS check");
+                                dure_info!(" Token auto-refreshed, retrying DNS check");
                                 // Update access_token for this check
                                 access_token = Some(new_access);
                                 // Note: token_expiry not used below, so no need to update
@@ -1301,7 +1301,7 @@ impl DnsTab {
                                         error: Some(format!("Token refresh failed: {} - please re-authenticate via wizard", e)),
                                         fetched_records: Vec::new(),
                                     },
-                                    vec![format!("✗ OAuth token expired and refresh failed - please re-add domain via DNS wizard")]
+                                    vec![format!(" OAuth token expired and refresh failed - please re-add domain via DNS wizard")]
                                 ));
                             }
                         }
@@ -1318,7 +1318,7 @@ impl DnsTab {
                                 error: Some(format!("OAuth token expired {} seconds ago - no refresh token available", expired_ago)),
                                 fetched_records: Vec::new(),
                             },
-                            vec![format!("✗ OAuth token expired - please re-add domain via DNS wizard to enable auto-refresh")]
+                            vec![format!(" OAuth token expired - please re-add domain via DNS wizard to enable auto-refresh")]
                         ));
                     }
                 }
@@ -1339,7 +1339,7 @@ impl DnsTab {
                             ),
                             fetched_records: Vec::new(),
                         },
-                        vec!["✗ No OAuth token - re-add domain to refresh credentials".to_string()],
+                        vec![" No OAuth token - re-add domain to refresh credentials".to_string()],
                     ));
                 }
             };
@@ -1356,7 +1356,7 @@ impl DnsTab {
                             error: Some("No zone ID - add domain via wizard first".to_string()),
                             fetched_records: Vec::new(),
                         },
-                        vec!["✗ No zone ID - please add domain via DNS wizard".to_string()],
+                        vec![" No zone ID - please add domain via DNS wizard".to_string()],
                     ));
                 }
             };
@@ -1373,7 +1373,7 @@ impl DnsTab {
                             error: Some("No VM IP - bind domain to platform first".to_string()),
                             fetched_records: Vec::new(),
                         },
-                        vec!["✗ No VM IP - please bind domain to platform in wizard".to_string()],
+                        vec![" No VM IP - please bind domain to platform in wizard".to_string()],
                     ));
                 }
             };
@@ -1419,7 +1419,7 @@ impl DnsTab {
                     if let Some(ref refresh_tok) = refresh_token {
                         match refresh_oauth_token_standalone(&domain, refresh_tok, &config_path) {
                             Ok((new_access, _new_expiry, _new_refresh)) => {
-                                dure_info!("✓ Token refreshed after 401/403, retrying API call");
+                                dure_info!(" Token refreshed after 401/403, retrying API call");
                                 // Create new client with refreshed token and retry
                                 client = CloudflareClient::new(new_access);
                                 client.verify_default_xmpp_records(&zone_id, &domain, &vm_ip)
@@ -1468,7 +1468,7 @@ impl DnsTab {
                                 fetched_records: fetched_records.clone(),
                             },
                             vec![
-                                "⚠ DNS records missing or incorrect - click Setup DNS in wizard"
+                                " DNS records missing or incorrect - click Setup DNS in wizard"
                                     .to_string(),
                             ],
                         ))
@@ -1480,9 +1480,9 @@ impl DnsTab {
                         || err_msg.contains("403")
                         || err_msg.contains("authentication")
                     {
-                        "✗ Authentication failed - please re-add domain via DNS wizard".to_string()
+                        " Authentication failed - please re-add domain via DNS wizard".to_string()
                     } else {
-                        format!("✗ Check failed: {}", err_msg)
+                        format!(" Check failed: {}", err_msg)
                     };
 
                     Err((
@@ -1820,7 +1820,7 @@ impl DnsTab {
                             }
                         }
                         Err(e) => {
-                            self.dns_operation_log.push(format!("✗ {}", e));
+                            self.dns_operation_log.push(format!(" {}", e));
                         }
                     }
                 } else {
@@ -1858,7 +1858,7 @@ impl DnsTab {
                             }
                         }
                         Err(e) => {
-                            self.dns_operation_log.push(format!("✗ {}", e));
+                            self.dns_operation_log.push(format!(" {}", e));
 
                             // Update operation status to failed
                             #[cfg(not(target_arch = "wasm32"))]
@@ -2199,7 +2199,7 @@ impl DnsTab {
                     // Attempt token refresh
                     match refresh_oauth_token_standalone(&row.domain, refresh_token, &config_path) {
                         Ok((new_access, new_expiry, new_refresh)) => {
-                            dure_info!(project_id = &row.domain, "✓ Token auto-refreshed on load");
+                            dure_info!(project_id = &row.domain, " Token auto-refreshed on load");
                             row.oauth_access_token = Some(new_access);
                             row.oauth_token_expiry = Some(new_expiry);
                             row.oauth_refresh_token = Some(new_refresh);

@@ -97,7 +97,7 @@ impl CrontabDialog {
                 if let Some(ref error) = self.error {
                     ui.colored_label(
                         egui::Color32::from_rgb(255, 0, 0),
-                        format!("⚠ Error: {}", error),
+                        format!(" Error: {}", error),
                     );
                     ui.add_space(8.0);
                 }

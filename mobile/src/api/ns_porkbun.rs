@@ -203,7 +203,7 @@ impl PorkbunClient {
                 let error_body = resp
                     .into_string()
                     .unwrap_or_else(|_| "Could not read error body".to_string());
-                dure_debug!("  ❌ HTTP {} error", code);
+                dure_debug!("   HTTP {} error", code);
                 dure_debug!("  Error response: {}", error_body);
                 return Err(anyhow::anyhow!(
                     "Failed to create DNS record: HTTP {} - {}",
@@ -212,7 +212,7 @@ impl PorkbunClient {
                 ));
             }
             Err(e) => {
-                dure_debug!("  ❌ HTTP request failed: {:?}", e);
+                dure_debug!("   HTTP request failed: {:?}", e);
                 return Err(anyhow::anyhow!("Failed to create DNS record: {:?}", e));
             }
         };
@@ -228,11 +228,11 @@ impl PorkbunClient {
 
         if result.status != "SUCCESS" {
             let msg = result.message.unwrap_or_else(|| result.status.clone());
-            dure_debug!("  ❌ API returned error: {}", msg);
+            dure_debug!("   API returned error: {}", msg);
             anyhow::bail!("Failed to create record: {}", msg);
         }
 
-        dure_debug!("  ✓ API returned SUCCESS");
+        dure_debug!("   API returned SUCCESS");
         Ok(())
     }
 
@@ -292,11 +292,11 @@ impl PorkbunClient {
 
         if result.status != "SUCCESS" {
             let msg = result.message.unwrap_or_else(|| result.status.clone());
-            dure_debug!("  ❌ API returned error: {}", msg);
+            dure_debug!("   API returned error: {}", msg);
             anyhow::bail!("Failed to update record: {}", msg);
         }
 
-        dure_debug!("  ✓ API returned SUCCESS");
+        dure_debug!("   API returned SUCCESS");
         Ok(())
     }
 

@@ -313,7 +313,7 @@ impl DlgDbDebugger {
 
         dialog(
             "profile_debugger_window",
-            "🔍 Profile Debugger (Hidden)",
+            " Profile Debugger (Hidden)",
             &mut open,
         )
         .min_width(500.0)
@@ -321,7 +321,7 @@ impl DlgDbDebugger {
         .max_height(window_height * 0.8)
         .scrollable(false)
         .content(|ui, _open| {
-            ui.label("⚠️ Hidden debug tool — Ctrl+Shift+D ×3 to open");
+            ui.label("️ Hidden debug tool — Ctrl+Shift+D ×3 to open");
             ui.separator();
 
             // Tab bar
@@ -330,7 +330,7 @@ impl DlgDbDebugger {
                 if ui
                     .selectable_label(
                         self.active_tab == ProfileDebugTab::Config,
-                        "📄 config.yml",
+                        " config.yml",
                     )
                     .clicked()
                 {
@@ -339,7 +339,7 @@ impl DlgDbDebugger {
                 if ui
                     .selectable_label(
                         self.active_tab == ProfileDebugTab::Keyring,
-                        "🔐 key.kdbx",
+                        " key.kdbx",
                     )
                     .clicked()
                 {
@@ -349,7 +349,7 @@ impl DlgDbDebugger {
                 if ui
                     .selectable_label(
                         self.active_tab == ProfileDebugTab::Database,
-                        "🗄 data.db",
+                        " data.db",
                     )
                     .clicked()
                 {
@@ -426,7 +426,7 @@ impl DlgDbDebugger {
         }
 
         if kdbx.is_none() {
-            ui.label("❌ No keyring open (no profile loaded)");
+            ui.label(" No keyring open (no profile loaded)");
             return;
         }
 
@@ -452,7 +452,7 @@ impl DlgDbDebugger {
                         for entry in &self.keyring_entries {
                             ui.label(&entry.domain);
                             ui.label(&entry.username);
-                            ui.label(if entry.ssh_key.is_some() { "✓" } else { "—" });
+                            ui.label(if entry.ssh_key.is_some() { "" } else { "—" });
                             ui.label(entry.notes.as_deref().unwrap_or("—"));
                             ui.end_row();
                         }
@@ -495,7 +495,7 @@ impl DlgDbDebugger {
                     self.data_loaded = false;
                 }
 
-                if ui.button("🔄 Reload").clicked() {
+                if ui.button(" Reload").clicked() {
                     self.data_loaded = false;
                 }
             });
@@ -539,7 +539,7 @@ impl DlgDbDebugger {
                     });
             }
         } else {
-            ui.label("❌ No database connection (no profile loaded)");
+            ui.label(" No database connection (no profile loaded)");
         }
     }
 }

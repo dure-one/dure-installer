@@ -194,7 +194,7 @@ impl AddHostDialog {
                             .selectable_value(
                                 &mut self.selected_key_domain,
                                 IMPORT_KEY_SENTINEL.to_string(),
-                                "📂 Import key...",
+                                " Import key...",
                             )
                             .clicked()
                         {

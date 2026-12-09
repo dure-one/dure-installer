@@ -224,9 +224,9 @@ impl CloudflareOAuthHandler {
         // Build redirect URI matching OAuth app configuration
         let redirect_uri = get_redirect_uri();
 
-        dure_info!("✓ TCP server listening on 127.0.0.1:{}", OAUTH_PORT);
-        dure_info!("📋 Redirect URI: {}", redirect_uri);
-        dure_info!("⚠️  Ensure your Cloudflare OAuth app has this EXACT redirect URI configured");
+        dure_info!(" TCP server listening on 127.0.0.1:{}", OAUTH_PORT);
+        dure_info!(" Redirect URI: {}", redirect_uri);
+        dure_info!("️  Ensure your Cloudflare OAuth app has this EXACT redirect URI configured");
 
         // Build OAuth URL with random state for CSRF protection
         let state = format!(
@@ -611,9 +611,9 @@ pub fn verify_token(access_token: &str) -> Result<bool> {
         .context("Failed to parse token verification response")?;
 
     if verify_response.success {
-        dure_info!("✓ API token verified successfully");
+        dure_info!(" API token verified successfully");
     } else {
-        dure_warn!("✗ API token verification failed");
+        dure_warn!(" API token verification failed");
     }
 
     Ok(verify_response.success)
@@ -681,7 +681,7 @@ pub fn refresh_access_token(refresh_token: &str) -> Result<OAuthResult> {
         .as_secs()
         + token_response.expires_in.unwrap_or(3600); // Default 1 hour
 
-    dure_info!("✓ Successfully refreshed Cloudflare access token");
+    dure_info!(" Successfully refreshed Cloudflare access token");
 
     // Per Cloudflare OAuth conventions: Cloudflare ALWAYS returns new refresh_token
     // and immediately invalidates old one. No fallback to old token.
@@ -725,7 +725,7 @@ pub fn get_user_info(access_token: &str) -> Result<UserInfo> {
     }
 
     let account = &api_response.result[0];
-    dure_info!("✓ Account info: {} ({})", account.name, account.id);
+    dure_info!(" Account info: {} ({})", account.name, account.id);
 
     Ok(UserInfo {
         account_id: account.id.clone(),
@@ -792,7 +792,7 @@ fn get_account_from_zones(access_token: &str) -> Result<UserInfo> {
     let account_name = zone.account.name.clone();
 
     dure_info!(
-        "✓ Account info retrieved from zones: {} (ID: {})",
+        " Account info retrieved from zones: {} (ID: {})",
         account_name,
         account_id
     );
@@ -925,7 +925,7 @@ fn handle_oauth_request(mut stream: TcpStream, expected_state: String) -> Result
     stream.write_all(response.as_bytes()).ok();
     stream.flush().ok();
 
-    dure_info!("✓ Authorization code received");
+    dure_info!(" Authorization code received");
 
     Ok(code)
 }

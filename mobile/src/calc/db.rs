@@ -463,8 +463,8 @@ mod tests {
         // Cleanup
         set_db_path("dure.db".to_string());
 
-        println!("✓ Encryption key management works correctly");
-        println!("✓ PRAGMA commands execute without error");
+        println!(" Encryption key management works correctly");
+        println!(" PRAGMA commands execute without error");
         println!("Note: Full encryption verification requires libsqlite3-hotbundle with encryption support");
     }
 

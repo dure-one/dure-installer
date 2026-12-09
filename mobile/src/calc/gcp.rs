@@ -573,9 +573,9 @@ pub mod platform {
     ) -> String {
         let vm_count = platform.vms.len();
         let firewall_status = if whitelisted {
-            format!("✓ GCP Firewall Whitelisted({})", current_ip)
+            format!(" GCP Firewall Whitelisted({})", current_ip)
         } else {
-            "✗ GCP Firewall Not Whitelisted".to_string()
+            " GCP Firewall Not Whitelisted".to_string()
         };
 
         format!("{} VM\n{}", vm_count, firewall_status)
@@ -609,7 +609,7 @@ pub mod platform {
 
             let status = compute_project_status(&platform, "117.53.222.116", true);
             assert!(status.contains("0 VM"));
-            assert!(status.contains("✓ GCP Firewall Whitelisted(117.53.222.116)"));
+            assert!(status.contains(" GCP Firewall Whitelisted(117.53.222.116)"));
         }
 
         #[test]
@@ -623,7 +623,7 @@ pub mod platform {
 
             let status = compute_project_status(&platform, "192.168.1.1", false);
             assert!(status.contains("0 VM"));
-            assert!(status.contains("✗ GCP Firewall Not Whitelisted"));
+            assert!(status.contains(" GCP Firewall Not Whitelisted"));
         }
     }
 }

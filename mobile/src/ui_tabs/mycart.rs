@@ -366,7 +366,7 @@ impl MycartTab {
             let events = viewmodel.poll_events(ui.ctx());
             if !events.is_empty() {
                 dure_debug!(
-                    "[UI::Mycart] 📬 Polled {} events from ViewModel",
+                    "[UI::Mycart]  Polled {} events from ViewModel",
                     events.len()
                 );
             }
@@ -409,7 +409,7 @@ impl MycartTab {
 
         // Error display
         if let Some(err) = &self.load_error {
-            ui.colored_label(egui::Color32::from_rgb(255, 0, 0), format!("⚠ {}", err));
+            ui.colored_label(egui::Color32::from_rgb(255, 0, 0), format!(" {}", err));
             ui.add_space(4.0);
         }
 
@@ -482,7 +482,7 @@ impl MycartTab {
                         match result {
                             Ok(_) => {
                                 dialog.set_status(format!(
-                                    "✓ Site '{}' added successfully",
+                                    " Site '{}' added successfully",
                                     site_address
                                 ));
                                 self.loaded = false; // Trigger reload
@@ -493,7 +493,7 @@ impl MycartTab {
                                 self.add_dialog = None;
                             }
                             Err(e) => {
-                                dialog.set_status(format!("✗ Error: {}", e));
+                                dialog.set_status(format!(" Error: {}", e));
                             }
                         }
                     }

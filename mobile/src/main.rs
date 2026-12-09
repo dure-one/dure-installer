@@ -150,13 +150,13 @@ fn main() -> Result<()> {
     //                 "dure",
     //             ) {
     //                 Ok(result) => {
-    //                     dure_info!("✓ Binary attestation verified successfully");
+    //                     dure_info!(" Binary attestation verified successfully");
     //                     dure_info!("  Digest: {}", result.digest);
     //                     dure_info!("  Repository: {}", result.repository);
     //                     dure_info!("  Attestations: {}", result.attestation_count);
     //                 }
     //                 Err(e) => {
-    //                     dure_warn!("⚠ Binary attestation verification failed: {}", e);
+    //                     dure_warn!(" Binary attestation verification failed: {}", e);
     //                     dure_warn!("  This may indicate the binary was not released through official channels");
     //                     // Continue execution but log the warning
     //                 }

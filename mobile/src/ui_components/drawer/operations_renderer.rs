@@ -1,14 +1,9 @@
 use crate::storage::models::opslog::{OperationLog, OperationStatus};
-use eframe::egui::{self, Id, Ui};
+use eframe::egui::{self, Ui};
 use egui_i18n::tr;
 
 #[cfg(feature = "gui")]
-use egui_material3::{data_table, datatable::CompactMode, DataTableTheme};
-
-/// Check if error message contains multiple lines
-fn has_multiline_error(error: &Option<String>) -> bool {
-    error.as_ref().map(|e| e.contains('\n')).unwrap_or(false)
-}
+use egui_material3::{ListItem, MaterialList};
 
 /// Renders operation history from the operation log database
 pub struct OperationsRenderer {
@@ -35,8 +30,9 @@ impl OperationsRenderer {
         }
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
+            .max_height(self.max_height)
             .show(ui, |ui| {
-                self.render_operations_table(ui, operations);
+                self.render_operations_list(ui, operations);
             });
     }
 
@@ -46,26 +42,12 @@ impl OperationsRenderer {
         // No-op in headless mode
     }
 
-    /// Render operations table filling available space
+    /// Render operations as an Editable Drawer List with 5-line items
     #[cfg(feature = "gui")]
-    fn render_operations_table(&self, ui: &mut Ui, operations: &[OperationLog]) {
-        let mut theme = DataTableTheme::default();
-        theme.header_font_size = Some(12.0);
-        theme.heading_row_height = Some(40.0);
-
-        let w = ui.available_width() / 7.0; // ponytail: fixed ratios, scales with drawer width
-
-        let mut table = data_table()
-            .id(Id::new("operations_data_table"))
-            .theme(theme)
-            .compact_mode(CompactMode::ForceNarrow) // Force narrow despite wide width
-            .default_row_height(30.0)
-            .column(tr!("ops-col-date"), w * 1.3, false)
-            .column(tr!("ops-col-operation"), w * 1.2, false)
-            .column(tr!("ops-col-system"), w * 0.8, false)
-            .column(tr!("ops-col-status"), w, false)
-            .column(tr!("ops-col-duration"), w * 0.7, true)
-            .column(tr!("ops-col-error"), w * 2.0, false);
+    fn render_operations_list(&self, ui: &mut Ui, operations: &[OperationLog]) {
+        let mut list = MaterialList::new()
+            .id(egui::Id::new("operations_list"))
+            .allow_drawer(true);
 
         for op in operations {
             let date = chrono::DateTime::from_timestamp(op.started_at, 0)
@@ -84,24 +66,30 @@ impl OperationsRenderer {
                 .map(|ms| format!("{:.2}s", ms as f64 / 1000.0))
                 .unwrap_or_else(|| "-".to_string());
 
+            let secondary = format!("{} · {}", op.external_system, status_text);
             let error_display = op.error_message.clone().unwrap_or_default();
+            let has_error = !error_display.is_empty();
 
-            table = table.row(|row| {
-                row.cell(&date)
-                    .cell(&op.operation_type)
-                    .cell(&op.external_system)
-                    .cell(&status_text)
-                    .cell(&duration)
-                    .cell(&error_display)
-            });
+            let mut item = ListItem::new(&op.operation_type)
+                .overline(&date)
+                .secondary_text(&secondary)
+                .trailing_text(&duration);
+
+            if has_error {
+                item = item.drawer(move |ui| {
+                    ui.label(&error_display);
+                });
+            }
+
+            list = list.item(item);
         }
 
-        ui.add(table);
+        ui.add(list);
     }
 
     /// No-op for headless mode
     #[cfg(not(feature = "gui"))]
-    fn render_operations_table(&self, _ui: &mut Ui, _operations: &[OperationLog]) {
+    fn render_operations_list(&self, _ui: &mut Ui, _operations: &[OperationLog]) {
         // No-op in headless mode
     }
 }
@@ -307,57 +295,5 @@ mod tests {
         assert_eq!(op.completed_at, Some(1500));
         assert!(op.error_message.is_some());
         assert!(op.details.is_some());
-    }
-
-    #[test]
-    fn test_has_multiline_error_with_newline() {
-        use super::has_multiline_error;
-        let error = Some("Line 1\nLine 2\nLine 3".to_string());
-        assert!(has_multiline_error(&error));
-    }
-
-    #[test]
-    fn test_has_multiline_error_single_line() {
-        use super::has_multiline_error;
-        let error = Some("Single line error".to_string());
-        assert!(!has_multiline_error(&error));
-    }
-
-    #[test]
-    fn test_has_multiline_error_none() {
-        use super::has_multiline_error;
-        let error = None;
-        assert!(!has_multiline_error(&error));
-    }
-
-    #[test]
-    fn test_has_multiline_error_empty_string() {
-        use super::has_multiline_error;
-        let error = Some("".to_string());
-        assert!(!has_multiline_error(&error));
-    }
-
-    #[test]
-    fn test_status_text_no_emojis_running() {
-        let status_text = "Running";
-        assert!(!status_text.contains('⏳'));
-        assert!(!status_text.contains('✓'));
-        assert!(!status_text.contains('✗'));
-    }
-
-    #[test]
-    fn test_status_text_no_emojis_success() {
-        let status_text = "Success";
-        assert!(!status_text.contains('⏳'));
-        assert!(!status_text.contains('✓'));
-        assert!(!status_text.contains('✗'));
-    }
-
-    #[test]
-    fn test_status_text_no_emojis_failed() {
-        let status_text = "Failed";
-        assert!(!status_text.contains('⏳'));
-        assert!(!status_text.contains('✓'));
-        assert!(!status_text.contains('✗'));
     }
 }

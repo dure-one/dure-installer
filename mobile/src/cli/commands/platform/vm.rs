@@ -71,7 +71,7 @@ pub async fn execute_addvm_inner(
         ..
     } = event
     {
-        println!("✓ VM created successfully");
+        println!(" VM created successfully");
         println!("  Name: {}", vm_name);
         println!("  Zone: {}", zone);
         println!("  External IP: {}", external_ip);
@@ -142,7 +142,7 @@ pub fn execute_addvm_command(
             ..
         } = event
         {
-            println!("✓ VM created successfully");
+            println!(" VM created successfully");
             println!("  Name: {}", vm_name);
             println!("  Zone: {}", zone);
             println!("  External IP: {}", external_ip);
@@ -188,7 +188,7 @@ pub fn execute_restart_command(
             .await?;
 
         if let PlatformEvent::VMRestarted { vm_name, .. } = event {
-            println!("✓ VM '{}' restarted successfully", vm_name);
+            println!(" VM '{}' restarted successfully", vm_name);
             Ok(())
         } else {
             Err(anyhow!("Unexpected event: {:?}", event))
@@ -216,7 +216,7 @@ pub fn execute_delvm_command(
     // Select VM
     let (vm_name, zone) = select_vm(platform, vm_flag)?;
 
-    println!("⚠️  Delete VM '{}'? This cannot be undone.", vm_name);
+    println!("️  Delete VM '{}'? This cannot be undone.", vm_name);
     print!("Type 'yes' to confirm: ");
     std::io::Write::flush(&mut std::io::stdout())?;
 
@@ -245,7 +245,7 @@ pub fn execute_delvm_command(
             .await?;
 
         if let PlatformEvent::VMDeleted { vm_name, .. } = event {
-            println!("✓ VM '{}' deleted successfully", vm_name);
+            println!(" VM '{}' deleted successfully", vm_name);
             Ok(())
         } else {
             Err(anyhow!("Unexpected event: {:?}", event))

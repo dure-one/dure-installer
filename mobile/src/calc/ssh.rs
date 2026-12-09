@@ -280,7 +280,7 @@ mod desktop_impl {
         // Step 1: Test connection
         progress_log.push("Testing SSH connection...".to_string());
         test_connection(host_config, None).await?;
-        progress_log.push("✓ SSH connection successful".to_string());
+        progress_log.push(" SSH connection successful".to_string());
 
         // Step 2: Check and install swap if needed
         progress_log.push("Checking swap memory...".to_string());
@@ -308,9 +308,9 @@ mod desktop_impl {
                     .context(format!("Failed to execute: {}", cmd))?;
             }
 
-            progress_log.push("✓ 8GB swap installed and enabled".to_string());
+            progress_log.push(" 8GB swap installed and enabled".to_string());
         } else {
-            progress_log.push(format!("✓ Swap already configured: {}MB", swap_mb));
+            progress_log.push(format!(" Swap already configured: {}MB", swap_mb));
         }
 
         // Step 3: Install and configure nftables
@@ -366,7 +366,7 @@ table inet filter {
         execute_command(host_config, &write_nft_config, None).await?;
         execute_command(host_config, "sudo nft -f /etc/nftables.conf", None).await?;
 
-        progress_log.push("✓ nftables configured".to_string());
+        progress_log.push(" nftables configured".to_string());
 
         // Step 4: Install dure server (placeholder - actual implementation needed)
         progress_log.push("Installing dure server...".to_string());
@@ -377,13 +377,13 @@ table inet filter {
         // - Creating systemd service
         // - Starting the service
 
-        progress_log.push("⚠ Dure server installation not yet implemented".to_string());
+        progress_log.push(" Dure server installation not yet implemented".to_string());
 
         // Step 5: Test connection to dure server
         progress_log.push("Testing dure server connection...".to_string());
-        progress_log.push("⚠ Dure server connection test not yet implemented".to_string());
+        progress_log.push(" Dure server connection test not yet implemented".to_string());
 
-        progress_log.push("✓ SSH host initialization completed".to_string());
+        progress_log.push(" SSH host initialization completed".to_string());
 
         Ok(progress_log)
     }

@@ -681,7 +681,7 @@ impl GcpWizard {
             if error.contains("Cloud Resource Manager API") && error.contains("not been used") {
                 ui.colored_label(
                     egui::Color32::from_rgb(255, 193, 7), // Warning amber
-                    "⚠ Cloud Resource Manager API Not Enabled",
+                    " Cloud Resource Manager API Not Enabled",
                 );
                 ui.add_space(8.0);
 
@@ -704,7 +704,7 @@ impl GcpWizard {
                 ui.add_space(8.0);
 
                 ui.horizontal(|ui| {
-                    if ui.button("🔄 Retry Loading Projects").clicked() {
+                    if ui.button(" Retry Loading Projects").clicked() {
                         self.projects_loaded = false;
                         self.projects_load_error = None;
                     }
@@ -724,12 +724,12 @@ impl GcpWizard {
             } else {
                 ui.colored_label(
                     egui_material3::theme::get_global_color("error"),
-                    format!("⚠ {}", error),
+                    format!(" {}", error),
                 );
                 ui.add_space(8.0);
 
                 ui.horizontal(|ui| {
-                    if ui.button("🔄 Retry").clicked() {
+                    if ui.button(" Retry").clicked() {
                         self.projects_loaded = false;
                         self.projects_load_error = None;
                     }
@@ -778,7 +778,7 @@ impl GcpWizard {
 
         // Determine what to show in combo box
         let combo_display = if self.create_new_project_selected {
-            "➕ Create New Project".to_string()
+            " Create New Project".to_string()
         } else if !self.selected_project_id.is_empty() && self.selected_project_id != CREATE_NEW_ID
         {
             // Find matching project for display
@@ -808,7 +808,7 @@ impl GcpWizard {
         } else {
             // No active projects - default to create new
             self.create_new_project_selected = true;
-            "➕ Create New Project".to_string()
+            " Create New Project".to_string()
         };
 
         ui.horizontal(|ui| {
@@ -853,7 +853,7 @@ impl GcpWizard {
 
                     // Always show "Create New Project" option
                     if ui
-                        .selectable_label(self.create_new_project_selected, "➕ Create New Project")
+                        .selectable_label(self.create_new_project_selected, " Create New Project")
                         .clicked()
                     {
                         self.create_new_project_selected = true;
@@ -895,14 +895,14 @@ impl GcpWizard {
                     ui.add_space(4.0);
                     ui.colored_label(
                         egui_material3::theme::get_global_color("onSurfaceVariant"),
-                        "💡 Project ID: 6-30 characters, lowercase letters, digits, hyphens",
+                        " Project ID: 6-30 characters, lowercase letters, digits, hyphens",
                     );
 
                     // Show validation error
                     if !is_valid && !is_empty {
                         ui.colored_label(
                             egui_material3::theme::get_global_color("error"),
-                            "⚠ Invalid project ID format",
+                            " Invalid project ID format",
                         );
                     }
                 });
@@ -1015,11 +1015,11 @@ impl GcpWizard {
             if !self.instance_name.is_empty() {
                 let is_valid = self.validate_instance_name(&self.instance_name);
                 if is_valid {
-                    ui.label("✓ Valid name");
+                    ui.label(" Valid name");
                 } else {
                     ui.colored_label(
                         egui_material3::theme::get_global_color("error"),
-                        "⚠ Name must start with letter, contain only lowercase letters, numbers, hyphens"
+                        " Name must start with letter, contain only lowercase letters, numbers, hyphens"
                     );
                 }
             }
@@ -1076,7 +1076,7 @@ impl GcpWizard {
         if let Err(e) = validate_disk_size(&self.disk_size_gb) {
             ui.colored_label(
                 egui_material3::theme::get_global_color("error"),
-                format!("⚠ {}", e),
+                format!(" {}", e),
             );
         }
 
@@ -1101,7 +1101,7 @@ impl GcpWizard {
             if let Err(e) = validate_swap_size(&self.swap_size_gb) {
                 ui.colored_label(
                     egui_material3::theme::get_global_color("error"),
-                    format!("⚠ {}", e),
+                    format!(" {}", e),
                 );
             }
         }
@@ -1357,7 +1357,7 @@ impl GcpWizard {
                     Ok(instance) => {
                         self.created_instance = Some(instance.clone());
                         self.progress_log
-                            .push("✓ Server created successfully!".to_string());
+                            .push(" Server created successfully!".to_string());
                         self.state = WizardState::Complete;
                         self.create_promise = None;
                         // Signal that refresh is needed
@@ -1383,7 +1383,7 @@ impl GcpWizard {
             if is_running {
                 ui.colored_label(
                     egui::Color32::from_rgb(76, 175, 80), // Success green
-                    "✓ Instance is RUNNING and ready to use!",
+                    " Instance is RUNNING and ready to use!",
                 );
             } else {
                 ui.colored_label(
@@ -1400,10 +1400,10 @@ impl GcpWizard {
             ui.group(|ui| {
                 ui.set_width(ui.available_width());
 
-                ui.label(format!("📦 Instance Name: {}", instance.name));
+                ui.label(format!(" Instance Name: {}", instance.name));
                 ui.label(format!("🆔 Instance ID: {}", instance.id));
-                ui.label(format!("⚙️  Machine Type: {}", instance.machine_type));
-                ui.label(format!("📍 Zone: {}", instance.zone));
+                ui.label(format!("️  Machine Type: {}", instance.machine_type));
+                ui.label(format!(" Zone: {}", instance.zone));
 
                 ui.add_space(4.0);
                 ui.separator();
@@ -1414,23 +1414,23 @@ impl GcpWizard {
                 } else {
                     egui::Color32::from_rgb(255, 193, 7) // Warning amber
                 };
-                ui.colored_label(status_color, format!("📊 Status: {}", instance.status));
+                ui.colored_label(status_color, format!(" Status: {}", instance.status));
 
                 if let Some(ip) = &instance.external_ip {
                     ui.colored_label(
                         egui_material3::theme::get_global_color("primary"),
-                        format!("🌐 External IP: {}", ip),
+                        format!(" External IP: {}", ip),
                     );
 
                     // SSH command hint
                     ui.add_space(4.0);
-                    ui.label(format!("💻 SSH: ssh root@{}", ip));
+                    ui.label(format!(" SSH: ssh root@{}", ip));
                 } else {
-                    ui.label("🌐 External IP: (assigning...)");
+                    ui.label(" External IP: (assigning...)");
                 }
 
                 if let Some(internal_ip) = &instance.internal_ip {
-                    ui.label(format!("🔒 Internal IP: {}", internal_ip));
+                    ui.label(format!(" Internal IP: {}", internal_ip));
                 }
             });
 
@@ -1439,16 +1439,16 @@ impl GcpWizard {
 
             ui.add_space(12.0);
 
-            ui.label("📋 Next steps:");
+            ui.label(" Next steps:");
             if !is_running {
                 ui.label("  1. ⏳ Wait for instance to reach RUNNING status");
             }
-            ui.label("  2. 🔑 SSH key already configured for root access");
-            ui.label("  3. 🔐 Set up firewall rules if needed");
-            ui.label("  4. 📦 Install your application");
+            ui.label("  2.  SSH key already configured for root access");
+            ui.label("  3.  Set up firewall rules if needed");
+            ui.label("  4.  Install your application");
 
             ui.add_space(8.0);
-            ui.label("💡 View in GCP Console:");
+            ui.label(" View in GCP Console:");
             ui.hyperlink_to(
                 format!(
                     "https://console.cloud.google.com/compute/instances?project={}",
@@ -1462,7 +1462,7 @@ impl GcpWizard {
         } else {
             ui.colored_label(
                 egui_material3::theme::get_global_color("error"),
-                "⚠ Instance information not available",
+                " Instance information not available",
             );
             ui.label("The creation may have failed. Check the GCP Console.");
         }
@@ -1520,25 +1520,25 @@ impl GcpWizard {
                                             .to_string();
 
                                         self.progress_log.push(format!(
-                                            "✓ Found billing account: {} ({})",
+                                            " Found billing account: {} ({})",
                                             ba.display_name, account_id
                                         ));
                                         Some(account_id)
                                     } else {
                                         self.progress_log
-                                            .push("⚠ No billing accounts found".to_string());
+                                            .push(" No billing accounts found".to_string());
                                         None
                                     }
                                 }
                                 Err(e) => {
                                     self.progress_log
-                                        .push(format!("⚠ Failed to fetch billing account: {}", e));
+                                        .push(format!(" Failed to fetch billing account: {}", e));
                                     None
                                 }
                             }
                         } else {
                             self.progress_log.push(
-                                "⚠ No OAuth token available for billing account fetch".to_string(),
+                                " No OAuth token available for billing account fetch".to_string(),
                             );
                             None
                         };
@@ -1578,19 +1578,19 @@ impl GcpWizard {
                             if !app_config.ssh_hosts.iter().any(|h| h.host == ssh_host.host) {
                                 app_config.ssh_hosts.push(ssh_host);
                                 self.progress_log
-                                    .push(format!("✓ SSH host added: root@{}", external_ip));
+                                    .push(format!(" SSH host added: root@{}", external_ip));
                             }
                         } else {
                             self.progress_log
-                                .push("⚠ No external IP, SSH host not added".to_string());
+                                .push(" No external IP, SSH host not added".to_string());
                         }
 
                         // Save config
                         if let Err(e) = app_config.save(&config_path) {
                             self.progress_log
-                                .push(format!("⚠ Failed to save VM to config: {}", e));
+                                .push(format!(" Failed to save VM to config: {}", e));
                         } else {
-                            self.progress_log.push("✓ VM saved to config".to_string());
+                            self.progress_log.push(" VM saved to config".to_string());
                         }
                     }
                 }
@@ -1599,7 +1599,7 @@ impl GcpWizard {
     }
 
     fn render_error(&mut self, ui: &mut egui::Ui, error: &str) {
-        ui.heading("❌ Error");
+        ui.heading(" Error");
         ui.add_space(8.0);
 
         // Check for specific API not enabled errors
@@ -1687,7 +1687,7 @@ impl GcpWizard {
 
             ui.horizontal(|ui| {
                 if ui.button("← Start Over").clicked() {
-                    self.state = WizardState::ConfigureServer; // ✅ Back to server config
+                    self.state = WizardState::ConfigureServer; //  Back to server config
                     self.progress_log.clear();
 
                     // Reset server configuration fields
@@ -1793,7 +1793,7 @@ impl GcpWizard {
                     .save(&config_path)
                     .map_err(|e| format!("Failed to save refreshed token: {}", e))?;
 
-                dure_info!("✓ OAuth token refreshed and saved");
+                dure_info!(" OAuth token refreshed and saved");
             }
         }
 
@@ -1890,7 +1890,7 @@ impl GcpWizard {
                         .collect();
 
                     self.progress_log
-                        .push(format!("✓ Loaded {} regions", self.available_regions.len()));
+                        .push(format!(" Loaded {} regions", self.available_regions.len()));
                 }
                 Err(e) => {
                     // Check if it's a "not found" error for a newly created project
@@ -1905,7 +1905,7 @@ impl GcpWizard {
                         );
                     } else {
                         self.progress_log
-                            .push(format!("⚠ Failed to load regions: {}", e));
+                            .push(format!(" Failed to load regions: {}", e));
                     }
 
                     // Fallback to static list
@@ -1928,7 +1928,7 @@ impl GcpWizard {
                     ];
 
                     self.progress_log.push(format!(
-                        "✓ Using {} default regions",
+                        " Using {} default regions",
                         self.available_regions.len()
                     ));
                 }
@@ -2009,7 +2009,7 @@ impl GcpWizard {
                     // Note: Project creation is async and may take time
                     // For now, we'll proceed immediately and let region loading fail if needed
                     self.progress_log
-                        .push(format!("✓ Project '{}' creation initiated", project_id));
+                        .push(format!(" Project '{}' creation initiated", project_id));
 
                     // Add a small delay to allow project to be created
                     // In production, we should poll the operation status
@@ -2060,12 +2060,12 @@ impl GcpWizard {
         // Capture IP selection and network tier
         let (selected_nat_ip, selected_network_tier) = match &self.selected_ip_option {
             IpOption::Ephemeral => {
-                dure_info!("🔍 Static IP selection: Ephemeral (auto-assigned)");
+                dure_info!(" Static IP selection: Ephemeral (auto-assigned)");
                 (None, Some("STANDARD".to_string()))
             }
             IpOption::Reserved(idx) => {
                 dure_info!(
-                    "🔍 Static IP selection: Reserved index={}, available_ips={}",
+                    " Static IP selection: Reserved index={}, available_ips={}",
                     idx,
                     self.available_reserved_ips.len()
                 );
@@ -2074,7 +2074,7 @@ impl GcpWizard {
                     let ip = addr.address.clone();
                     let tier = addr.network_tier.clone();
                     dure_info!(
-                        "✅ Using static IP: {} ({}) with tier: {:?}",
+                        " Using static IP: {} ({}) with tier: {:?}",
                         ip,
                         addr.name,
                         tier
@@ -2082,7 +2082,7 @@ impl GcpWizard {
                     (Some(ip), tier)
                 } else {
                     dure_warn!(
-                        "❌ Static IP index out of bounds: {} >= {}",
+                        " Static IP index out of bounds: {} >= {}",
                         idx,
                         self.available_reserved_ips.len()
                     );
@@ -2171,7 +2171,7 @@ impl GcpWizard {
             }]);
 
             dure_info!(
-                "🌐 Network config: nat_ip = {:?}, network_tier = {:?}",
+                " Network config: nat_ip = {:?}, network_tier = {:?}",
                 selected_nat_ip,
                 selected_network_tier
             );

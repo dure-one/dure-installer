@@ -65,7 +65,7 @@ pub fn execute_profile_list() -> Result<()> {
 /// Execute profile create command
 pub fn execute_profile_create(name: String, password: String) -> Result<()> {
     create_profile(name.clone(), password)?;
-    println!("✓ Profile '{}' created successfully", name);
+    println!(" Profile '{}' created successfully", name);
     println!();
     println!("Run 'dure profile login {}' to use this profile", name);
     Ok(())
@@ -74,7 +74,7 @@ pub fn execute_profile_create(name: String, password: String) -> Result<()> {
 /// Execute profile delete command
 pub fn execute_profile_delete(name: String) -> Result<()> {
     delete_profile(name.clone())?;
-    println!("✓ Profile '{}' deleted", name);
+    println!(" Profile '{}' deleted", name);
     Ok(())
 }
 
@@ -92,7 +92,7 @@ pub fn logout_profile() -> Result<()> {
 /// Execute profile logout command
 pub fn execute_profile_logout() -> Result<()> {
     logout_profile()?;
-    println!("✓ Logged out successfully");
+    println!(" Logged out successfully");
     println!();
     println!("Run 'dure profile login <name>' to login again");
     Ok(())

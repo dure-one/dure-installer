@@ -1377,11 +1377,11 @@ impl SshTab {
                 focus_tab,
             }) => {
                 dure_info!(
-                    "[UI::SSH] 🎯 Handling DureRemoveCompleted for host={}",
+                    "[UI::SSH]  Handling DureRemoveCompleted for host={}",
                     host
                 );
                 if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
-                    dure_info!("[UI::SSH] ✅ Found row for host {} - updating state", host);
+                    dure_info!("[UI::SSH]  Found row for host {} - updating state", host);
                     // Auto-focus drawer tab if specified
                     if let Some(tab) = focus_tab {
                         row.drawer_state.active_tab = tab;
@@ -1404,12 +1404,12 @@ impl SshTab {
                         }
                     };
                 } else {
-                    dure_error!("[UI::SSH] ✗ Row not found for host {}", host);
+                    dure_error!("[UI::SSH]  Row not found for host {}", host);
                 }
                 if success {
-                    dure_info!("[UI::SSH] ✅ Dure removed successfully from {}", host);
+                    dure_info!("[UI::SSH]  Dure removed successfully from {}", host);
                 } else {
-                    dure_error!("[UI::SSH] ✗ Dure removal failed on {}", host);
+                    dure_error!("[UI::SSH]  Dure removal failed on {}", host);
                 }
             }
 
@@ -1421,7 +1421,7 @@ impl SshTab {
                 if let Some(row) = self.rows.iter_mut().find(|r| r.host == filter_id) {
                     row.drawer_state.set_logs(lines.clone());
                 } else {
-                    dure_error!("✗ No matching row found for filter_id '{}'", filter_id);
+                    dure_error!(" No matching row found for filter_id '{}'", filter_id);
                 }
             }
 
@@ -1540,7 +1540,7 @@ impl SshTab {
         if let Some(ref mut viewmodel) = vm {
             let events = viewmodel.poll_events(ui.ctx());
             if !events.is_empty() {
-                dure_info!("[UI::SSH] 📬 Polled {} events from ViewModel", events.len());
+                dure_info!("[UI::SSH]  Polled {} events from ViewModel", events.len());
             }
             for event in events {
                 self.handle_event(event, profile);
@@ -1679,7 +1679,7 @@ impl SshTab {
             .id(table_id)
             .allow_selection(false)
             .allow_drawer(true)
-            .min_row_height(100.0)
+            .min_row_height(120.0)
             .drawer_row_height(500.0)
             .column(&tr!("ssh-drawer-tab-host"), col1_width, false)
             .column(&tr!("ssh-drawer-tab-operations"), col2_width, false);
@@ -2113,10 +2113,10 @@ impl SshTab {
                         // Request logs from log system
                         if let Some(ref vm) = vm {
                             if let Err(e) = vm.get_ssh_logs(host.clone()) {
-                                dure_error!("✗ Failed to send GetLogs request: {}", e);
+                                dure_error!(" Failed to send GetLogs request: {}", e);
                             }
                         } else {
-                            dure_error!("✗ No ViewModel available");
+                            dure_error!(" No ViewModel available");
                         }
                     }
                     DrawerTab::Operations => {
@@ -2444,7 +2444,7 @@ impl SshTab {
             ui.label("Domain (required):");
             ui.text_edit_singleline(&mut domain);
             if domain.is_empty() {
-                ui.colored_label(egui::Color32::from_rgb(211, 47, 47), "⚠ Domain is required");
+                ui.colored_label(egui::Color32::from_rgb(211, 47, 47), " Domain is required");
             }
             ui.add_space(8.0);
 

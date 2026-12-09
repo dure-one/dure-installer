@@ -589,15 +589,15 @@ fn delete_cloudflare_record(
     dure_debug!("  Calling Cloudflare API to find zone...");
     let zone = match client.find_zone_by_domain(domain) {
         Ok(Some(z)) => {
-            dure_debug!("  ✓ Found zone: {} ({})", z.name, z.id);
+            dure_debug!("   Found zone: {} ({})", z.name, z.id);
             z
         }
         Ok(None) => {
-            dure_debug!("  ❌ Zone not found for domain: {}", domain);
+            dure_debug!("   Zone not found for domain: {}", domain);
             anyhow::bail!("Zone not found for domain: {}", domain)
         }
         Err(e) => {
-            dure_debug!("  ❌ Error finding zone: {}", e);
+            dure_debug!("   Error finding zone: {}", e);
             return Err(e);
         }
     };
@@ -618,7 +618,7 @@ fn delete_cloudflare_record(
     // Find the record
     match client.find_record(&zone.id, &full_name, record_type) {
         Ok(Some(record)) => {
-            dure_debug!("  ✓ Found record:");
+            dure_debug!("   Found record:");
             dure_debug!("    ID: {}", record.id);
             dure_debug!("    Name: {}", record.name);
             dure_debug!("    Type: {}", record.record_type);
@@ -627,17 +627,17 @@ fn delete_cloudflare_record(
 
             match client.delete_record(&zone.id, &record.id) {
                 Ok(_) => {
-                    dure_debug!("  ✓ Successfully deleted record");
+                    dure_debug!("   Successfully deleted record");
                     Ok(())
                 }
                 Err(e) => {
-                    dure_debug!("  ❌ Error deleting record: {}", e);
+                    dure_debug!("   Error deleting record: {}", e);
                     Err(e)
                 }
             }
         }
         Ok(None) => {
-            dure_debug!("  ❌ Record not found");
+            dure_debug!("   Record not found");
             dure_debug!("  Getting all records for zone to debug...");
 
             match client.get_records(&zone.id) {
@@ -654,14 +654,14 @@ fn delete_cloudflare_record(
                     dure_debug!("  Total records: {}", records.len());
                 }
                 Err(e) => {
-                    dure_debug!("  ❌ Error listing records: {}", e);
+                    dure_debug!("   Error listing records: {}", e);
                 }
             }
 
             anyhow::bail!("Record not found: {} ({})", full_name, record_type)
         }
         Err(e) => {
-            dure_debug!("  ❌ Error finding record: {}", e);
+            dure_debug!("   Error finding record: {}", e);
             Err(e)
         }
     }
@@ -742,12 +742,12 @@ fn set_cloudflare_a_record(
         Some(existing) => {
             dure_debug!("  Updating existing record (ID: {})", existing.id);
             client.update_record(&zone.id, &existing.id, &record_name, "A", ip, None, None)?;
-            dure_debug!("  ✓ Updated A record");
+            dure_debug!("   Updated A record");
         }
         None => {
             dure_debug!("  Creating new record");
             client.create_record(&zone.id, &record_name, "A", ip, None, None)?;
-            dure_debug!("  ✓ Created A record");
+            dure_debug!("   Created A record");
         }
     }
 
@@ -797,12 +797,12 @@ fn set_cloudflare_txt_record(
                 None,
                 None,
             )?;
-            dure_debug!("  ✓ Updated TXT record");
+            dure_debug!("   Updated TXT record");
         }
         None => {
             dure_debug!("  Creating new record");
             client.create_record(&zone.id, &record_name, "TXT", txt_value, None, None)?;
-            dure_debug!("  ✓ Created TXT record");
+            dure_debug!("   Created TXT record");
         }
     }
 
@@ -852,12 +852,12 @@ fn set_cloudflare_aaaa_record(
                 None,
                 None,
             )?;
-            dure_debug!("  ✓ Updated AAAA record");
+            dure_debug!("   Updated AAAA record");
         }
         None => {
             dure_debug!("  Creating new record");
             client.create_record(&zone.id, &record_name, "AAAA", ipv6, None, None)?;
-            dure_debug!("  ✓ Created AAAA record");
+            dure_debug!("   Created AAAA record");
         }
     }
 
@@ -1151,7 +1151,7 @@ fn set_gcp_a_record(api_token: &str, domain: &str, record_name: &str, ip: &str) 
             300,
             vec![ip.to_string()],
         )?;
-        dure_debug!("  ✓ Updated A record");
+        dure_debug!("   Updated A record");
     } else {
         dure_debug!("  Creating new A record");
         client.create_rrset(
@@ -1162,7 +1162,7 @@ fn set_gcp_a_record(api_token: &str, domain: &str, record_name: &str, ip: &str) 
             300,
             vec![ip.to_string()],
         )?;
-        dure_debug!("  ✓ Created A record");
+        dure_debug!("   Created A record");
     }
 
     Ok(())
@@ -1218,7 +1218,7 @@ fn set_gcp_aaaa_record(api_token: &str, domain: &str, record_name: &str, ipv6: &
             300,
             vec![ipv6.to_string()],
         )?;
-        dure_debug!("  ✓ Updated AAAA record");
+        dure_debug!("   Updated AAAA record");
     } else {
         dure_debug!("  Creating new AAAA record");
         client.create_rrset(
@@ -1229,7 +1229,7 @@ fn set_gcp_aaaa_record(api_token: &str, domain: &str, record_name: &str, ipv6: &
             300,
             vec![ipv6.to_string()],
         )?;
-        dure_debug!("  ✓ Created AAAA record");
+        dure_debug!("   Created AAAA record");
     }
 
     Ok(())
@@ -1290,11 +1290,11 @@ fn set_gcp_txt_record(
     if let Some(_existing) = existing {
         dure_debug!("  Updating existing TXT record");
         client.update_rrset(project_id, &zone.name, &fqdn, "TXT", 300, vec![quoted_txt])?;
-        dure_debug!("  ✓ Updated TXT record");
+        dure_debug!("   Updated TXT record");
     } else {
         dure_debug!("  Creating new TXT record");
         client.create_rrset(project_id, &zone.name, &fqdn, "TXT", 300, vec![quoted_txt])?;
-        dure_debug!("  ✓ Created TXT record");
+        dure_debug!("   Created TXT record");
     }
 
     Ok(())
@@ -1344,7 +1344,7 @@ fn delete_gcp_record(
         .delete_rrset(project_id, &zone.name, &fqdn, record_type)
         .context("Failed to delete GCP record")?;
 
-    dure_debug!("  ✓ Deleted {} record", record_type);
+    dure_debug!("   Deleted {} record", record_type);
     Ok(())
 }
 

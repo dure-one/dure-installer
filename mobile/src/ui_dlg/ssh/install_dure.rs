@@ -162,7 +162,7 @@ impl InstallDure {
                                 self.state.step = InstallStep::Complete;
                                 self.state
                                     .progress_log
-                                    .push("✓ Installation completed successfully".to_string());
+                                    .push(" Installation completed successfully".to_string());
                                 dure_info!("[UiDlg::Ins] Transitioned to Complete state");
                                 ctx.request_repaint();
                             } else {
@@ -171,7 +171,7 @@ impl InstallDure {
                                 self.state.step = InstallStep::Error(err_msg.clone());
                                 self.state
                                     .progress_log
-                                    .push(format!("✗ Error: {}", err_msg));
+                                    .push(format!(" Error: {}", err_msg));
                                 dure_error!(
                                     "[UiDlg::Ins] Transitioned to Error state: {}",
                                     err_msg

@@ -78,7 +78,7 @@ pub async fn add_mycart_site(
     .await
     .context("Failed to add mycart site")?;
 
-    println!("✓ Mycart site '{}' added successfully", address);
+    println!(" Mycart site '{}' added successfully", address);
     Ok(())
 }
 
@@ -93,7 +93,7 @@ pub fn delete_mycart_site(profile: &ProfileContext, address: String) -> Result<(
     mycart::delete_mycart_site(&profile.config_file, &address)
         .context("Failed to delete mycart site")?;
 
-    println!("✓ Mycart site '{}' deleted", address);
+    println!(" Mycart site '{}' deleted", address);
     Ok(())
 }
 

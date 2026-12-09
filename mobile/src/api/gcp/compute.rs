@@ -464,7 +464,7 @@ impl GcpRestClient {
         );
 
         let body = serde_json::to_string(instance)?;
-        dure_info!("📤 GCP Request Body: {}", body);
+        dure_info!(" GCP Request Body: {}", body);
         let response = self.post(&url, &body)?;
 
         if response.status() != 200 {
@@ -755,7 +755,7 @@ impl GcpRestClient {
         use crate::dure_info;
 
         let rules = self.list_firewall_rules(project_id)?;
-        dure_info!("🔍 IAP check: Examining {} firewall rules", rules.len());
+        dure_info!(" IAP check: Examining {} firewall rules", rules.len());
 
         let iap_enabled = rules.iter().any(|rule| {
             let allows_ssh = rule.allowed.iter().any(|a| {
@@ -775,14 +775,14 @@ impl GcpRestClient {
                     .collect::<Vec<_>>()
                     .join(", ");
                 dure_info!(
-                    "🔍 IAP check: Rule '{}' allows SSH (protocol: {})",
+                    " IAP check: Rule '{}' allows SSH (protocol: {})",
                     rule.name,
                     proto_desc
                 );
 
                 if let Some(ranges) = &rule.source_ranges {
                     dure_info!(
-                        "🔍 IAP check: Rule '{}' has {} source ranges: {:?}",
+                        " IAP check: Rule '{}' has {} source ranges: {:?}",
                         rule.name,
                         ranges.len(),
                         ranges
@@ -791,20 +791,20 @@ impl GcpRestClient {
                     let has_iap_range = ranges.iter().any(|r| r.starts_with("35.235."));
                     if has_iap_range {
                         dure_info!(
-                            "🔍 IAP check: ✅ Rule '{}' has IAP range (35.235.*)",
+                            " IAP check:  Rule '{}' has IAP range (35.235.*)",
                             rule.name
                         );
                     }
                     return has_iap_range;
                 } else {
-                    dure_info!("🔍 IAP check: Rule '{}' has no source_ranges", rule.name);
+                    dure_info!(" IAP check: Rule '{}' has no source_ranges", rule.name);
                 }
             }
             false
         });
 
         dure_info!(
-            "🔍 IAP check result: {}",
+            " IAP check result: {}",
             if iap_enabled {
                 "ENABLED"
             } else {
@@ -819,7 +819,7 @@ impl GcpRestClient {
 
         let rules = self.list_firewall_rules(project_id)?;
         dure_info!(
-            "🔍 Checking if IP {} is whitelisted for DIRECT access. Found {} firewall rules",
+            " Checking if IP {} is whitelisted for DIRECT access. Found {} firewall rules",
             ip,
             rules.len()
         );
@@ -841,7 +841,7 @@ impl GcpRestClient {
                 if let Some(ranges) = &rule.source_ranges {
                     if super::ip_in_ranges(ip, ranges) {
                         dure_info!(
-                            "🔍 IP {} matched in rule '{}' with protocol {}",
+                            " IP {} matched in rule '{}' with protocol {}",
                             ip,
                             rule.name,
                             rule.allowed
@@ -857,7 +857,7 @@ impl GcpRestClient {
         }
 
         dure_info!(
-            "🔍 IP {} not found in any SSH firewall rules for direct access",
+            " IP {} not found in any SSH firewall rules for direct access",
             ip
         );
         Ok(false)
@@ -887,7 +887,7 @@ impl GcpRestClient {
                     GCP_COMPUTE_API_BASE, project_id, rule.name
                 );
 
-                dure_info!("🔥 Updating firewall rule '{}' with IP: {}", rule.name, ip);
+                dure_info!(" Updating firewall rule '{}' with IP: {}", rule.name, ip);
                 dure_debug!("PATCH URL: {}", url);
                 dure_debug!("Body: {}", body.to_string());
 
@@ -897,7 +897,7 @@ impl GcpRestClient {
                 // Check response status
                 if status != 200 && status != 202 {
                     let response_text = response.into_string().unwrap_or_default();
-                    dure_error!("❌ GCP API error (status {}): {}", status, response_text);
+                    dure_error!(" GCP API error (status {}): {}", status, response_text);
                     return Err(anyhow::anyhow!(
                         "Failed to update firewall rule (status {}): {}",
                         status,
@@ -906,7 +906,7 @@ impl GcpRestClient {
                 }
 
                 let response_text = response.into_string().unwrap_or_default();
-                dure_info!("✅ Firewall rule updated successfully");
+                dure_info!(" Firewall rule updated successfully");
                 dure_debug!("Response: {}", response_text);
             } else {
                 dure_debug!("IP {} already in firewall rule '{}'", ip, rule.name);
@@ -930,7 +930,7 @@ impl GcpRestClient {
             );
 
             dure_info!(
-                "🔥 Creating new firewall rule 'allow-ssh-dure' with IP: {}",
+                " Creating new firewall rule 'allow-ssh-dure' with IP: {}",
                 ip
             );
             dure_debug!("POST URL: {}", url);
@@ -942,7 +942,7 @@ impl GcpRestClient {
             // Check response status
             if status != 200 && status != 201 && status != 202 {
                 let response_text = response.into_string().unwrap_or_default();
-                dure_error!("❌ GCP API error (status {}): {}", status, response_text);
+                dure_error!(" GCP API error (status {}): {}", status, response_text);
                 return Err(anyhow::anyhow!(
                     "Failed to create firewall rule (status {}): {}",
                     status,
@@ -951,7 +951,7 @@ impl GcpRestClient {
             }
 
             let response_text = response.into_string().unwrap_or_default();
-            dure_info!("✅ Firewall rule created successfully");
+            dure_info!(" Firewall rule created successfully");
             dure_debug!("Response: {}", response_text);
         }
 
@@ -1073,7 +1073,7 @@ impl GcpRestClient {
             GCP_COMPUTE_API_BASE, project_id, rule_name
         );
 
-        dure_info!("🔥 Deleting firewall rule: {}", rule_name);
+        dure_info!(" Deleting firewall rule: {}", rule_name);
         let response = self.delete(&url)?;
         let operation: Operation = response.into_json()?;
         self.wait_for_global_operation(project_id, &operation.name)
@@ -1086,7 +1086,7 @@ impl GcpRestClient {
             GCP_COMPUTE_API_BASE, project_id, rule_name
         );
 
-        dure_info!("🔥 Updating firewall rule: {}", rule_name);
+        dure_info!(" Updating firewall rule: {}", rule_name);
         let response = self.patch(&url, body)?;
         let status = response.status();
 

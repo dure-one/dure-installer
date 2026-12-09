@@ -6,19 +6,19 @@ use anyhow::{anyhow, Result};
 /// Format connection progress steps with status indicators
 pub fn format_steps(platform: &CloudPlatformConfig) -> String {
     let gcp = if platform.gcp_oauth_access_token.is_some() {
-        "✓"
+        ""
     } else {
-        "✗"
+        ""
     };
     let proj = if platform.gcp_selected_project_id.is_some() {
-        "✓"
+        ""
     } else {
-        "✗"
+        ""
     };
     let vm = if !platform.vms.is_empty() {
-        "✓"
+        ""
     } else {
-        "✗"
+        ""
     };
 
     // Firewall check simplified for now (would need GCP API call)
@@ -31,9 +31,9 @@ pub fn format_steps(platform: &CloudPlatformConfig) -> String {
         .and_then(|v| v.external_ip.as_ref())
         .is_some()
     {
-        "✓"
+        ""
     } else {
-        "✗"
+        ""
     };
 
     format!(

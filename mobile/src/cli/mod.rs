@@ -430,7 +430,7 @@ pub fn run_cli_mode() -> anyhow::Result<()> {
             ProfileCommands::Login { name, password } => {
                 let profile = commands::profile::execute_profile_login(name, password)?;
                 ProfileManager::set_active_profile(&profile.name)?;
-                println!("✓ Profile '{}' loaded", profile.name);
+                println!(" Profile '{}' loaded", profile.name);
                 println!();
                 println!("You can now run commands like:");
                 println!("  dure ssh list");

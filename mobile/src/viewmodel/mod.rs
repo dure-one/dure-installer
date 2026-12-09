@@ -328,7 +328,7 @@ impl ViewModel {
 
         if !events.is_empty() {
             dure_debug!(
-                "🔍 ViewModel: Collected {} events, requesting repaint",
+                " ViewModel: Collected {} events, requesting repaint",
                 events.len()
             );
             ctx.request_repaint();
@@ -376,8 +376,8 @@ impl ViewModel {
 
             dure_debug!("[VM_FORWARD] Sending UpdateLogs to DrawerActor");
             match self.drawer_tx.try_send(cmd) {
-                Ok(_) => dure_debug!("[VM_FORWARD] ✓ UpdateLogs sent successfully"),
-                Err(e) => dure_error!("[VM_FORWARD] ✗ Failed to forward logs to drawer: {}", e),
+                Ok(_) => dure_debug!("[VM_FORWARD]  UpdateLogs sent successfully"),
+                Err(e) => dure_error!("[VM_FORWARD]  Failed to forward logs to drawer: {}", e),
             }
         }
     }

@@ -214,7 +214,7 @@ impl DlgSettings {
                         ui.checkbox(&mut settings.show_logs, tr!("show")).changed();
                     if show_logs_changed {
                         crate::dure_info!(
-                            "🔧 Show Logs checkbox toggled: show_logs={}",
+                            " Show Logs checkbox toggled: show_logs={}",
                             settings.show_logs
                         );
                     }

@@ -275,7 +275,7 @@ impl Default for DureApp {
 impl eframe::App for DureApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         dure_trace!(
-            "🔥 UPDATE CALLED - active_tab: {:?}, scrolling: {}",
+            " UPDATE CALLED - active_tab: {:?}, scrolling: {}",
             self.active_tab,
             self.scrolling_selected
         );
@@ -285,7 +285,7 @@ impl eframe::App for DureApp {
             self.current_profile.is_some(),
             self.viewmodel.is_some(),
         ) {
-            info!("🔥 Initializing ViewModel");
+            info!(" Initializing ViewModel");
             self.viewmodel = Some(crate::viewmodel::ViewModel::new(
                 ctx.clone(),
                 self.current_profile.clone(),
@@ -301,7 +301,7 @@ impl eframe::App for DureApp {
         // Apply material theme (color scheme) if profile settings just loaded
         if self.theme_needs_reload {
             dure_info!(
-                "🎨 Applying material theme from settings: {}",
+                " Applying material theme from settings: {}",
                 self.settings.theme_name
             );
             Self::apply_material_theme(&self.settings.theme_name, ctx);
@@ -405,7 +405,7 @@ impl eframe::App for DureApp {
         self.dlg_settings.show(ctx, &mut self.settings);
         // Handle save and theme changes from settings dialog
         dure_debug!(
-            "🔍 After settings dialog: show_logs={}",
+            " After settings dialog: show_logs={}",
             self.settings.show_logs
         );
         if self.dlg_settings.save_clicked {
@@ -506,7 +506,7 @@ impl DureApp {
 
     fn ui(&mut self, ui: &mut egui::Ui) {
         dure_trace!(
-            "🔥 UI CALLED - scrolling: {}, active_tab: {:?}",
+            " UI CALLED - scrolling: {}, active_tab: {:?}",
             self.scrolling_selected,
             self.active_tab
         );
@@ -518,7 +518,7 @@ impl DureApp {
         if let Some(warning) = &self.user_mismatch_warning {
             ui.separator();
             ui.horizontal(|ui| {
-                ui.colored_label(egui::Color32::from_rgb(255, 193, 7), "⚠ "); // Warning amber
+                ui.colored_label(egui::Color32::from_rgb(255, 193, 7), " "); // Warning amber
                 ui.colored_label(egui::Color32::from_rgb(255, 193, 7), warning);
             });
         }
@@ -681,7 +681,7 @@ impl DureApp {
         ui.add_space(10.0);
 
         // Render active tab content (bottom panel handles log space automatically)
-        dure_trace!("🔥 RENDERING TAB: {:?}", self.active_tab);
+        dure_trace!(" RENDERING TAB: {:?}", self.active_tab);
         match self.active_tab {
             Tab::Platform => self.tab_platform.ui(
                 &self.current_profile,
@@ -1517,7 +1517,7 @@ impl DureApp {
                 self.settings.language
             );
             dure_debug!(
-                "🎨 Theme settings loaded - mode: {}, name: {}",
+                " Theme settings loaded - mode: {}, name: {}",
                 self.settings.theme_mode,
                 self.settings.theme_name
             );

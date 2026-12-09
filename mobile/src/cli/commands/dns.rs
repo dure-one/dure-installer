@@ -53,7 +53,7 @@ pub fn execute_dns_add(
     let oauth = CloudflareOAuthHandler::new()
         .run_oauth_flow()
         .context("Cloudflare OAuth failed")?;
-    println!("✓ Authenticated");
+    println!(" Authenticated");
 
     println!("Fetching zones...");
     let zones = CloudflareClient::new(oauth.access_token.clone())
@@ -70,7 +70,7 @@ pub fn execute_dns_add(
             )
         })?;
 
-    println!("✓ Zone: {} ({})", zone.name, zone.id);
+    println!(" Zone: {} ({})", zone.name, zone.id);
     if !zone.name_servers.is_empty() {
         println!("  Nameservers: {}", zone.name_servers.join(", "));
     }
@@ -93,7 +93,7 @@ pub fn execute_dns_add(
 
     config.dns_domains.push(entry);
     config.save_for_profile(profile)?;
-    println!("✓ Domain '{}' added", domain);
+    println!(" Domain '{}' added", domain);
 
     Ok(())
 }
@@ -138,7 +138,7 @@ pub fn execute_dns_checkns(profile: &ProfileContext, domain: String) -> Result<(
         crate::calc::dns::resolve_dns(&domain, RecordType::NS).context("DoH query failed")?;
 
     if records.is_empty() {
-        println!("✗ No nameservers found (domain may not be delegated yet)");
+        println!(" No nameservers found (domain may not be delegated yet)");
         return Ok(());
     }
 
@@ -153,9 +153,9 @@ pub fn execute_dns_checkns(profile: &ProfileContext, domain: String) -> Result<(
     println!();
 
     if uses_cloudflare {
-        println!("✓ Cloudflare nameservers active");
+        println!(" Cloudflare nameservers active");
     } else {
-        println!("⚠ Not using Cloudflare nameservers");
+        println!(" Not using Cloudflare nameservers");
         println!("  Update your registrar's NS records to point to Cloudflare");
     }
 
@@ -235,20 +235,20 @@ pub fn execute_dns_checksettings(
     if is_cdn {
         println!("Mode: Behind CDN (proxied A records)");
         match client.verify_cdn_records(zone_id, &domain, &vm_ip) {
-            Ok(true) => println!("✓ CDN records correct"),
+            Ok(true) => println!(" CDN records correct"),
             Ok(false) => {
-                println!("✗ CDN records incomplete. Expected:");
+                println!(" CDN records incomplete. Expected:");
                 println!("  {:<40} A       {} [proxied]", domain, vm_ip);
                 println!("  {:<40} A       {} [proxied]", format!("www.{}", domain), vm_ip);
             }
-            Err(e) => println!("✗ Check failed: {}", e),
+            Err(e) => println!(" Check failed: {}", e),
         }
     } else {
         println!("Mode: Bare Host (full XMPP records)");
         match client.verify_default_xmpp_records(zone_id, &domain, &vm_ip) {
-            Ok(true) => println!("✓ All XMPP records correct"),
+            Ok(true) => println!(" All XMPP records correct"),
             Ok(false) => {
-                println!("✗ Records incomplete. Expected:");
+                println!(" Records incomplete. Expected:");
                 println!("  {:<40} A       {}", domain, vm_ip);
                 println!("  {:<40} A       {}", format!("xmpp.{}", domain), vm_ip);
                 println!(
@@ -285,10 +285,10 @@ pub fn execute_dns_checksettings(
             }
             Err(e) => {
                 if e.to_string().contains("401") || e.to_string().contains("authentication") {
-                    println!("✗ Authentication failed — re-add domain to refresh token:");
+                    println!(" Authentication failed — re-add domain to refresh token:");
                     println!("  dure-installer dns add {}", domain);
                 } else {
-                    println!("✗ Check failed: {}", e);
+                    println!(" Check failed: {}", e);
                 }
             }
         }
@@ -330,17 +330,17 @@ pub fn execute_dns_httpscheck(profile: &ProfileContext, domain: String) -> Resul
     println!();
 
     match (&resolved_ip, &expected_ip) {
-        (Some(r), Some(e)) if r == e => println!("✓ DNS resolves to correct VM"),
+        (Some(r), Some(e)) if r == e => println!(" DNS resolves to correct VM"),
         (Some(r), Some(e)) => {
-            println!("✗ IP mismatch — DNS points to {} but VM is {}", r, e);
+            println!(" IP mismatch — DNS points to {} but VM is {}", r, e);
             println!("  DNS may be cached. Wait for TTL or check nameserver propagation:");
             println!("  dure-installer dns checkns {}", domain);
         }
         (None, _) => {
-            println!("✗ Domain does not resolve — check nameserver propagation first:");
+            println!(" Domain does not resolve — check nameserver propagation first:");
             println!("  dure-installer dns checkns {}", domain);
         }
-        (Some(_), None) => println!("⚠ Resolves but no VM bound — cannot verify"),
+        (Some(_), None) => println!(" Resolves but no VM bound — cannot verify"),
     }
 
     Ok(())

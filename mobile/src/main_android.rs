@@ -138,11 +138,11 @@ fn get_status_bar_height(app: &AndroidApp) -> f32 {
         };
 
         if resource_id == 0 {
-            dure_warn!("❌ status_bar_height resource not found");
+            dure_warn!(" status_bar_height resource not found");
             return 0.0;
         }
 
-        dure_info!("📏 status_bar_height resource_id: {}", resource_id);
+        dure_info!(" status_bar_height resource_id: {}", resource_id);
 
         // Get dimension in pixels: resources.getDimensionPixelSize(resource_id)
         let height_px = match env.call_method(
@@ -164,7 +164,7 @@ fn get_status_bar_height(app: &AndroidApp) -> f32 {
             }
         };
 
-        dure_info!("✅ Status bar height: {} px", height_px);
+        dure_info!(" Status bar height: {} px", height_px);
         height_px as f32
     }
 }
@@ -244,7 +244,7 @@ pub fn android_main(app: AndroidApp) {
         ..Default::default()
     };
 
-    dure_info!("🔥 CALLING eframe::run_native");
+    dure_info!(" CALLING eframe::run_native");
     match eframe::run_native(
         "Dure",
         options,
@@ -305,18 +305,18 @@ pub fn android_main(app: AndroidApp) {
 
             let app = DureApp::default();
 
-            dure_info!("🔥 DureApp initialized with Android services");
-            dure_info!("🔥 About to return app to eframe");
+            dure_info!(" DureApp initialized with Android services");
+            dure_info!(" About to return app to eframe");
 
             Ok(Box::new(app))
         }),
     ) {
         Ok(_) => {
-            dure_info!("🔥 eframe::run_native RETURNED OK");
+            dure_info!(" eframe::run_native RETURNED OK");
         }
         Err(e) => {
-            dure_error!("🔥 eframe::run_native RETURNED ERROR: {}", e);
+            dure_error!(" eframe::run_native RETURNED ERROR: {}", e);
         }
     }
-    dure_info!("🔥 android_main EXITING");
+    dure_info!(" android_main EXITING");
 }

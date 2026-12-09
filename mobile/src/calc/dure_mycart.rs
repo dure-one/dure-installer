@@ -152,7 +152,7 @@ pub async fn install_dure_with_config(
 
         match ssh::execute_command(host_config, &update_cmd, profile_keyring).await {
             Ok(output) => {
-                progress.push(format!("✓ Updated to {}", version));
+                progress.push(format!(" Updated to {}", version));
                 dure_info!("Git update successful: {}", output.trim());
             }
             Err(e) => {
@@ -181,12 +181,12 @@ pub async fn install_dure_with_config(
 
         match srv_result {
             Ok(output) => {
-                progress.push(format!("✓ /srv directory: {}", output.trim()));
+                progress.push(format!(" /srv directory: {}", output.trim()));
                 dure_info!("/srv check: {}", output.trim());
             }
             Err(e) => {
                 let err_msg = format!(
-                    "✗ Failed to check/create /srv: {}\nCommand: {}",
+                    " Failed to check/create /srv: {}\nCommand: {}",
                     e, check_srv
                 );
                 progress.push(err_msg.clone());
@@ -206,17 +206,17 @@ pub async fn install_dure_with_config(
             Ok(output) => {
                 if output.contains("not installed") {
                     let err_msg =
-                        "✗ Git is not installed on remote host. Install with: apt install git"
+                        " Git is not installed on remote host. Install with: apt install git"
                             .to_string();
                     progress.push(err_msg.clone());
                     dure_error!("{}", err_msg);
                     return Err(anyhow::anyhow!(err_msg));
                 }
-                progress.push(format!("✓ Git: {}", output.trim()));
+                progress.push(format!(" Git: {}", output.trim()));
                 dure_info!("Git check: {}", output.trim());
             }
             Err(e) => {
-                let err_msg = format!("✗ Failed to check git: {}\nCommand: {}", e, check_git);
+                let err_msg = format!(" Failed to check git: {}\nCommand: {}", e, check_git);
                 progress.push(err_msg.clone());
                 dure_error!("{}", err_msg);
                 return Err(anyhow::anyhow!(err_msg));
@@ -238,17 +238,17 @@ pub async fn install_dure_with_config(
                     || output.contains("Connection failed")
                 {
                     let err_msg =
-                        format!("✗ Cannot reach GitHub from remote host: {}", output.trim());
+                        format!(" Cannot reach GitHub from remote host: {}", output.trim());
                     progress.push(err_msg.clone());
                     dure_error!("{}", err_msg);
                     return Err(anyhow::anyhow!(err_msg));
                 }
-                progress.push("✓ GitHub connectivity verified".to_string());
+                progress.push(" GitHub connectivity verified".to_string());
                 dure_info!("GitHub connectivity: OK");
             }
             Err(e) => {
                 let err_msg = format!(
-                    "✗ Failed to test GitHub connection: {}\nCommand: {}",
+                    " Failed to test GitHub connection: {}\nCommand: {}",
                     e, test_github
                 );
                 progress.push(err_msg.clone());
@@ -277,7 +277,7 @@ pub async fn install_dure_with_config(
 
         match clone_result {
             Ok(output) => {
-                progress.push("✓ Repository cloned successfully".to_string());
+                progress.push(" Repository cloned successfully".to_string());
                 dure_info!("Clone successful");
                 if !output.trim().is_empty() {
                     progress.push(output);
@@ -285,7 +285,7 @@ pub async fn install_dure_with_config(
             }
             Err(e) => {
                 let error_msg = format!(
-                    "✗ Failed to clone repository: {}\nCommand: {}",
+                    " Failed to clone repository: {}\nCommand: {}",
                     e, clone_cmd
                 );
                 progress.push(error_msg.clone());
@@ -307,7 +307,7 @@ pub async fn install_dure_with_config(
             "Directory /srv/dure-mycart/prosody-mycart-stack does not exist. Repository may be corrupt."
         ));
     }
-    progress.push("✓ Target directory verified".to_string());
+    progress.push(" Target directory verified".to_string());
     dure_info!("prosody-mycart-stack directory exists");
 
     // Write .env file (preserves comments and order)
@@ -342,12 +342,12 @@ pub async fn install_dure_with_config(
             if !output.trim().is_empty() {
                 dure_debug!(".env write command output: {}", output.trim());
             }
-            progress.push("✓ .env file created".to_string());
+            progress.push(" .env file created".to_string());
         }
         Err(e) => {
             let err_msg = format!("Failed to write .env file: {}", e);
             dure_error!("{}", err_msg);
-            progress.push(format!("✗ {}", err_msg));
+            progress.push(format!(" {}", err_msg));
             return Err(anyhow::anyhow!(err_msg));
         }
     }
@@ -361,11 +361,11 @@ pub async fn install_dure_with_config(
     match ssh::execute_command(host_config, &pull_cmd, profile_keyring).await {
         Ok(o) => {
             dure_info!("compose pull: {}", o.trim());
-            progress.push("✓ Images pulled".to_string());
+            progress.push(" Images pulled".to_string());
         }
         Err(e) => {
             let err_msg = format!("Failed to pull images: {}", e);
-            progress.push(format!("✗ {}", err_msg));
+            progress.push(format!(" {}", err_msg));
             return Err(anyhow::anyhow!(err_msg));
         }
     }
@@ -376,7 +376,7 @@ pub async fn install_dure_with_config(
     match ssh::execute_command(host_config, &down_cmd, profile_keyring).await {
         Ok(o) => {
             dure_info!("compose down: {}", o.trim());
-            progress.push("✓ Containers stopped".to_string());
+            progress.push(" Containers stopped".to_string());
         }
         Err(e) => {
             dure_info!("compose down skipped (no containers running): {}", e);
@@ -395,10 +395,10 @@ pub async fn install_dure_with_config(
                 || output_trimmed.contains("level=error")
             {
                 let err_msg = format!("Docker compose failed: {}", output_trimmed);
-                progress.push(format!("✗ {}", err_msg));
+                progress.push(format!(" {}", err_msg));
                 Err(anyhow::anyhow!(err_msg))
             } else {
-                progress.push("✓ Docker compose started".to_string());
+                progress.push(" Docker compose started".to_string());
                 if !output_trimmed.is_empty() {
                     progress.push(output_trimmed.to_string());
                 }
@@ -412,7 +412,7 @@ pub async fn install_dure_with_config(
         }
         Err(e) => {
             let err_msg = format!("Failed to start docker compose: {}", e);
-            progress.push(format!("✗ {}", err_msg));
+            progress.push(format!(" {}", err_msg));
             Err(anyhow::anyhow!(err_msg))
         }
     }
@@ -442,7 +442,7 @@ async fn run_post_install_commands(
 
     // Validate required fields
     if mycart_domain.is_none() || admin_email.is_none() || admin_password.is_none() {
-        progress.push("⚠ Skipping post-install: missing required env vars (MYCART_DOMAIN, MYCART_INITIAL_ADMIN_ID, MYCART_INITIAL_ADMIN_PW)".to_string());
+        progress.push(" Skipping post-install: missing required env vars (MYCART_DOMAIN, MYCART_INITIAL_ADMIN_ID, MYCART_INITIAL_ADMIN_PW)".to_string());
         return Ok(());
     }
 
@@ -476,11 +476,11 @@ async fn run_post_install_commands(
     }
 
     if !containers_ready {
-        progress.push("⚠ Containers not ready after 30s, skipping post-install".to_string());
+        progress.push(" Containers not ready after 30s, skipping post-install".to_string());
         return Ok(());
     }
 
-    progress.push("✓ Containers ready".to_string());
+    progress.push(" Containers ready".to_string());
 
     // Run dure-mycart install command
     progress.push(format!("Initializing dure-mycart for {}...", domain));
@@ -491,7 +491,7 @@ async fn run_post_install_commands(
 
     match ssh::execute_command(host_config, &install_cmd, profile_keyring).await {
         Ok(output) => {
-            progress.push("✓ Dure-mycart initialized".to_string());
+            progress.push(" Dure-mycart initialized".to_string());
             dure_info!("dure-mycart install output: {}", output.trim());
             if !output.trim().is_empty() {
                 // Log but don't add to progress (may be verbose)
@@ -501,10 +501,10 @@ async fn run_post_install_commands(
         Err(e) => {
             let msg = e.to_string();
             if msg.contains("already installed") {
-                progress.push("✓ Dure-mycart already initialized".to_string());
+                progress.push(" Dure-mycart already initialized".to_string());
                 dure_info!("dure-mycart already installed, skipping: {}", msg);
             } else {
-                progress.push(format!("⚠ Failed to initialize dure-mycart: {}", msg));
+                progress.push(format!(" Failed to initialize dure-mycart: {}", msg));
                 dure_error!("dure-mycart install failed: {}", msg);
             }
         }
@@ -525,17 +525,17 @@ async fn run_post_install_commands(
 
                     match ssh::execute_command(host_config, &register_cmd, profile_keyring).await {
                         Ok(_) => {
-                            progress.push(format!("✓ Registered admin: {}@{}", username, domain));
+                            progress.push(format!(" Registered admin: {}@{}", username, domain));
                             dure_info!("Registered prosody admin: {}@{}", username, domain);
                         }
                         Err(e) => {
                             let msg = e.to_string();
                             if msg.contains("already registered") || msg.contains("already exists") {
-                                progress.push(format!("✓ Admin already registered: {}@{}", username, domain));
+                                progress.push(format!(" Admin already registered: {}@{}", username, domain));
                                 dure_info!("prosody admin already registered: {}@{}", username, domain);
                             } else {
                                 progress.push(format!(
-                                    "⚠ Failed to register {}@{}: {}",
+                                    " Failed to register {}@{}: {}",
                                     username, domain, msg
                                 ));
                                 dure_error!("prosodyctl register failed: {}", msg);
@@ -544,18 +544,18 @@ async fn run_post_install_commands(
                     }
                 }
             } else {
-                progress.push("⚠ PROSODY_ADMINS is empty or invalid format".to_string());
+                progress.push(" PROSODY_ADMINS is empty or invalid format".to_string());
             }
         } else {
             progress.push(
-                "⚠ Skipping prosody admin registration: PROSODY_ADMIN_PW not set".to_string(),
+                " Skipping prosody admin registration: PROSODY_ADMIN_PW not set".to_string(),
             );
         }
     } else {
-        progress.push("⚠ Skipping prosody admin registration: PROSODY_ADMINS not set".to_string());
+        progress.push(" Skipping prosody admin registration: PROSODY_ADMINS not set".to_string());
     }
 
-    progress.push("✓ Post-install configuration complete".to_string());
+    progress.push(" Post-install configuration complete".to_string());
     Ok(())
 }
 

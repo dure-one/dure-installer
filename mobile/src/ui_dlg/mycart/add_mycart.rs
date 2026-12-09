@@ -157,10 +157,10 @@ impl AddMycartDialog {
             // Status message
             if !self.status_message.is_empty() {
                 ui.add_space(12.0);
-                let color = if self.status_message.contains('✓') {
-                    egui::Color32::from_rgb(0, 200, 0)
-                } else {
+                let color = if self.status_message.contains("Error") {
                     egui::Color32::from_rgb(255, 0, 0)
+                } else {
+                    egui::Color32::from_rgb(0, 200, 0)
                 };
                 ui.colored_label(color, &self.status_message);
             }

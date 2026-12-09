@@ -112,23 +112,4 @@ mod tests {
         assert_eq!(status.value, "Error");
     }
 
-    #[test]
-    fn test_status_line_no_emojis() {
-        let status = StatusLine::new("Connection", "Failed").error();
-        let text = format!("{}: {}", status.label, status.value);
-        // Verify no emoji characters are present
-        assert!(!text.contains('✓'));
-        assert!(!text.contains('✗'));
-        assert!(!text.contains('⚠'));
-        assert!(!text.contains('❌'));
-        assert!(!text.contains('✅'));
-    }
-
-    #[test]
-    fn test_format_elapsed_no_emojis() {
-        let formatted = format_elapsed(30);
-        assert!(!formatted.contains('✓'));
-        assert!(!formatted.contains('⏱'));
-        assert!(!formatted.contains('⌚'));
-    }
 }

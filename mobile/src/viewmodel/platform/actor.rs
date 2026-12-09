@@ -396,11 +396,11 @@ impl PlatformActor {
         let config_path = Self::get_config_path()?;
         let config = AppConfig::load_or_default(&config_path);
 
-        dure_info!("🔍 Looking for platform with project_id: {}", platform_name);
-        dure_info!("🔍 Found {} platforms in config", config.platforms.len());
+        dure_info!(" Looking for platform with project_id: {}", platform_name);
+        dure_info!(" Found {} platforms in config", config.platforms.len());
         for (idx, p) in config.platforms.iter().enumerate() {
             dure_info!(
-                "🔍 Platform {}: type={}, project_id={:?}",
+                " Platform {}: type={}, project_id={:?}",
                 idx,
                 p.platform_type,
                 p.gcp_selected_project_id
@@ -1057,7 +1057,7 @@ impl PlatformActor {
         );
         dure_info!(
             project_id = &project_id,
-            "🔥 Starting firewall update for project '{}', IP: {}",
+            " Starting firewall update for project '{}', IP: {}",
             project_id,
             allow_ip
         );
@@ -1081,7 +1081,7 @@ impl PlatformActor {
                     .await?;
                 dure_info!(
                     project_id = &project_id,
-                    "✅ Firewall updated successfully for project '{}'",
+                    " Firewall updated successfully for project '{}'",
                     project_id
                 );
                 self.send_event(PlatformEvent::FirewallUpdated {
@@ -1096,7 +1096,7 @@ impl PlatformActor {
                     .end_operation_failed("update_firewall", &platform_name, log_id, e)
                     .await;
                 dure_error!(
-                    "❌ Firewall update failed for project '{}': {}",
+                    " Firewall update failed for project '{}': {}",
                     project_id,
                     format!("{:#}", e)
                 );
@@ -2293,8 +2293,8 @@ impl PlatformActor {
                 let config_path = Self::get_config_path()?;
                 let mut config = AppConfig::load_or_default(&config_path);
 
-                dure_info!("🔍 [get_valid_access_token] Looking for platform: {}", platform_name);
-                dure_info!("🔍 [get_valid_access_token] Config has {} platforms", config.platforms.len());
+                dure_info!(" [get_valid_access_token] Looking for platform: {}", platform_name);
+                dure_info!(" [get_valid_access_token] Config has {} platforms", config.platforms.len());
 
                 let platform = config
                     .platforms
@@ -2475,7 +2475,7 @@ impl PlatformActor {
     ) -> anyhow::Result<()> {
         dure_info!(
             project_id = &platform_name,
-            "🔄 Refreshing platform: {}",
+            " Refreshing platform: {}",
             platform_name
         );
 
@@ -2672,7 +2672,7 @@ impl PlatformActor {
             Ok(ip) => {
                 dure_info!(
                     project_id = project_id,
-                    "🔍 Firewall check: Client's current IP = {}",
+                    " Firewall check: Client's current IP = {}",
                     ip
                 );
                 ip
@@ -2692,7 +2692,7 @@ impl PlatformActor {
         // Check ONLY direct IP access (ignore IAP - this app uses direct SSH)
         dure_info!(
             project_id = project_id,
-            "🔍 Firewall check: Checking if current IP {} is whitelisted for direct SSH access...",
+            " Firewall check: Checking if current IP {} is whitelisted for direct SSH access...",
             current_ip
         );
 
@@ -2701,7 +2701,7 @@ impl PlatformActor {
             Ok(whitelisted) => {
                 dure_info!(
                     project_id = project_id,
-                    "🔍 Firewall check result: whitelisted = {}, current_ip = {}",
+                    " Firewall check result: whitelisted = {}, current_ip = {}",
                     whitelisted,
                     current_ip
                 );
@@ -2741,7 +2741,7 @@ impl PlatformActor {
                     Some(ip) => {
                         dure_info!(
                             project_id = project_id,
-                            "🔍 SSH test: VM's external IP = {}",
+                            " SSH test: VM's external IP = {}",
                             ip
                         );
                         ip.clone()
@@ -2789,7 +2789,7 @@ impl PlatformActor {
                 Ok(_) => {
                     dure_info!(
                         project_id = &project_id_clone,
-                        "🔍 SSH test result: connected = true"
+                        " SSH test result: connected = true"
                     );
                     SshStatus {
                         connected: true,
@@ -2799,7 +2799,7 @@ impl PlatformActor {
                 Err(e) => {
                     dure_info!(
                         project_id = &project_id_clone2,
-                        "🔍 SSH test result: connected = false, error = {}",
+                        " SSH test result: connected = false, error = {}",
                         e
                     );
                     SshStatus {
@@ -2846,7 +2846,7 @@ impl PlatformActor {
                 let count = project_list.projects.len();
                 dure_info!(
                     project_id = &platform_name_clone,
-                    "🔍 Fetched project count: {}",
+                    " Fetched project count: {}",
                     count
                 );
                 Some(count)
@@ -2872,7 +2872,7 @@ impl PlatformActor {
                     platform.cached_total_project_count = Some(count);
                     platform.last_status_refresh = Some(chrono::Utc::now().timestamp());
                     config.save(&config_path)?;
-                    dure_info!("✅ Cached project count: {}", count);
+                    dure_info!(" Cached project count: {}", count);
                 }
 
                 Ok(())
@@ -2956,7 +2956,7 @@ impl PlatformActor {
         self.log_to_tab(
             platform_name,
             crate::viewmodel::logs::LogLevel::Info,
-            format!("✓ {} completed", op_name),
+            format!(" {} completed", op_name),
         );
 
         // Mark history if CUD operation
@@ -2980,7 +2980,7 @@ impl PlatformActor {
         self.log_to_tab(
             platform_name,
             crate::viewmodel::logs::LogLevel::Error,
-            format!("✗ {} failed: {}", op_name, error_msg),
+            format!(" {} failed: {}", op_name, error_msg),
         );
 
         // Mark history if CUD operation

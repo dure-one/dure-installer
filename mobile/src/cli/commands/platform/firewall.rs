@@ -48,8 +48,8 @@ pub async fn execute_firewall_inner(
         .await?;
 
     if let PlatformEvent::FirewallUpdated { whitelisted_ip, .. } = event {
-        println!("✓ Updated firewall rules");
-        println!("✓ Whitelisted IP: {}", whitelisted_ip);
+        println!(" Updated firewall rules");
+        println!(" Whitelisted IP: {}", whitelisted_ip);
         Ok(())
     } else {
         Err(anyhow!("Unexpected event: {:?}", event))
@@ -77,7 +77,7 @@ pub fn execute_firewall_command(
         let mut runner = PlatformCliRunner::new();
         let allow_ip = get_current_ip(ip).await?;
 
-        println!("✓ Detected current IP: {}", allow_ip);
+        println!(" Detected current IP: {}", allow_ip);
 
         let project_id = platform
             .gcp_selected_project_id
@@ -93,13 +93,13 @@ pub fn execute_firewall_command(
 
         if let PlatformEvent::FirewallUpdated { whitelisted_ip, .. } = event {
             println!(
-                "✓ Updated firewall rules for project '{}'",
+                " Updated firewall rules for project '{}'",
                 platform
                     .gcp_selected_project_id
                     .as_deref()
                     .unwrap_or("unknown")
             );
-            println!("✓ Whitelisted IP: {}", whitelisted_ip);
+            println!(" Whitelisted IP: {}", whitelisted_ip);
             Ok(())
         } else {
             Err(anyhow!("Unexpected event: {:?}", event))

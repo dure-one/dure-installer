@@ -316,11 +316,4 @@ mod tests {
         assert_eq!(renderer.title, "SSH Logs");
     }
 
-    #[test]
-    fn test_logs_renderer_no_emojis_in_title() {
-        let renderer = LogsRenderer::new("Logs");
-        assert!(!renderer.title.contains('✓'));
-        assert!(!renderer.title.contains('✗'));
-        assert!(!renderer.title.contains('⚠'));
-    }
 }

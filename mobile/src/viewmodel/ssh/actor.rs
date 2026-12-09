@@ -808,7 +808,7 @@ impl SshActor {
 
         // Test connection (async operation - russh uses tokio internally)
         dure_debug!(
-            "🔍 SSH Actor: Starting SSH connection test to {}:{}...",
+            " SSH Actor: Starting SSH connection test to {}:{}...",
             host_config.host,
             host_config.port
         );
@@ -817,14 +817,14 @@ impl SshActor {
 
         let latency_ms = start.elapsed().as_millis() as u64;
         dure_debug!(
-            "🔍 SSH Actor: Connection test completed in {}ms",
+            " SSH Actor: Connection test completed in {}ms",
             latency_ms
         );
 
         match result {
             Ok(conn_result) => {
                 dure_debug!(
-                    "✓ SSH Actor: Connection test succeeded: {}",
+                    " SSH Actor: Connection test succeeded: {}",
                     conn_result.success
                 );
                 self.send_event(SshEvent::ConnectionTested {
@@ -2056,9 +2056,9 @@ impl SshActor {
                     project_id = host.clone(),
                     "SSH connection check: {}",
                     if connected {
-                        "✓ Connected"
+                        " Connected"
                     } else {
-                        "✗ Failed"
+                        " Failed"
                     }
                 );
 
@@ -2139,9 +2139,9 @@ impl SshActor {
             Ok(missing) => {
                 let installed = missing.is_empty();
                 let status = if installed {
-                    "✓ All packages installed".to_string()
+                    " All packages installed".to_string()
                 } else {
-                    format!("✗ Missing: {:?}", missing)
+                    format!(" Missing: {:?}", missing)
                 };
                 self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Info, &status);
 
@@ -2230,9 +2230,9 @@ impl SshActor {
             Ok(version) => {
                 let installed = version.is_some();
                 let status = if installed {
-                    format!("✓ Docker installed ({})", version.as_ref().unwrap())
+                    format!(" Docker installed ({})", version.as_ref().unwrap())
                 } else {
-                    "✗ Docker not installed".to_string()
+                    " Docker not installed".to_string()
                 };
                 self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Info, &status);
 
@@ -2476,7 +2476,7 @@ impl SshActor {
         self.log_to_tab(
             &host,
             crate::viewmodel::logs::LogLevel::Info,
-            "🔧 Starting Docker removal process...",
+            " Starting Docker removal process...",
         );
 
         let host_config = match self.load_host_config(&host) {
@@ -2485,7 +2485,7 @@ impl SshActor {
                 self.log_to_tab(
                     &host,
                     crate::viewmodel::logs::LogLevel::Info,
-                    "✅ Host configuration loaded",
+                    " Host configuration loaded",
                 );
                 cfg
             }
@@ -2494,7 +2494,7 @@ impl SshActor {
                 self.log_to_tab(
                     &host,
                     crate::viewmodel::logs::LogLevel::Error,
-                    &format!("❌ Failed to load host config: {}", e),
+                    &format!(" Failed to load host config: {}", e),
                 );
                 let _ = self
                     .end_operation_failed("remove_docker", &host, log_id, &e)
@@ -2537,7 +2537,7 @@ impl SshActor {
             Err(e) => {
                 dure_error!("[SSH::Actor] remove_docker_daemon failed: {}", e);
                 // Log the detailed error
-                let error_msg = format!("❌ Docker removal failed: {}", e);
+                let error_msg = format!(" Docker removal failed: {}", e);
                 self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Error, &error_msg);
 
                 let _ = self
@@ -2574,7 +2574,7 @@ impl SshActor {
         self.log_to_tab(
             &host,
             crate::viewmodel::logs::LogLevel::Info,
-            "🔧 Starting Docker installation process...",
+            " Starting Docker installation process...",
         );
 
         let host_config = match self.load_host_config(&host) {
@@ -2583,7 +2583,7 @@ impl SshActor {
                 self.log_to_tab(
                     &host,
                     crate::viewmodel::logs::LogLevel::Info,
-                    "✅ Host configuration loaded",
+                    " Host configuration loaded",
                 );
                 cfg
             }
@@ -2592,7 +2592,7 @@ impl SshActor {
                 self.log_to_tab(
                     &host,
                     crate::viewmodel::logs::LogLevel::Error,
-                    &format!("❌ Failed to load host config: {}", e),
+                    &format!(" Failed to load host config: {}", e),
                 );
                 let _ = self
                     .end_operation_failed("install_docker", &host, log_id, &e)
@@ -2636,7 +2636,7 @@ impl SshActor {
             Err(e) => {
                 dure_error!("[SSH::Actor] install_docker_daemon failed: {}", e);
                 // Log the detailed error
-                let error_msg = format!("❌ Docker installation failed: {}", e);
+                let error_msg = format!(" Docker installation failed: {}", e);
                 self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Error, &error_msg);
 
                 let _ = self
@@ -2718,11 +2718,11 @@ impl SshActor {
                 let services: Vec<String> = cont.iter().map(|c| c.name.clone()).collect();
 
                 let status = if inst && run {
-                    "✓ Dure installed and running"
+                    " Dure installed and running"
                 } else if inst {
-                    "⚠ Dure installed but not running"
+                    " Dure installed but not running"
                 } else {
-                    "✗ Dure not installed"
+                    " Dure not installed"
                 };
                 self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Info, status);
 
@@ -2932,7 +2932,7 @@ impl SshActor {
         self.log_to_tab(
             hostname,
             crate::viewmodel::logs::LogLevel::Info,
-            format!("✓ {} completed", op_name),
+            format!(" {} completed", op_name),
         );
 
         // Mark history if CUD operation
@@ -2956,7 +2956,7 @@ impl SshActor {
         self.log_to_tab(
             hostname,
             crate::viewmodel::logs::LogLevel::Error,
-            format!("✗ {} failed: {}", op_name, error_msg),
+            format!(" {} failed: {}", op_name, error_msg),
         );
 
         // Mark history if CUD operation

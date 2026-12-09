@@ -222,7 +222,7 @@ fn render_status_tab(
                             local_port
                         );
 
-                        let mut menu = ActionMenu::new("💻SSH");
+                        let mut menu = ActionMenu::new("SSH");
                         menu.add_action(&tr!("ssh-drawer-menu-copy-ssh"));
                         menu.add_action(&tr!("ssh-drawer-menu-copy-key"));
                         menu.add_action(&tr!("ssh-drawer-menu-copy-ip"));

@@ -167,7 +167,7 @@ pub struct PlatformRow {
     pub ssh_public_key: Option<String>,     // Derived SSH public key for verification
     pub ssh_keyring_domain: Option<String>, // Keyring domain for SSH key
     pub firewall_status: String,            // Cached from config
-    pub ssh_status: String,                 // "✅ Ready" or "? No external IP"
+    pub ssh_status: String,                 // " Ready" or "? No external IP"
 
     // NEW: Status cache metadata
     pub last_refresh_time: Option<i64>, // For staleness indicator
@@ -472,8 +472,8 @@ fn compute_firewall_status(access_token: Option<&str>, project_id: Option<&str>)
             // Check ONLY direct IP access (ignore IAP - this app uses direct SSH)
             match get_current_ip() {
                 Ok(current_ip) => match client.check_ip_whitelisted(project, &current_ip) {
-                    Ok(true) => format!("✅ Whitelisted ({})", current_ip),
-                    Ok(false) => format!("❌ Not whitelisted ({})", current_ip),
+                    Ok(true) => format!(" Whitelisted ({})", current_ip),
+                    Ok(false) => format!(" Not whitelisted ({})", current_ip),
                     Err(_) => "? Status unknown".to_string(),
                 },
                 Err(_) => "? Failed to get IP".to_string(),
@@ -500,12 +500,12 @@ fn compute_ssh_status(
         return match result {
             Ok(conn_result) => {
                 if conn_result.success {
-                    "✅ Connected".to_string()
+                    " Connected".to_string()
                 } else {
-                    format!("❌ {}", conn_result.message)
+                    format!(" {}", conn_result.message)
                 }
             }
-            Err(e) => format!("❌ Failed: {}", e),
+            Err(e) => format!(" Failed: {}", e),
         };
     }
 
@@ -514,7 +514,7 @@ fn compute_ssh_status(
         if vm.external_ip.is_some() {
             "? Not tested".to_string()
         } else {
-            "❌ No external IP".to_string()
+            " No external IP".to_string()
         }
     } else {
         "No VM".to_string()
@@ -1051,7 +1051,7 @@ impl PlatformTab {
                         focus_tab,
                     }) => {
                         dure_debug!(
-                            "✅ Successfully added {} to firewall whitelist",
+                            " Successfully added {} to firewall whitelist",
                             whitelisted_ip
                         );
 
@@ -1060,7 +1060,7 @@ impl PlatformTab {
                             self.drawer_state.active_tab = tab;
                         }
 
-                        let firewall_status = format!("✅ Whitelisted ({})", whitelisted_ip);
+                        let firewall_status = format!(" Whitelisted ({})", whitelisted_ip);
 
                         // Incremental update: Find and update specific row
                         if let Some(row) =
@@ -1090,7 +1090,7 @@ impl PlatformTab {
                         current_ip,
                     }) => {
                         dure_info!(
-                            "✅ [UI::PLATFO] Firewall rules fetched for {}: {} rules, IP: {}",
+                            " [UI::PLATFO] Firewall rules fetched for {}: {} rules, IP: {}",
                             platform_name,
                             rules.len(),
                             current_ip
@@ -1118,7 +1118,7 @@ impl PlatformTab {
                         operation,
                         focus_tab,
                     }) => {
-                        dure_info!("✅ Firewall rule '{}' updated ({})", rule_name, operation);
+                        dure_info!(" Firewall rule '{}' updated ({})", rule_name, operation);
 
                         // Auto-focus drawer tab if specified
                         if let Some(tab) = focus_tab {
@@ -1196,7 +1196,7 @@ impl PlatformTab {
                         crate::viewmodel::logs::append_log(
                             Some(platform_name.clone()),
                             crate::viewmodel::logs::LogLevel::Info,
-                            format!("✅ VM {} restarted successfully", vm_name),
+                            format!(" VM {} restarted successfully", vm_name),
                         );
 
                         // Incremental update
@@ -1225,7 +1225,7 @@ impl PlatformTab {
                         vm_count,
                     }) => {
                         dure_info!(
-                            "✅ Scanned and imported {} VMs for platform '{}'",
+                            " Scanned and imported {} VMs for platform '{}'",
                             vm_count,
                             platform_name
                         );
@@ -1256,7 +1256,7 @@ impl PlatformTab {
                         }
 
                         dure_info!(
-                            "✅ VM '{}' created successfully with IP {}",
+                            " VM '{}' created successfully with IP {}",
                             vm_name,
                             external_ip
                         );
@@ -1287,7 +1287,7 @@ impl PlatformTab {
                             self.drawer_state.active_tab = tab;
                         }
 
-                        dure_info!("✅ VM {} deleted successfully", vm_name);
+                        dure_info!(" VM {} deleted successfully", vm_name);
 
                         // Update operation state before reload
                         if let Some(row) =
@@ -1313,7 +1313,7 @@ impl PlatformTab {
                                         tr!("platform-error-save-config", {error: e.to_string()}),
                                     );
                                 } else {
-                                    dure_info!("✅ Config updated, refreshing table");
+                                    dure_info!(" Config updated, refreshing table");
                                     self.loaded = false;
                                     self.error_dialog.close();
                                 }
@@ -1327,7 +1327,7 @@ impl PlatformTab {
                         ip_address,
                         ip_name,
                     }) => {
-                        dure_info!("✅ Static IP check complete: has_static={}", has_static_ip);
+                        dure_info!(" Static IP check complete: has_static={}", has_static_ip);
                         self.delete_vm_dialog.has_static_ip = has_static_ip;
                         self.delete_vm_dialog.ip_address = ip_address;
                         self.delete_vm_dialog.ip_name = ip_name;
@@ -1337,7 +1337,7 @@ impl PlatformTab {
                         projects,
                     }) => {
                         dure_debug!(
-                            "✅ Projects listed for {}: {} projects",
+                            " Projects listed for {}: {} projects",
                             platform_name,
                             projects.len()
                         );
@@ -1352,7 +1352,7 @@ impl PlatformTab {
                         // Note: Don't auto-open Select Project dialog - user opens it explicitly when needed
                     }
                     ViewModelEvent::Platform(PlatformEvent::VMsListed { platform_name, vms }) => {
-                        dure_debug!("✅ VMs listed for {}: {} VMs", platform_name, vms.len());
+                        dure_debug!(" VMs listed for {}: {} VMs", platform_name, vms.len());
 
                         // Check if this is for the bind VM dialog
                         if self.bind_vm_dialog.open && self.bind_vm_dialog.platform == platform_name
@@ -1441,13 +1441,13 @@ impl PlatformTab {
                             self.drawer_state.active_tab = tab;
                         }
 
-                        dure_info!("✅ Refresh completed for {}", platform_name);
+                        dure_info!(" Refresh completed for {}", platform_name);
                         dure_debug!(
-                            "🔍 RefreshCompleted event: firewall_status.whitelisted = {}",
+                            " RefreshCompleted event: firewall_status.whitelisted = {}",
                             firewall_status.whitelisted
                         );
                         dure_debug!(
-                            "🔍 RefreshCompleted event: firewall_status.current_ip = {:?}",
+                            " RefreshCompleted event: firewall_status.current_ip = {:?}",
                             firewall_status.current_ip
                         );
 
@@ -1469,27 +1469,27 @@ impl PlatformTab {
                             if let Some(current_ip) = firewall_status.current_ip {
                                 if firewall_status.whitelisted {
                                     dure_debug!(
-                                        "🔍 Setting row.firewall_status = '✅ Whitelisted ({})'",
+                                        " Setting row.firewall_status = ' Whitelisted ({})'",
                                         current_ip
                                     );
                                     row.firewall_status =
-                                        format!("✅ Whitelisted ({})", current_ip);
+                                        format!(" Whitelisted ({})", current_ip);
                                 } else {
-                                    dure_debug!("🔍 Setting row.firewall_status = '❌ Not whitelisted ({})'", current_ip);
+                                    dure_debug!(" Setting row.firewall_status = ' Not whitelisted ({})'", current_ip);
                                     row.firewall_status =
-                                        format!("❌ Not whitelisted ({})", current_ip);
+                                        format!(" Not whitelisted ({})", current_ip);
                                 }
                             } else {
-                                dure_debug!("🔍 Setting row.firewall_status = '? Status unknown'");
+                                dure_debug!(" Setting row.firewall_status = '? Status unknown'");
                                 row.firewall_status = "? Status unknown".to_string();
                             }
 
                             // Update SSH status
                             row.ssh_ready = ssh_status.connected;
                             if ssh_status.connected {
-                                row.ssh_status = "✅ Ready".to_string();
+                                row.ssh_status = " Ready".to_string();
                             } else if let Some(error) = &ssh_status.error {
-                                row.ssh_status = format!("❌ {}", error);
+                                row.ssh_status = format!(" {}", error);
                             } else {
                                 row.ssh_status = "? Unknown".to_string();
                             }
@@ -1518,9 +1518,9 @@ impl PlatformTab {
                         {
                             row.firewall_updated = whitelisted;
                             row.firewall_status = if whitelisted {
-                                format!("✅ Whitelisted ({})", current_ip)
+                                format!(" Whitelisted ({})", current_ip)
                             } else {
-                                format!("❌ Not whitelisted ({})", current_ip)
+                                format!(" Not whitelisted ({})", current_ip)
                             };
                         }
                     }
@@ -1530,7 +1530,7 @@ impl PlatformTab {
                         error,
                     }) => {
                         dure_error!(
-                            "❌ Operation '{}' failed for {}: {}",
+                            " Operation '{}' failed for {}: {}",
                             operation,
                             platform_name,
                             error
@@ -1629,7 +1629,7 @@ impl PlatformTab {
                 use egui_material3::theme::get_global_color;
                 ui.label(
                     egui::RichText::new(format!(
-                        "⚠️ Error in {}: {}",
+                        "️ Error in {}: {}",
                         error.operation, error.error
                     ))
                     .color(get_global_color("error")),
@@ -1781,7 +1781,7 @@ impl PlatformTab {
                 .id(table_id)
                 .allow_selection(false)
                 .allow_drawer(true)
-                .min_row_height(68.0)
+                .min_row_height(80.0)
                 .drawer_row_height(500.0)
                 .column(&tr!("platform-table-col-project"), col1_width, false)
                 .column(&tr!("platform-table-col-operations"), col2_width, false);
@@ -2889,8 +2889,8 @@ impl PlatformTab {
                             .clone()
                             .unwrap_or_else(|| "? Not checked".to_string());
 
-                        // firewall_updated is true if IP is whitelisted (status starts with ✅)
-                        let firewall_updated = firewall_status_str.starts_with("✅");
+                        // firewall_updated is true if IP is whitelisted (status starts with )
+                        let firewall_updated = firewall_status_str.starts_with("");
 
                         // Compute SSH status from cached results only (no blocking)
                         let project_id_key = platform
@@ -3303,7 +3303,7 @@ impl PlatformTab {
         if let Some(email) = &self.add_platform_dialog.connected_email {
             ui.colored_label(
                 egui_material3::theme::get_global_color("success"),
-                format!("✓ Connected as: {}", email),
+                format!(" Connected as: {}", email),
             );
         } else if let Some(promise) = &self.add_platform_dialog.oauth_promise {
             // Poll OAuth promise
@@ -3434,7 +3434,7 @@ impl PlatformTab {
 
         ui.colored_label(
             egui_material3::theme::get_global_color("success"),
-            "✓ Platform added successfully!",
+            " Platform added successfully!",
         );
     }
 
@@ -3819,23 +3819,23 @@ impl PlatformTab {
         {
             dure_info!("=== Static IP Detection START for VM: {} ===", vm_name);
             if let Ok((app_config, _)) = load_config(profile) {
-                dure_info!("✓ Config loaded");
+                dure_info!(" Config loaded");
                 if let Some(platform) = app_config
                     .platforms
                     .iter()
                     .find(|p| p.gcp_selected_project_id.as_ref() == Some(&platform_name))
                 {
-                    dure_info!("✓ Platform found: {}", platform_name);
+                    dure_info!(" Platform found: {}", platform_name);
                     if let Some(token) = platform.gcp_oauth_access_token.as_ref() {
-                        dure_info!("✓ OAuth token exists");
+                        dure_info!(" OAuth token exists");
                         if let Some(vm_config) = platform
                             .vms
                             .iter()
                             .find(|v| v.name == vm_name && v.zone == zone)
                         {
-                            dure_info!("✓ VM found: {}", vm_name);
+                            dure_info!(" VM found: {}", vm_name);
                             if let Some(external_ip) = &vm_config.external_ip {
-                                dure_info!("✓ VM has external_ip: {}", external_ip);
+                                dure_info!(" VM has external_ip: {}", external_ip);
                                 // Trigger async static IP check via actor
                                 if let Some(vm) = vm {
                                     let config_path = get_config_path(profile).unwrap_or_default();
@@ -3846,22 +3846,22 @@ impl PlatformTab {
                                         zone.clone(),
                                         external_ip.clone(),
                                     );
-                                    dure_info!("✓ Static IP check triggered via actor");
+                                    dure_info!(" Static IP check triggered via actor");
                                 }
                             } else {
-                                dure_info!("✗ VM has no external_ip field");
+                                dure_info!(" VM has no external_ip field");
                             }
                         } else {
-                            dure_info!("✗ VM not found in config");
+                            dure_info!(" VM not found in config");
                         }
                     } else {
-                        dure_info!("✗ No OAuth token");
+                        dure_info!(" No OAuth token");
                     }
                 } else {
-                    dure_info!("✗ Platform not found");
+                    dure_info!(" Platform not found");
                 }
             } else {
-                dure_info!("✗ Config load failed");
+                dure_info!(" Config load failed");
             }
             dure_info!(
                 "=== Static IP Detection END (has_static_ip={}) ===",
@@ -4006,7 +4006,7 @@ impl PlatformTab {
             .save(config_path)
             .map_err(|e| format!("Failed to save refreshed token: {}", e))?;
 
-        dure_info!("✓ Access token refreshed");
+        dure_info!(" Access token refreshed");
         Ok(oauth_result.access_token)
     }
 
@@ -4196,9 +4196,9 @@ impl PlatformTab {
                     match client.check_ip_whitelisted(&project_id_clone, &current_ip) {
                         Ok(whitelisted) => {
                             platform.cached_firewall_status = Some(if whitelisted {
-                                format!("✅ Whitelisted ({})", current_ip)
+                                format!(" Whitelisted ({})", current_ip)
                             } else {
-                                "❌ Not whitelisted".to_string()
+                                " Not whitelisted".to_string()
                             });
                         }
                         Err(e) => {
