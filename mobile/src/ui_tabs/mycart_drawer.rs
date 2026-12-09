@@ -43,6 +43,10 @@ pub fn render_drawer(
     fail2banrs_config_loading: bool,
     fail2banrs_nft: &Option<String>,
     fail2banrs_nft_loading: bool,
+    login_ok: Option<bool>,
+    mycart_ok: Option<bool>,
+    xmpp_ok: Option<bool>,
+    fail2ban_ok: Option<bool>,
 ) {
     // Tab bar (Phase 5: 6 tabs)
     let mut temp_selected = active_tab.to_index();
@@ -67,7 +71,7 @@ pub fn render_drawer(
     egui::ScrollArea::vertical()
         .max_height(500.0)
         .show(ui, |ui| match active_tab {
-            DrawerTab::Status => render_status_tab(ui, site, stats, seller),
+            DrawerTab::Status => render_status_tab(ui, site, stats, seller, login_ok, mycart_ok, xmpp_ok, fail2ban_ok),
             DrawerTab::Logs => render_logs_tab(ui, logs, logs_loading, site),
             DrawerTab::Operations => {
                 render_operations_tab(ui, operations, operations_loading, site)
@@ -140,11 +144,28 @@ fn render_status_tab(
     site: &str,
     stats: &Option<MycartStats>,
     seller: &Option<SellerInfo>,
+    login_ok: Option<bool>,
+    mycart_ok: Option<bool>,
+    xmpp_ok: Option<bool>,
+    fail2ban_ok: Option<bool>,
 ) {
     ui.add_space(8.0);
 
     // Site address
     StatusLine::new("Site", site).show(ui);
+
+    // Check results (shown when refresh has been run)
+    let check_text = |v: Option<bool>| match v {
+        Some(true) => "Succeed",
+        Some(false) => "Failed",
+        None => "Not checked",
+    };
+    StatusLine::new("Login", check_text(login_ok)).show(ui);
+    StatusLine::new("Check Mycart", check_text(mycart_ok)).show(ui);
+    StatusLine::new("Check XMPPProxy", check_text(xmpp_ok)).show(ui);
+    StatusLine::new("Check Fail2BanRS", check_text(fail2ban_ok)).show(ui);
+
+    ui.add_space(8.0);
 
     if let Some(stats) = stats {
         StatusLine::new("Orders", &stats.orders_count.to_string()).show(ui);
@@ -473,6 +494,6 @@ fn render_operations_tab(
     ui.heading(tr!("drawer-operation-history"));
     ui.add_space(8.0);
 
-    let renderer = crate::ui_components::drawer::OperationsRenderer::new().max_height(500.0);
+    let renderer = crate::ui_components::drawer::OperationsRenderer::new().max_height(500.0).id_salt(site);
     renderer.show(ui, operations);
 }

@@ -67,93 +67,37 @@ fn render_status_tab(
 
     ui.add_space(8.0);
 
-    // IP Address (no emoji)
-    StatusLine::new(&tr!("ssh-drawer-status-ip"), &row.host).show(ui);
-
-    // SSH Connection Status (inline error display)
-    if let Some(check_result) = &row.last_ssh_check {
-        if check_result.connected {
-            StatusLine::new(
-                &tr!("ssh-drawer-status-ssh"),
-                tr!("ssh-drawer-status-connected"),
-            )
-            .show(ui);
-        } else if let Some(error) = &check_result.error {
-            StatusLine::new(
-                &tr!("ssh-drawer-status-ssh"),
-                &format!("Failed ({})", error),
-            )
-            .error()
-            .show(ui);
-        } else {
-            StatusLine::new(
-                &tr!("ssh-drawer-status-ssh"),
-                tr!("ssh-drawer-status-disconnected"),
-            )
-            .warning()
-            .show(ui);
-        }
-    } else {
-        StatusLine::new(
-            &tr!("ssh-drawer-status-ssh"),
-            tr!("ssh-drawer-status-not-checked"),
-        )
-        .show(ui);
-    }
-
-    // Base Packages Status
-    let host_status = if row.host_installed {
-        tr!("ssh-drawer-status-installed")
-    } else {
-        tr!("ssh-drawer-status-not-installed")
+    // IP + connection status
+    let conn_text = match &row.last_ssh_check {
+        Some(r) if r.connected => "Connected".to_string(),
+        Some(r) => format!("Can't connect ({})", r.error.as_deref().unwrap_or("unknown")),
+        None => "Not checked".to_string(),
     };
-    let mut base_line = StatusLine::new(&tr!("ssh-drawer-status-base"), host_status);
-    if !row.host_installed {
-        base_line = base_line.warning();
-    }
-    base_line.show(ui);
+    StatusLine::new("IP", &format!("{}, {}", row.host, conn_text)).show(ui);
 
-    // Show missing packages
-    if let Some(check_result) = &row.last_host_check {
-        if !check_result.missing_packages.is_empty() {
-            ui.label(format!(
-                "  Missing: {}",
-                check_result.missing_packages.join(", ")
-            ));
-        }
-    }
-
-    // Docker Status (single line with version)
-    let docker_status = if row.docker_installed {
-        if let Some(check_result) = &row.last_docker_check {
-            if let Some(version) = &check_result.version {
-                format!("Installed ({})", version)
-            } else {
-                tr!("ssh-drawer-status-installed").to_string()
-            }
-        } else {
-            tr!("ssh-drawer-status-installed").to_string()
-        }
-    } else {
-        tr!("ssh-drawer-status-not-installed").to_string()
+    // Check Host
+    let host_text = match &row.last_host_check {
+        Some(_) if row.host_installed => "Succeed",
+        Some(_) => "Failed",
+        None => "Not checked",
     };
-    let mut docker_line = StatusLine::new(&tr!("ssh-drawer-status-docker"), &docker_status);
-    if !row.docker_installed {
-        docker_line = docker_line.warning();
-    }
-    docker_line.show(ui);
+    StatusLine::new("Check Host", host_text).show(ui);
 
-    // Dure Status
-    let dure_status = if row.dure_installed {
-        tr!("ssh-drawer-status-installed")
-    } else {
-        tr!("ssh-drawer-status-not-installed")
+    // Check Docker
+    let docker_text = match &row.last_docker_check {
+        Some(_) if row.docker_installed => "Succeed",
+        Some(_) => "Failed",
+        None => "Not checked",
     };
-    let mut dure_line = StatusLine::new(&tr!("ssh-drawer-status-dure"), dure_status);
-    if !row.dure_installed {
-        dure_line = dure_line.warning();
-    }
-    dure_line.show(ui);
+    StatusLine::new("Check Docker", docker_text).show(ui);
+
+    // Check Dure
+    let dure_text = match &row.last_dure_check {
+        Some(_) if row.dure_installed => "Succeed",
+        Some(_) => "Failed",
+        None => "Not checked",
+    };
+    StatusLine::new("Check Dure", dure_text).show(ui);
 
     // SSH Tunnel Status
     if row.tunnel_enabled {
@@ -340,7 +284,8 @@ fn render_operations_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
     ui.heading(tr!("drawer-operation-history"));
     ui.add_space(8.0);
 
-    let renderer = OperationsRenderer::new().max_height(400.0);
+    let salt = drawer_state.ssh_host.as_deref().unwrap_or("ssh");
+    let renderer = OperationsRenderer::new().max_height(400.0).id_salt(salt);
     renderer.show(ui, &drawer_state.operations);
 }
 

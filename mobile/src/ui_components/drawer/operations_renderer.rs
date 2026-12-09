@@ -8,17 +8,26 @@ use egui_material3::{ListItem, MaterialList};
 /// Renders operation history from the operation log database
 pub struct OperationsRenderer {
     max_height: f32,
+    id_salt: String,
 }
 
 impl OperationsRenderer {
     /// Create a new OperationsRenderer with default settings
     pub fn new() -> Self {
-        Self { max_height: 400.0 }
+        Self {
+            max_height: 400.0,
+            id_salt: String::new(),
+        }
     }
 
     /// Set the maximum height of the scrollable area
     pub fn max_height(self, height: f32) -> Self {
-        Self { max_height: height }
+        Self { max_height: height, ..self }
+    }
+
+    /// Set a unique salt to avoid egui ID clashes when multiple lists exist
+    pub fn id_salt(self, salt: impl Into<String>) -> Self {
+        Self { id_salt: salt.into(), ..self }
     }
 
     /// Display the operation history in a data table
@@ -45,8 +54,14 @@ impl OperationsRenderer {
     /// Render operations as an Editable Drawer List with 5-line items
     #[cfg(feature = "gui")]
     fn render_operations_list(&self, ui: &mut Ui, operations: &[OperationLog]) {
+        let list_id = if self.id_salt.is_empty() {
+            egui::Id::new("operations_list")
+        } else {
+            egui::Id::new("operations_list").with(&self.id_salt)
+        };
         let mut list = MaterialList::new()
-            .id(egui::Id::new("operations_list"))
+            .id(list_id)
+            .fill_width(true)
             .allow_drawer(true);
 
         for op in operations {
@@ -130,12 +145,19 @@ mod tests {
     fn test_operations_renderer_new() {
         let renderer = OperationsRenderer::new();
         assert_eq!(renderer.max_height, 400.0);
+        assert_eq!(renderer.id_salt, "");
     }
 
     #[test]
     fn test_operations_renderer_default() {
         let renderer = OperationsRenderer::default();
         assert_eq!(renderer.max_height, 400.0);
+    }
+
+    #[test]
+    fn test_operations_renderer_id_salt() {
+        let renderer = OperationsRenderer::new().id_salt("my_host");
+        assert_eq!(renderer.id_salt, "my_host");
     }
 
     #[test]

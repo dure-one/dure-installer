@@ -1501,6 +1501,19 @@ impl ViewModel {
 
     // Phase 5: Removed old LoadLogs - now use service-specific commands via drawer auto-refresh
 
+    pub fn refresh_mycart_site(
+        &self,
+        site_address: String,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> anyhow::Result<()> {
+        self.mycart_tx
+            .send_blocking(mycart::MycartCommand::Refresh {
+                site_address,
+                profile_kdbx,
+            })
+            .map_err(|e| anyhow::anyhow!("Send failed: {}", e))
+    }
+
     pub fn load_mycart_logs(
         &self,
         site_address: String,

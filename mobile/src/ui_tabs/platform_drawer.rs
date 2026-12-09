@@ -322,8 +322,8 @@ fn render_operations_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
         return;
     }
 
-    let renderer = OperationsRenderer::new().max_height(500.0);
-
+    let salt = drawer_state.project_id.as_deref().unwrap_or("platform");
+    let renderer = OperationsRenderer::new().max_height(500.0).id_salt(salt);
     renderer.show(ui, &drawer_state.operations);
 }
 

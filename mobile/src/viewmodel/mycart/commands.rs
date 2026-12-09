@@ -61,6 +61,12 @@ pub enum MycartCommand {
         profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     },
 
+    // Refresh: SSH login + container health checks
+    Refresh {
+        site_address: String,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    },
+
     // Phase 4: Crontab management commands
     ListCrontab {
         site_address: String,

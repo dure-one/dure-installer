@@ -69,6 +69,15 @@ pub enum MycartEvent {
         job: crate::api::mycart::CrontabJob,
     },
 
+    // Refresh: SSH login + container health check results
+    RefreshCompleted {
+        site_address: String,
+        login_ok: bool,
+        mycart_ok: bool,
+        xmpp_ok: bool,
+        fail2ban_ok: bool,
+    },
+
     // Error
     Error {
         operation: String,

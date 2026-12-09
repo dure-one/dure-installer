@@ -123,6 +123,11 @@ impl MycartActor {
                 profile_kdbx,
             } => self.load_fail2banrs_nft(site_address, profile_kdbx).await,
 
+            MycartCommand::Refresh {
+                site_address,
+                profile_kdbx,
+            } => self.refresh(site_address, profile_kdbx).await,
+
             MycartCommand::ListCrontab { site_address } => self.list_crontab(site_address).await,
 
             MycartCommand::EnableCronjob {
@@ -498,6 +503,66 @@ impl MycartActor {
                 Err(e)
             }
         }
+    }
+
+    async fn refresh(
+        &mut self,
+        site_address: String,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> anyhow::Result<()> {
+        dure_info!("[MycartActor] Refreshing site {}", site_address);
+
+        let config_path = self.get_config_path()?;
+        let config = AppConfig::load_or_default(&config_path);
+
+        let site = config
+            .mycart_sites
+            .iter()
+            .find(|s| s.site_address == site_address)
+            .ok_or_else(|| anyhow::anyhow!("Site not found: {}", site_address))?;
+
+        let host_config = mycart::resolve_ssh_host_for_site(&config, site)
+            .ok_or_else(|| anyhow::anyhow!("No SSH host found for site: {}", site_address))?;
+
+        // 1. Login attempt
+        let login_ok = crate::calc::ssh::test_connection(&host_config, profile_kdbx.as_ref())
+            .await
+            .map(|r| r.success)
+            .unwrap_or(false);
+
+        // 2-4. Check containers (only if login succeeded)
+        let (mycart_ok, xmpp_ok, fail2ban_ok) = if login_ok {
+            match crate::calc::dure_mycart::check_dure_mycart(&host_config, profile_kdbx.as_ref())
+                .await
+            {
+                Ok((_, containers)) => {
+                    let is_up = |name: &str| {
+                        containers.iter().any(|c| {
+                            c.name.to_lowercase().contains(name)
+                                && (c.status.contains("Up") || c.status.contains("running"))
+                        })
+                    };
+                    (is_up("mycart"), is_up("xmppproxy"), is_up("fail2banrs"))
+                }
+                Err(e) => {
+                    dure_error!("[MycartActor] Container check failed: {}", e);
+                    (false, false, false)
+                }
+            }
+        } else {
+            (false, false, false)
+        };
+
+        self.send_event(MycartEvent::RefreshCompleted {
+            site_address,
+            login_ok,
+            mycart_ok,
+            xmpp_ok,
+            fail2ban_ok,
+        })
+        .await;
+
+        Ok(())
     }
 
     async fn set_interval(

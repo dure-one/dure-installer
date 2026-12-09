@@ -9,7 +9,7 @@
 use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{radio_list_tile, ListItem, MaterialButton, MaterialList, VisualDensity};
+use egui_material3::{radio_list_tile, select, ListItem, MaterialButton, MaterialList, SelectVariant, VisualDensity};
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
 
@@ -702,27 +702,36 @@ impl DnsWizard {
         });
         ui.add_space(4.0);
 
-        // Material Design list for domain selection (Compact style)
-        if self.domains_list.is_empty() {
-            ui.label(tr!("dns-wizard-no-domains"));
-        } else {
-            egui::ScrollArea::vertical()
-                .max_height(150.0)
-                .show(ui, |ui| {
-                    for domain in &self.domains_list {
-                        let domain_name = &domain.name;
-                        let zone_id = &domain.id;
-                        let is_selected = self.selected_domain.as_ref() == Some(domain_name);
+        // Compact outlined select for domain selection
+        {
+            let mut domain_idx: Option<usize> = self
+                .selected_domain
+                .as_ref()
+                .and_then(|d| self.domains_list.iter().position(|z| &z.name == d));
 
-                        if ui
-                            .selectable_label(is_selected, format!("{}\n{}", domain_name, zone_id))
-                            .clicked()
-                        {
-                            self.selected_domain = Some(domain_name.clone());
-                            self.selected_zone_id = Some(zone_id.clone());
+            if self.domains_list.is_empty() {
+                ui.label(tr!("dns-wizard-no-domains"));
+            } else {
+                let mut sel = select(&mut domain_idx)
+                    .variant(SelectVariant::Outlined)
+                    .compact(true)
+                    .label(&tr!("dns-wizard-select-domain"))
+                    .width(ui.available_width() - 8.0);
+                for (i, zone) in self.domains_list.iter().enumerate() {
+                    sel = sel.option(i, &zone.name);
+                }
+                if ui.add(sel).changed() {
+                    if let Some(idx) = domain_idx {
+                        if let Some(zone) = self.domains_list.get(idx) {
+                            self.selected_domain = Some(zone.name.clone());
+                            self.selected_zone_id = Some(zone.id.clone());
                         }
+                    } else {
+                        self.selected_domain = None;
+                        self.selected_zone_id = None;
                     }
-                });
+                }
+            }
         }
 
         ui.add_space(8.0);

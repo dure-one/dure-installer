@@ -246,6 +246,6 @@ fn render_operations_tab(ui: &mut egui::Ui, drawer_state: &DnsDrawerState, domai
         return;
     }
 
-    let renderer = OperationsRenderer::new().max_height(400.0);
+    let renderer = OperationsRenderer::new().max_height(400.0).id_salt(domain);
     renderer.show(ui, &drawer_state.operations);
 }

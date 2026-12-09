@@ -61,6 +61,11 @@ pub struct MycartRow {
     pub ssh_display: String,
     pub provider_id: Option<String>,
     pub host_ip: Option<String>,
+    // Refresh check results
+    pub login_ok: Option<bool>,
+    pub mycart_ok: Option<bool>,
+    pub xmpp_ok: Option<bool>,
+    pub fail2ban_ok: Option<bool>,
 }
 
 /// Actions from mycart table rows
@@ -274,6 +279,10 @@ fn render_drawer_for_row(
         row.drawer_state.fail2banrs_config_loading,
         &row.drawer_state.fail2banrs_nft,
         row.drawer_state.fail2banrs_nft_loading,
+        row.login_ok,
+        row.mycart_ok,
+        row.xmpp_ok,
+        row.fail2ban_ok,
     );
 
     // Handle tab switch (no auto-load - user clicks button to load)
@@ -667,6 +676,10 @@ impl MycartTab {
                                     ssh_display,
                                     provider_id,
                                     host_ip,
+                                    login_ok: None,
+                                    mycart_ok: None,
+                                    xmpp_ok: None,
+                                    fail2ban_ok: None,
                                 }
                             })
                             .collect();
@@ -1075,6 +1088,25 @@ impl MycartTab {
                         row.drawer_state.fail2banrs_nft_loading = false;
                     }
                 }
+                MycartEvent::RefreshCompleted {
+                    site_address,
+                    login_ok,
+                    mycart_ok,
+                    xmpp_ok,
+                    fail2ban_ok,
+                } => {
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site_address)
+                    {
+                        row.login_ok = Some(login_ok);
+                        row.mycart_ok = Some(mycart_ok);
+                        row.xmpp_ok = Some(xmpp_ok);
+                        row.fail2ban_ok = Some(fail2ban_ok);
+                        row.operation_state = OperationState::Completed {
+                            operation: "Refresh".to_string(),
+                            completed_at: chrono::Utc::now().timestamp(),
+                        };
+                    }
+                }
                 MycartEvent::Error { operation, error } => {
                     // The error carries no site: stop progress on every running row.
                     dure_error!("Mycart operation '{}' failed: {}", operation, error);
@@ -1142,9 +1174,25 @@ impl MycartTab {
                     }
                 }
             }
-            MycartAction::Refresh(_site) => {
+            MycartAction::Refresh(site) => {
                 self.loaded = false;
                 self.load_error = None;
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site) {
+                        row.login_ok = None;
+                        row.mycart_ok = None;
+                        row.xmpp_ok = None;
+                        row.fail2ban_ok = None;
+                        row.operation_state = OperationState::InProgress {
+                            operation: "Refresh".to_string(),
+                            started_at: chrono::Utc::now().timestamp(),
+                        };
+                    }
+                    if let Some(ref vm) = vm {
+                        let _ = vm.refresh_mycart_site(site, (*current_profile_kdbx).clone());
+                    }
+                }
             }
             MycartAction::Delete(site) => {
                 #[cfg(not(target_arch = "wasm32"))]
