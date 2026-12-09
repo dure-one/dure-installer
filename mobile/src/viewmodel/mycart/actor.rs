@@ -590,13 +590,25 @@ impl MycartActor {
         };
 
         self.send_event(MycartEvent::RefreshCompleted {
-            site_address,
+            site_address: site_address.clone(),
             login_ok,
             mycart_ok,
             xmpp_ok,
             fail2ban_ok,
         })
         .await;
+
+        // Populate each service tab (logs + config) if login succeeded
+        if login_ok {
+            let limit = crate::calc::log_merge::LOG_CHUNK;
+            let _ = self.load_mycart_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
+            let _ = self.load_mycart_config(site_address.clone(), profile_kdbx.clone()).await;
+            let _ = self.load_xmppproxy_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
+            let _ = self.load_xmppproxy_config(site_address.clone(), profile_kdbx.clone()).await;
+            let _ = self.load_fail2banrs_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
+            let _ = self.load_fail2banrs_config(site_address.clone(), profile_kdbx.clone()).await;
+            let _ = self.load_fail2banrs_nft(site_address, profile_kdbx).await;
+        }
 
         Ok(())
     }
