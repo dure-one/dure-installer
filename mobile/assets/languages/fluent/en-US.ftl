@@ -383,7 +383,7 @@ dns-button-add-tooltip = Add new DNS with automated Cloudflare setup
 dns-main-empty = No DNS domains configured. Click 'Add DNS' to get started.
 
 # DNS Table
-dns-table-col-dns = DNS
+dns-table-col-domain = Domain
 dns-table-col-operations = Operations
 
 # DNS Operation Buttons

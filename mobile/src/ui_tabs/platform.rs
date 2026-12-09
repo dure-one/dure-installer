@@ -1819,6 +1819,14 @@ impl PlatformTab {
                                             .size(BadgeSize::Small),
                                     );
                                 }
+
+                                if let Some(domain) = &row_for_cells.bound_domain {
+                                    ui.add(
+                                        badge(domain)
+                                            .color(BadgeColor::Neutral)
+                                            .size(BadgeSize::Small),
+                                    );
+                                }
                             });
 
                             // Project ID (primary text)

@@ -366,7 +366,7 @@ dns-button-add-tooltip = 자동화된 Cloudflare 설정으로 새 DNS 추가
 dns-main-empty = 구성된 DNS 도메인이 없습니다. 'DNS 추가'를 클릭하여 시작하세요.
 
 # DNS Table
-dns-table-col-dns = DNS
+dns-table-col-domain = 도메인
 dns-table-col-operations = 작업
 
 # DNS Operation Buttons

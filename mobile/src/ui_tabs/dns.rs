@@ -580,7 +580,7 @@ impl DnsTab {
                 .allow_drawer(true)
                 .min_row_height(80.0)
                 .drawer_row_height(400.0)
-                .column(tr!("dns-table-col-dns"), col1_width, false)
+                .column(tr!("dns-table-col-domain"), col1_width, false)
                 .column(tr!("dns-table-col-operations"), col2_width, false);
 
             for row in self.domain_rows.clone().iter() {
@@ -1607,12 +1607,12 @@ impl DnsTab {
 
                 dialog(
                     "add_dns_wizard_dialog",
-                    "Add DNS - Automated Setup",
+                    &tr!("dns-button-add"),
                     &mut open,
                 )
                 .min_width(350.0)
                 .max_width(window_width - 40.0)
-                .max_height(window_height - 40.0)
+                .max_height(window_height * 0.8)
                 .scrollable(true)
                 .content(|ui, _open| {
                     wizard.ui(ui, profile);

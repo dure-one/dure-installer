@@ -598,6 +598,28 @@ impl MycartTab {
     }
 
     fn load_rows(&mut self) {
+        // Preserve volatile check results and drawer state across reloads (not persisted to config)
+        let mut saved: std::collections::HashMap<
+            String,
+            (DrawerState, bool, Option<bool>, Option<bool>, Option<bool>, Option<bool>),
+        > = self
+            .rows
+            .iter()
+            .map(|r| {
+                (
+                    r.site_address.clone(),
+                    (
+                        r.drawer_state.clone(),
+                        r.drawer_open,
+                        r.login_ok,
+                        r.mycart_ok,
+                        r.xmpp_ok,
+                        r.fail2ban_ok,
+                    ),
+                )
+            })
+            .collect();
+
         self.rows.clear();
         self.load_error = None;
 
@@ -612,6 +634,10 @@ impl MycartTab {
                         self.rows = sites
                             .into_iter()
                             .map(|site| {
+                                // Restore volatile state preserved before reload
+                                let (drawer_state, drawer_open, login_ok, mycart_ok, xmpp_ok, fail2ban_ok) =
+                                    saved.remove(&site.site_address).unwrap_or_default();
+
                                 // Resolve platform and SSH host
                                 let platform =
                                     mycart::resolve_platform_for_site(&app_config, &site);
@@ -667,8 +693,8 @@ impl MycartTab {
                                     site_address: site.site_address,
                                     email: site.email,
                                     created_at: site.created_at,
-                                    drawer_open: false,
-                                    drawer_state: DrawerState::default(),
+                                    drawer_open,
+                                    drawer_state,
                                     seller_info: None,
                                     operation_state: OperationState::Idle,
                                     domain,
@@ -676,10 +702,10 @@ impl MycartTab {
                                     ssh_display,
                                     provider_id,
                                     host_ip,
-                                    login_ok: None,
-                                    mycart_ok: None,
-                                    xmpp_ok: None,
-                                    fail2ban_ok: None,
+                                    login_ok,
+                                    mycart_ok,
+                                    xmpp_ok,
+                                    fail2ban_ok,
                                 }
                             })
                             .collect();
