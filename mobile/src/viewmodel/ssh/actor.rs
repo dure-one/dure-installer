@@ -1920,6 +1920,9 @@ impl SshActor {
                     docker_version: None,
                     dure_running: None,
                     dure_services: None,
+                    host_status_raw: None,
+                    docker_ps_raw: None,
+                    dure_containers: Vec::new(),
                     focus_tab: Some(crate::viewmodel::ssh::DrawerTab::Status),
                 };
             }
@@ -1983,7 +1986,7 @@ impl SshActor {
             "Checking Dure status...",
         );
         let dure_check = if ssh_connected {
-            crate::calc::ssh::check_dure_mycart(&host_config, profile_kdbx.as_ref())
+            crate::calc::dure_mycart::check_dure_mycart(&host_config, profile_kdbx.as_ref())
                 .await
                 .ok()
         } else {
@@ -1991,10 +1994,41 @@ impl SshActor {
         };
         let dure_installed = dure_check
             .as_ref()
-            .map(|(installed, _, _)| *installed)
+            .map(|(installed, _)| *installed)
             .unwrap_or(false);
-        let dure_running = dure_check.as_ref().map(|(_, running, _)| *running);
-        let dure_services = dure_check.map(|(_, _, services)| services);
+        let dure_containers = dure_check
+            .as_ref()
+            .map(|(_, containers)| containers.clone())
+            .unwrap_or_default();
+        let dure_running = Some(dure_containers.iter().any(|c| c.status.contains("Up") || c.status.contains("running")));
+        let dure_services = Some(dure_containers.iter().map(|c| c.name.clone()).collect::<Vec<_>>());
+
+        // Collect raw drawer tab contents
+        self.log_to_tab(
+            &host,
+            crate::viewmodel::logs::LogLevel::Info,
+            "Retrieving system status...",
+        );
+        let host_status_raw = if ssh_connected {
+            crate::calc::ssh::get_comprehensive_system_status(&host_config, profile_kdbx.as_ref())
+                .await
+                .ok()
+        } else {
+            None
+        };
+
+        self.log_to_tab(
+            &host,
+            crate::viewmodel::logs::LogLevel::Info,
+            "Retrieving Docker status...",
+        );
+        let docker_ps_raw = if docker_installed {
+            crate::calc::ssh::get_docker_status(&host_config, profile_kdbx.as_ref())
+                .await
+                .ok()
+        } else {
+            None
+        };
 
         // End operation successfully
         if let Err(e) = self.end_operation_success("refresh", &host, log_id).await {
@@ -2012,6 +2046,9 @@ impl SshActor {
             docker_version,
             dure_running,
             dure_services,
+            host_status_raw,
+            docker_ps_raw,
+            dure_containers,
             focus_tab: Some(crate::viewmodel::ssh::DrawerTab::Status),
         }
     }

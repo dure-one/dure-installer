@@ -878,6 +878,9 @@ impl SshTab {
                 docker_version,
                 dure_running,
                 dure_services,
+                host_status_raw,
+                docker_ps_raw,
+                dure_containers,
                 focus_tab,
             }) => {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -922,9 +925,14 @@ impl SshTab {
                             installed: dure_installed,
                             running: dure_running.unwrap_or(false),
                             services: dure_services.clone().unwrap_or_default(),
-                            containers: Vec::new(),
+                            containers: dure_containers.clone(),
                             checked_at: now,
                         });
+
+                        // Populate raw drawer tab contents
+                        row.drawer_state.host_status_raw = host_status_raw;
+                        row.drawer_state.docker_ps_raw = docker_ps_raw;
+                        row.drawer_state.dure_containers = dure_containers;
 
                         Some((
                             row.last_ssh_check.clone(),
@@ -952,6 +960,9 @@ impl SshTab {
                         operation: tr!("ssh-operation-refresh"),
                         completed_at: chrono::Utc::now().timestamp(),
                     };
+                    row.drawer_state.host_status_raw = host_status_raw;
+                    row.drawer_state.docker_ps_raw = docker_ps_raw;
+                    row.drawer_state.dure_containers = dure_containers;
                 }
 
                 dure_info!("Refresh completed for host {}", host);

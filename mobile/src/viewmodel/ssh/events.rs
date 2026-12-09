@@ -196,6 +196,10 @@ pub enum SshEvent {
         docker_version: Option<String>,
         dure_running: Option<bool>,
         dure_services: Option<Vec<String>>,
+        // Raw drawer tab contents
+        host_status_raw: Option<String>,
+        docker_ps_raw: Option<String>,
+        dure_containers: Vec<crate::calc::dure_mycart::DureContainer>,
         focus_tab: Option<crate::viewmodel::ssh::drawer_types::DrawerTab>,
     },
 

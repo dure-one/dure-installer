@@ -1201,8 +1201,6 @@ impl MycartTab {
                 }
             }
             MycartAction::Refresh(site) => {
-                self.loaded = false;
-                self.load_error = None;
                 #[cfg(not(target_arch = "wasm32"))]
                 {
                     if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site) {

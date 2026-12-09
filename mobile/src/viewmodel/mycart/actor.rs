@@ -152,6 +152,36 @@ impl MycartActor {
         let _ = self.event_tx.send(ViewModelEvent::Mycart(event)).await;
     }
 
+    /// Run container status check and fire RefreshCompleted so the Status tab updates.
+    async fn send_refresh_status(
+        &self,
+        site_address: &str,
+        host_config: &crate::config::SshHostConfig,
+        profile_kdbx: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) {
+        let (login_ok, mycart_ok, xmpp_ok, fail2ban_ok) =
+            match crate::calc::dure_mycart::check_dure_mycart(host_config, profile_kdbx).await {
+                Ok((_, containers)) => {
+                    let is_up = |name: &str| {
+                        containers.iter().any(|c| {
+                            c.name.to_lowercase().contains(name)
+                                && (c.status.contains("Up") || c.status.contains("running"))
+                        })
+                    };
+                    (true, is_up("mycart"), is_up("xmppproxy"), is_up("fail2banrs"))
+                }
+                Err(_) => (true, false, false, false),
+            };
+        self.send_event(MycartEvent::RefreshCompleted {
+            site_address: site_address.to_string(),
+            login_ok,
+            mycart_ok,
+            xmpp_ok,
+            fail2ban_ok,
+        })
+        .await;
+    }
+
     // Phase 4: Handler implementations for existing UI commands (stub for now)
     async fn load_stats(&mut self, site_address: String) -> anyhow::Result<()> {
         // ponytail: placeholder - actual implementation needs JWT token from config
@@ -207,8 +237,10 @@ impl MycartActor {
 
         let logs = mycart::get_duremycart_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
-        self.send_event(MycartEvent::MycartLogsLoaded { site_address, logs })
+        self.send_event(MycartEvent::MycartLogsLoaded { site_address: site_address.clone(), logs })
             .await;
+
+        self.send_refresh_status(&site_address, &host_config, profile_kdbx.as_ref()).await;
 
         Ok(())
     }
@@ -237,8 +269,10 @@ impl MycartActor {
 
         let logs = mycart::get_xmppproxy_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
-        self.send_event(MycartEvent::XMPPProxyLogsLoaded { site_address, logs })
+        self.send_event(MycartEvent::XMPPProxyLogsLoaded { site_address: site_address.clone(), logs })
             .await;
+
+        self.send_refresh_status(&site_address, host_config, profile_kdbx.as_ref()).await;
 
         Ok(())
     }
@@ -267,8 +301,10 @@ impl MycartActor {
 
         let logs = mycart::get_fail2banrs_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
-        self.send_event(MycartEvent::Fail2BanRSLogsLoaded { site_address, logs })
+        self.send_event(MycartEvent::Fail2BanRSLogsLoaded { site_address: site_address.clone(), logs })
             .await;
+
+        self.send_refresh_status(&site_address, host_config, profile_kdbx.as_ref()).await;
 
         Ok(())
     }
