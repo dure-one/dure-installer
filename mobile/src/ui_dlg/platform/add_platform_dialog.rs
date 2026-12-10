@@ -69,6 +69,7 @@ impl AddPlatformDialog {
         dialog("add_platform_dialog", &title, &mut self.open)
             .min_width(350.0)
             .max_width(window_width - 120.0)
+            .min_height(window_height * 0.8)
             .max_height(window_height * 0.8)
             .scrollable(true)
             .content(|ui, _open| {
