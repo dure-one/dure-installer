@@ -199,7 +199,7 @@ impl DnsWizard {
             completed_domain: None,
             reauth_mode: false,
             existing_domain: None,
-            cdn_mode: Some(CdnMode::BareHost),
+            cdn_mode: Some(CdnMode::BehindCdn),
             last_cdn_mode: None,
         }
     }
@@ -980,7 +980,7 @@ impl DnsWizard {
         // Live record preview
         ui.group(|ui| {
             if let (Some(ip), Some(domain)) = (self.vm_ip.clone(), self.selected_domain.clone()) {
-                match self.cdn_mode.unwrap_or(CdnMode::BareHost) {
+                match self.cdn_mode.unwrap_or(CdnMode::BehindCdn) {
                     CdnMode::BehindCdn => {
                         ui.monospace(format!("{}    A    {} proxied=true", domain, ip));
                         ui.monospace(format!("www.{}    A    {} proxied=true", domain, ip));
@@ -1037,7 +1037,7 @@ impl DnsWizard {
                 ui.add_space(4.0);
 
                 let add_btn =
-                    ui.add_enabled(self.ns_records_configured, MaterialButton::filled("Add"));
+                    ui.add_enabled(self.ns_records_configured, MaterialButton::filled(&tr!("dns-wizard-button-add")));
                 if add_btn.clicked() {
                     if let Some(domain) = &self.selected_domain {
                         // Extract OAuth tokens from oauth_result
@@ -1579,9 +1579,9 @@ mod tests {
     }
 
     #[test]
-    fn test_cdn_mode_default_is_bare_host() {
+    fn test_cdn_mode_default_is_behind_cdn() {
         let wizard = DnsWizard::new("test-profile".to_string());
-        assert_eq!(wizard.cdn_mode, Some(CdnMode::BareHost));
+        assert_eq!(wizard.cdn_mode, Some(CdnMode::BehindCdn));
     }
 
     #[test]

@@ -22,11 +22,22 @@ impl DnsSettingsDialog {
         self.open = false;
         self.result = None;
         self.operation_log.clear();
+        self.records_auto_detected = false;
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> DnsSettingsAction {
         if !self.open {
             return DnsSettingsAction::None;
+        }
+
+        // Auto-detect CDN mode from fetched records once per open
+        if !self.records_auto_detected {
+            if let Some((check_result, _)) = &self.result {
+                if !check_result.fetched_records.is_empty() {
+                    self.cdn_mode = Some(detect_cdn_mode_from_records(&check_result.fetched_records));
+                    self.records_auto_detected = true;
+                }
+            }
         }
 
         // Mode-change reset (mirrors dns_wizard step4)
@@ -37,6 +48,14 @@ impl DnsSettingsDialog {
 
         let auth_clicked = Cell::new(false);
         let setup_clicked = Cell::new(false);
+        let already_matches = self
+            .result
+            .as_ref()
+            .map(|(r, _)| {
+                !r.fetched_records.is_empty()
+                    && records_match_mode(&r.fetched_records, self.cdn_mode())
+            })
+            .unwrap_or(false);
 
         let window_width = ctx.viewport_rect().width();
         let window_height = ctx.viewport_rect().height();
@@ -104,7 +123,7 @@ impl DnsSettingsDialog {
                 if let (Some(ip), Some(domain)) = (&self.vm_ip, &self.domain) {
                     let ip = ip.clone();
                     let domain = domain.clone();
-                    match self.cdn_mode.unwrap_or(CdnMode::BareHost) {
+                    match self.cdn_mode.unwrap_or(CdnMode::BehindCdn) {
                         CdnMode::BehindCdn => {
                             ui.monospace(format!("{}    A    {} proxied=true", domain, ip));
                             ui.monospace(format!("www.{}    A    {} proxied=true", domain, ip));
@@ -138,7 +157,10 @@ impl DnsSettingsDialog {
 
             if self.has_oauth_token {
                 if ui
-                    .add(MaterialButton::filled(tr!("dns-settings-setup-button")))
+                    .add_enabled(
+                        !already_matches,
+                        MaterialButton::filled(tr!("dns-settings-setup-button")),
+                    )
                     .clicked()
                 {
                     setup_clicked.set(true);
