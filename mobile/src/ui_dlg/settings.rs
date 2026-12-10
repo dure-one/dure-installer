@@ -2,7 +2,8 @@ use crate::ui_dlg::settings_stt::*;
 use crate::Settings;
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, get_global_theme, MaterialButton, ThemeMode};
+use egui_material3::{dialog, get_global_theme, MaterialCheckbox, MaterialSelect, Segment,
+    SegmentedButton, ThemeMode};
 use sys_locale::get_locale;
 
 impl DlgSettings {
@@ -68,186 +69,190 @@ impl DlgSettings {
                 .show(ui, |ui| {
                 ui.heading(tr!("settings"));
                 ui.add_space(8.0);
-                // Language Selector
-                ui.horizontal(|ui| {
-                    ui.label(tr!("language"));
-                    let mut selected_lang = settings.language.clone();
 
-                    egui::ComboBox::from_label("   ")
-                        .selected_text(match selected_lang.as_str() {
-                            "Auto" => "Auto",
-                            "en-US" => "English",
-                            "ko-KR" => "한국어",
-                            _ => &selected_lang,
-                        })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut selected_lang, "Auto".to_string(), "Auto");
-                            ui.selectable_value(&mut selected_lang, "en-US".to_string(), "English");
-                            ui.selectable_value(&mut selected_lang, "ko-KR".to_string(), "한국어");
-                        });
-
-                    if selected_lang != settings.language {
-                        settings.language = selected_lang.clone();
-                        let language_to_apply = if selected_lang == "Auto" {
+                // Language
+                let mut lang_idx: Option<usize> = Some(match settings.language.as_str() {
+                    "en-US" => 1,
+                    "ko-KR" => 2,
+                    _ => 0,
+                });
+                ui.add(
+                    MaterialSelect::new(&mut lang_idx)
+                        .label(tr!("language"))
+                        .option(0, "Auto")
+                        .option(1, "English")
+                        .option(2, "한국어")
+                        .id_salt("lang_select"),
+                );
+                if let Some(idx) = lang_idx {
+                    let new_lang = match idx {
+                        1 => "en-US",
+                        2 => "ko-KR",
+                        _ => "Auto",
+                    };
+                    if new_lang != settings.language {
+                        settings.language = new_lang.to_string();
+                        let to_apply = if idx == 0 {
                             Self::detect_system_language()
                         } else {
-                            selected_lang
+                            new_lang.to_string()
                         };
-                        egui_i18n::set_language(&language_to_apply);
+                        egui_i18n::set_language(&to_apply);
                     }
-                });
+                }
 
                 ui.add_space(8.0);
 
-                // Color Mode Selector
+                // Color Mode
+                let current_mode = get_global_theme()
+                    .lock()
+                    .map(|t| t.theme_mode)
+                    .unwrap_or(ThemeMode::Auto);
+                let mut mode_idx = match current_mode {
+                    ThemeMode::Light => 0usize,
+                    ThemeMode::Auto => 1,
+                    ThemeMode::Dark => 2,
+                };
                 ui.horizontal(|ui| {
                     ui.label(tr!("color-mode"));
-                    if let Ok(mut theme) = get_global_theme().lock() {
-                        let light_selected = theme.theme_mode == ThemeMode::Light;
-                        if ui
-                            .selectable_label(light_selected, tr!("light-mode"))
-                            .clicked()
-                        {
-                            theme.theme_mode = ThemeMode::Light;
-                            settings.theme_mode = Self::theme_mode_to_string(ThemeMode::Light);
-                        }
-
-                        let auto_selected = theme.theme_mode == ThemeMode::Auto;
-                        if ui
-                            .selectable_label(auto_selected, tr!("auto-mode"))
-                            .clicked()
-                        {
-                            theme.theme_mode = ThemeMode::Auto;
-                            settings.theme_mode = Self::theme_mode_to_string(ThemeMode::Auto);
-                        }
-
-                        let dark_selected = theme.theme_mode == ThemeMode::Dark;
-                        if ui
-                            .selectable_label(dark_selected, tr!("dark-mode"))
-                            .clicked()
-                        {
-                            theme.theme_mode = ThemeMode::Dark;
-                            settings.theme_mode = Self::theme_mode_to_string(ThemeMode::Dark);
-                        }
-                    }
+                    ui.add(
+                        SegmentedButton::single(&mut mode_idx)
+                            .segment(Segment::new(tr!("light-mode")))
+                            .segment(Segment::new(tr!("auto-mode")))
+                            .segment(Segment::new(tr!("dark-mode"))),
+                    );
                 });
+                let new_mode = match mode_idx {
+                    0 => ThemeMode::Light,
+                    2 => ThemeMode::Dark,
+                    _ => ThemeMode::Auto,
+                };
+                if new_mode != current_mode {
+                    if let Ok(mut theme) = get_global_theme().lock() {
+                        theme.theme_mode = new_mode;
+                    }
+                    settings.theme_mode = Self::theme_mode_to_string(new_mode);
+                }
 
                 ui.add_space(8.0);
 
-                // Theme Mode Selector (Material Colors)
-                ui.horizontal(|ui| {
-                    ui.label(tr!("theme-mode"));
-                    let mut selected_theme = settings.theme_name.clone();
-                    egui::ComboBox::from_id_salt("theme_selector")
-                        .selected_text(match selected_theme.as_str() {
-                            "leafgreen" => "Leaf Green",
-                            "verysoftblue" => "Very Soft Blue",
-                            "deepcrimson" => "Deep Crimson",
-                            "goldenboy" => "Golden Boy",
-                            "terracotta" => "Terracotta",
-                            "oceanblue" => "Ocean Blue",
-                            _ => "Default",
-                        })
-                        .show_ui(ui, |ui| {
-                            for (value, label) in [
-                                ("default", "Default"),
-                                ("leafgreen", "Leaf Green"),
-                                ("verysoftblue", "Very Soft Blue"),
-                                ("deepcrimson", "Deep Crimson"),
-                                ("goldenboy", "Golden Boy"),
-                                ("terracotta", "Terracotta"),
-                                ("oceanblue", "Ocean Blue"),
-                            ] {
-                                if ui
-                                    .selectable_value(&mut selected_theme, value.to_string(), label)
-                                    .clicked()
-                                {
-                                    settings.theme_name = value.to_string();
-                                    self.theme_to_apply = Some(value.to_string());
-                                }
-                            }
-                        });
+                // Theme (Material Colors)
+                let mut theme_idx: Option<usize> = Some(match settings.theme_name.as_str() {
+                    "leafgreen" => 1,
+                    "verysoftblue" => 2,
+                    "deepcrimson" => 3,
+                    "goldenboy" => 4,
+                    "terracotta" => 5,
+                    "oceanblue" => 6,
+                    _ => 0,
                 });
+                ui.add(
+                    MaterialSelect::new(&mut theme_idx)
+                        .label(tr!("theme-mode"))
+                        .option(0, "Default")
+                        .option(1, "Leaf Green")
+                        .option(2, "Very Soft Blue")
+                        .option(3, "Deep Crimson")
+                        .option(4, "Golden Boy")
+                        .option(5, "Terracotta")
+                        .option(6, "Ocean Blue")
+                        .id_salt("theme_select"),
+                );
+                if let Some(idx) = theme_idx {
+                    let new_name = match idx {
+                        1 => "leafgreen",
+                        2 => "verysoftblue",
+                        3 => "deepcrimson",
+                        4 => "goldenboy",
+                        5 => "terracotta",
+                        6 => "oceanblue",
+                        _ => "default",
+                    };
+                    if new_name != settings.theme_name {
+                        settings.theme_name = new_name.to_string();
+                        self.theme_to_apply = Some(new_name.to_string());
+                    }
+                }
 
                 ui.add_space(8.0);
 
                 // Text Style Override Selector
-                ui.horizontal(|ui| {
-                    let mut override_text_style = ui.style().override_text_style.clone();
-                    ui.label(tr!("text-style"));
-                    egui::ComboBox::from_id_salt("override_text_style")
-                        .selected_text(match &override_text_style {
-                            None => "None".to_owned(),
-                            Some(s) => s.to_string(),
-                        })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut override_text_style, None, "None");
-                            let all_text_styles = ui.style().text_styles();
-                            for style in all_text_styles {
-                                use egui_material3::theme::get_global_color;
-                                let text = egui::RichText::new(style.to_string())
-                                    .text_style(style.clone())
-                                    .color(get_global_color("onSurface"));
-                                ui.selectable_value(&mut override_text_style, Some(style), text);
-                            }
-                        });
-                    let text_style = override_text_style.clone();
-                    ui.ctx().style_mut(|s| {
-                        s.override_text_style = text_style.clone();
-                    });
-
-                    let style_string = match text_style {
-                        None => String::new(),
-                        Some(s) => s.to_string(),
-                    };
-                    if style_string != settings.override_text_style {
-                        settings.override_text_style = style_string;
-                    }
-                });
+                let all_text_styles: Vec<egui::TextStyle> = ui.style().text_styles();
+                let current_override = ui.style().override_text_style.clone();
+                let mut style_idx: Option<usize> = current_override
+                    .as_ref()
+                    .and_then(|s| all_text_styles.iter().position(|t| t == s));
+                let mut style_select = MaterialSelect::new(&mut style_idx)
+                    .label(tr!("text-style"))
+                    .placeholder("None")
+                    .id_salt("text_style_select");
+                for (i, style) in all_text_styles.iter().enumerate() {
+                    style_select = style_select.option(i, style.to_string());
+                }
+                ui.add(style_select);
+                let new_style = style_idx.and_then(|i| all_text_styles.get(i).cloned());
+                ui.ctx().style_mut(|s| s.override_text_style = new_style.clone());
+                let style_string = new_style.map(|s| s.to_string()).unwrap_or_default();
+                if style_string != settings.override_text_style {
+                    settings.override_text_style = style_string;
+                }
 
                 ui.add_space(8.0);
 
                 // Show Logs and Log Level
+                use crate::LogLevel;
+                let current_level = LogLevel::from_str(&settings.log_level);
+                let mut level_idx = match current_level {
+                    LogLevel::Error => 0usize,
+                    LogLevel::Warn => 1,
+                    LogLevel::Info => 2,
+                    LogLevel::Debug => 3,
+                    LogLevel::Trace => 4,
+                };
                 ui.horizontal(|ui| {
                     ui.label(tr!("show-logs"));
-                    let show_logs_changed =
-                        ui.checkbox(&mut settings.show_logs, tr!("show")).changed();
-                    if show_logs_changed {
-                        crate::dure_info!(
-                            " Show Logs checkbox toggled: show_logs={}",
-                            settings.show_logs
-                        );
-                    }
-
-                    use crate::LogLevel;
-                    let current_level = LogLevel::from_str(&settings.log_level);
-
-                    let mut level_changed = false;
-                    for (level, label) in [
-                        (LogLevel::Error, "ERROR"),
-                        (LogLevel::Warn, "WARN"),
-                        (LogLevel::Info, "INFO"),
-                        (LogLevel::Debug, "DEBUG"),
-                        (LogLevel::Trace, "TRACE"),
-                    ] {
-                        let selected = current_level == level;
-                        if ui.selectable_label(selected, label).clicked() {
-                            settings.log_level = level.as_str().to_string();
-                            level_changed = true;
-                            #[cfg(not(target_arch = "wasm32"))]
-                            crate::log_capture::update_log_level(&settings.log_level);
-                        }
-                    }
-
-                    // Update log settings when show_logs or log_level changes
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if show_logs_changed || level_changed {
-                        crate::log_capture::update_log_settings(
-                            settings.show_logs,
-                            LogLevel::from_str(&settings.log_level),
-                        );
-                    }
+                    ui.add(
+                        SegmentedButton::single(&mut level_idx)
+                            .segment(Segment::new("ERROR"))
+                            .segment(Segment::new("WARN"))
+                            .segment(Segment::new("INFO"))
+                            .segment(Segment::new("DEBUG"))
+                            .segment(Segment::new("TRACE")),
+                    );
                 });
+                let new_level = match level_idx {
+                    0 => LogLevel::Error,
+                    1 => LogLevel::Warn,
+                    2 => LogLevel::Info,
+                    3 => LogLevel::Debug,
+                    _ => LogLevel::Trace,
+                };
+                let level_changed = new_level != current_level;
+                if level_changed {
+                    settings.log_level = new_level.as_str().to_string();
+                    #[cfg(not(target_arch = "wasm32"))]
+                    crate::log_capture::update_log_level(&settings.log_level);
+                }
+
+                ui.add_space(4.0);
+
+                let show_logs_changed = ui
+                    .add(MaterialCheckbox::new(&mut settings.show_logs, tr!("show")))
+                    .changed();
+                if show_logs_changed {
+                    crate::dure_info!(
+                        " Show Logs checkbox toggled: show_logs={}",
+                        settings.show_logs
+                    );
+                }
+
+                #[cfg(not(target_arch = "wasm32"))]
+                if show_logs_changed || level_changed {
+                    crate::log_capture::update_log_settings(
+                        settings.show_logs,
+                        LogLevel::from_str(&settings.log_level),
+                    );
+                }
 
                 ui.add_space(8.0);
                 });

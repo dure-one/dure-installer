@@ -28,18 +28,10 @@ impl<T: DrawerTabTrait + 'static> TabBar<T> {
 
     /// Show tab bar and return clicked tab if any
     pub fn show(&self, ui: &mut egui::Ui, current_tab: T) -> Option<T> {
-        use egui_material3::theme::get_global_color;
         let mut clicked_tab = None;
-
-        // Use Material 3 primary container for selected tab background
-        let primary_color = get_global_color("primaryContainer");
 
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = self.spacing;
-
-            // Override selection color with Material 3 primary container
-            let original_bg = ui.visuals().selection.bg_fill;
-            ui.visuals_mut().selection.bg_fill = primary_color;
 
             for tab in T::all() {
                 let is_selected = current_tab == *tab;
@@ -47,9 +39,6 @@ impl<T: DrawerTabTrait + 'static> TabBar<T> {
                     clicked_tab = Some(*tab);
                 }
             }
-
-            // Restore original color
-            ui.visuals_mut().selection.bg_fill = original_bg;
         });
 
         clicked_tab
