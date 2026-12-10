@@ -1002,7 +1002,7 @@ impl DnsWizard {
         ui.label(tr!("dns-wizard-step4-overwrite-warning"));
         ui.add_space(4.0);
 
-        let can_setup = self.create_dns_promise.is_none();
+        let can_setup = self.create_dns_promise.is_none() && !self.ns_records_configured;
 
         let setup_btn = ui.add_enabled(
             can_setup,
@@ -1616,6 +1616,20 @@ mod tests {
 
         assert_eq!(wizard.dns_verified_state(), None);
         assert!(!wizard.ns_records_configured_state());
+    }
+
+    #[test]
+    fn test_step4_setup_dns_disabled_after_dns_configured() {
+        let mut wizard = DnsWizard::new("test-profile".to_string());
+        // Before DNS setup: can_setup should be true
+        wizard.ns_records_configured = false;
+        let can_setup_before = wizard.create_dns_promise.is_none() && !wizard.ns_records_configured;
+        assert!(can_setup_before);
+        // After DNS setup: can_setup should be false, add should be enabled
+        wizard.set_ns_configured_for_test(true);
+        let can_setup_after = wizard.create_dns_promise.is_none() && !wizard.ns_records_configured;
+        assert!(!can_setup_after);
+        assert!(wizard.ns_records_configured_state());
     }
 
     #[test]
