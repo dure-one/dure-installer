@@ -152,36 +152,6 @@ impl MycartActor {
         let _ = self.event_tx.send(ViewModelEvent::Mycart(event)).await;
     }
 
-    /// Run container status check and fire RefreshCompleted so the Status tab updates.
-    async fn send_refresh_status(
-        &self,
-        site_address: &str,
-        host_config: &crate::config::SshHostConfig,
-        profile_kdbx: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
-    ) {
-        let (login_ok, mycart_ok, xmpp_ok, fail2ban_ok) =
-            match crate::calc::dure_mycart::check_dure_mycart(host_config, profile_kdbx).await {
-                Ok((_, containers)) => {
-                    let is_up = |name: &str| {
-                        containers.iter().any(|c| {
-                            c.name.to_lowercase().contains(name)
-                                && (c.status.contains("Up") || c.status.contains("running"))
-                        })
-                    };
-                    (true, is_up("mycart"), is_up("xmppproxy"), is_up("fail2banrs"))
-                }
-                Err(_) => (true, false, false, false),
-            };
-        self.send_event(MycartEvent::RefreshCompleted {
-            site_address: site_address.to_string(),
-            login_ok,
-            mycart_ok,
-            xmpp_ok,
-            fail2ban_ok,
-        })
-        .await;
-    }
-
     // Phase 4: Handler implementations for existing UI commands (stub for now)
     async fn load_stats(&mut self, site_address: String) -> anyhow::Result<()> {
         // ponytail: placeholder - actual implementation needs JWT token from config
@@ -237,10 +207,8 @@ impl MycartActor {
 
         let logs = mycart::get_duremycart_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
-        self.send_event(MycartEvent::MycartLogsLoaded { site_address: site_address.clone(), logs })
+        self.send_event(MycartEvent::MycartLogsLoaded { site_address, logs })
             .await;
-
-        self.send_refresh_status(&site_address, &host_config, profile_kdbx.as_ref()).await;
 
         Ok(())
     }
@@ -269,10 +237,8 @@ impl MycartActor {
 
         let logs = mycart::get_xmppproxy_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
-        self.send_event(MycartEvent::XMPPProxyLogsLoaded { site_address: site_address.clone(), logs })
+        self.send_event(MycartEvent::XMPPProxyLogsLoaded { site_address, logs })
             .await;
-
-        self.send_refresh_status(&site_address, host_config, profile_kdbx.as_ref()).await;
 
         Ok(())
     }
@@ -301,10 +267,8 @@ impl MycartActor {
 
         let logs = mycart::get_fail2banrs_logs(host_config, limit, profile_kdbx.as_ref()).await?;
 
-        self.send_event(MycartEvent::Fail2BanRSLogsLoaded { site_address: site_address.clone(), logs })
+        self.send_event(MycartEvent::Fail2BanRSLogsLoaded { site_address, logs })
             .await;
-
-        self.send_refresh_status(&site_address, host_config, profile_kdbx.as_ref()).await;
 
         Ok(())
     }
@@ -560,46 +524,63 @@ impl MycartActor {
         let host_config = mycart::resolve_ssh_host_for_site(&config, site)
             .ok_or_else(|| anyhow::anyhow!("No SSH host found for site: {}", site_address))?;
 
-        // 1. Login attempt
+        // 1. Login check
         let login_ok = crate::calc::ssh::test_connection(&host_config, profile_kdbx.as_ref())
             .await
             .map(|r| r.success)
             .unwrap_or(false);
-
-        // 2-4. Check containers (only if login succeeded)
-        let (mycart_ok, xmpp_ok, fail2ban_ok) = if login_ok {
-            match crate::calc::dure_mycart::check_dure_mycart(&host_config, profile_kdbx.as_ref())
-                .await
-            {
-                Ok((_, containers)) => {
-                    let is_up = |name: &str| {
-                        containers.iter().any(|c| {
-                            c.name.to_lowercase().contains(name)
-                                && (c.status.contains("Up") || c.status.contains("running"))
-                        })
-                    };
-                    (is_up("mycart"), is_up("xmppproxy"), is_up("fail2banrs"))
-                }
-                Err(e) => {
-                    dure_error!("[MycartActor] Container check failed: {}", e);
-                    (false, false, false)
-                }
-            }
-        } else {
-            (false, false, false)
-        };
-
-        self.send_event(MycartEvent::RefreshCompleted {
+        dure_info!("[MycartActor] Check Login: {}", login_ok);
+        self.send_event(MycartEvent::LoginChecked {
             site_address: site_address.clone(),
-            login_ok,
-            mycart_ok,
-            xmpp_ok,
-            fail2ban_ok,
+            ok: login_ok,
         })
         .await;
 
-        // Populate each service tab (logs + config) if login succeeded
+        // 2-4. Container + process checks (only if login succeeded)
         if login_ok {
+            let mycart_ok = match crate::calc::dure_mycart::check_dure_mycart(
+                &host_config,
+                profile_kdbx.as_ref(),
+            )
+            .await
+            {
+                Ok((_, containers)) => {
+                    // Stack is "up" if any container is running
+                    containers.iter().any(|c| c.status.contains("Up") || c.status.contains("running"))
+                }
+                Err(e) => {
+                    dure_error!("[MycartActor] Container check failed: {}", e);
+                    false
+                }
+            };
+            dure_info!("[MycartActor] Check Mycart: {}", mycart_ok);
+            self.send_event(MycartEvent::MycartChecked {
+                site_address: site_address.clone(),
+                ok: mycart_ok,
+            })
+            .await;
+
+            // Always run process checks when login succeeds — pgrep fails gracefully if container absent
+            let (xmpp_ok, fail2ban_ok) =
+                crate::calc::dure_mycart::check_dure_service_processes(
+                    &host_config,
+                    profile_kdbx.as_ref(),
+                )
+                .await
+                .unwrap_or((false, false));
+            dure_info!("[MycartActor] Check XMPPProxy: {}, Fail2BanRS: {}", xmpp_ok, fail2ban_ok);
+            self.send_event(MycartEvent::XMPPProxyChecked {
+                site_address: site_address.clone(),
+                ok: xmpp_ok,
+            })
+            .await;
+            self.send_event(MycartEvent::Fail2BanRSChecked {
+                site_address: site_address.clone(),
+                ok: fail2ban_ok,
+            })
+            .await;
+
+            // Populate service tabs (logs + config)
             let limit = crate::calc::log_merge::LOG_CHUNK;
             let _ = self.load_mycart_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
             let _ = self.load_mycart_config(site_address.clone(), profile_kdbx.clone()).await;
@@ -607,8 +588,11 @@ impl MycartActor {
             let _ = self.load_xmppproxy_config(site_address.clone(), profile_kdbx.clone()).await;
             let _ = self.load_fail2banrs_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
             let _ = self.load_fail2banrs_config(site_address.clone(), profile_kdbx.clone()).await;
-            let _ = self.load_fail2banrs_nft(site_address, profile_kdbx).await;
+            let _ = self.load_fail2banrs_nft(site_address.clone(), profile_kdbx.clone()).await;
         }
+
+        self.send_event(MycartEvent::RefreshCompleted { site_address })
+            .await;
 
         Ok(())
     }

@@ -615,34 +615,18 @@ impl SshTab {
                             keyring_domain: host_config.keyring_domain.clone(),
                             username,
                             domain,
-                            ssh_connected: host_config
-                                .last_ssh_check
-                                .as_ref()
-                                .map(|c| c.connected)
-                                .unwrap_or(false),
-                            host_installed: host_config
-                                .last_host_check
-                                .as_ref()
-                                .map(|c| c.installed)
-                                .unwrap_or(false),
-                            docker_installed: host_config
-                                .last_docker_check
-                                .as_ref()
-                                .map(|c| c.installed)
-                                .unwrap_or_else(|| !host_config.docker_containers.is_empty()),
-                            dure_installed: host_config
-                                .last_dure_check
-                                .as_ref()
-                                .map(|c| c.installed)
-                                .unwrap_or(false),
+                            ssh_connected: false,
+                            host_installed: false,
+                            docker_installed: false,
+                            dure_installed: false,
                             ssh_private_key: host_config.private_key_path.clone(),
                             drawer_open,
                             drawer_state,
                             operation_state: OperationState::Idle,
-                            last_ssh_check: host_config.last_ssh_check.clone(),
-                            last_host_check: host_config.last_host_check.clone(),
-                            last_docker_check: host_config.last_docker_check.clone(),
-                            last_dure_check: host_config.last_dure_check.clone(),
+                            last_ssh_check: None,
+                            last_host_check: None,
+                            last_docker_check: None,
+                            last_dure_check: None,
                             tunnel_enabled,
                             tunnel_local_port: host_config.tunnel_local_port,
                             tunnel_remote_host: host_config.tunnel_remote_host.clone(),
@@ -988,18 +972,20 @@ impl SshTab {
                             error: error.clone(),
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        row.operation_state = if error.is_none() {
-                            OperationState::Completed {
-                                operation: tr!("ssh-operation-ssh-check"),
-                                completed_at: chrono::Utc::now().timestamp(),
-                            }
-                        } else {
-                            OperationState::Failed {
-                                operation: tr!("ssh-operation-ssh-check"),
-                                error: error.unwrap(),
-                                failed_at: chrono::Utc::now().timestamp(),
-                            }
-                        };
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                            row.operation_state = if error.is_none() {
+                                OperationState::Completed {
+                                    operation: tr!("ssh-operation-ssh-check"),
+                                    completed_at: chrono::Utc::now().timestamp(),
+                                }
+                            } else {
+                                OperationState::Failed {
+                                    operation: tr!("ssh-operation-ssh-check"),
+                                    error: error.unwrap(),
+                                    failed_at: chrono::Utc::now().timestamp(),
+                                }
+                            };
+                        }
                         Some((
                             row.last_ssh_check.clone(),
                             row.last_host_check.clone(),
@@ -1024,18 +1010,20 @@ impl SshTab {
                         error: error.clone(),
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    row.operation_state = if error.is_none() {
-                        OperationState::Completed {
-                            operation: tr!("ssh-operation-ssh-check"),
-                            completed_at: chrono::Utc::now().timestamp(),
-                        }
-                    } else {
-                        OperationState::Failed {
-                            operation: tr!("ssh-operation-ssh-check"),
-                            error: error.unwrap(),
-                            failed_at: chrono::Utc::now().timestamp(),
-                        }
-                    };
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        row.operation_state = if error.is_none() {
+                            OperationState::Completed {
+                                operation: tr!("ssh-operation-ssh-check"),
+                                completed_at: chrono::Utc::now().timestamp(),
+                            }
+                        } else {
+                            OperationState::Failed {
+                                operation: tr!("ssh-operation-ssh-check"),
+                                error: error.unwrap(),
+                                failed_at: chrono::Utc::now().timestamp(),
+                            }
+                        };
+                    }
                 }
             }
 
@@ -1062,10 +1050,12 @@ impl SshTab {
                             missing_packages,
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        row.operation_state = OperationState::Completed {
-                            operation: tr!("ssh-operation-host-check"),
-                            completed_at: chrono::Utc::now().timestamp(),
-                        };
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                            row.operation_state = OperationState::Completed {
+                                operation: tr!("ssh-operation-host-check"),
+                                completed_at: chrono::Utc::now().timestamp(),
+                            };
+                        }
                         Some((
                             row.last_ssh_check.clone(),
                             row.last_host_check.clone(),
@@ -1090,10 +1080,12 @@ impl SshTab {
                         missing_packages,
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    row.operation_state = OperationState::Completed {
-                        operation: tr!("ssh-operation-base-check"),
-                        completed_at: chrono::Utc::now().timestamp(),
-                    };
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        row.operation_state = OperationState::Completed {
+                            operation: tr!("ssh-operation-base-check"),
+                            completed_at: chrono::Utc::now().timestamp(),
+                        };
+                    }
                 }
             }
 
@@ -1147,10 +1139,12 @@ impl SshTab {
                             version,
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        row.operation_state = OperationState::Completed {
-                            operation: tr!("ssh-operation-docker-check"),
-                            completed_at: chrono::Utc::now().timestamp(),
-                        };
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                            row.operation_state = OperationState::Completed {
+                                operation: tr!("ssh-operation-docker-check"),
+                                completed_at: chrono::Utc::now().timestamp(),
+                            };
+                        }
                         Some((
                             row.last_ssh_check.clone(),
                             row.last_host_check.clone(),
@@ -1175,10 +1169,12 @@ impl SshTab {
                         version,
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    row.operation_state = OperationState::Completed {
-                        operation: tr!("ssh-operation-docker-check"),
-                        completed_at: chrono::Utc::now().timestamp(),
-                    };
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        row.operation_state = OperationState::Completed {
+                            operation: tr!("ssh-operation-docker-check"),
+                            completed_at: chrono::Utc::now().timestamp(),
+                        };
+                    }
                 }
             }
 
@@ -1279,10 +1275,12 @@ impl SshTab {
                             containers: containers.clone(),
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        row.operation_state = OperationState::Completed {
-                            operation: tr!("ssh-operation-dure-check"),
-                            completed_at: chrono::Utc::now().timestamp(),
-                        };
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                            row.operation_state = OperationState::Completed {
+                                operation: tr!("ssh-operation-dure-check"),
+                                completed_at: chrono::Utc::now().timestamp(),
+                            };
+                        }
                         row.drawer_state.dure_containers = containers.clone();
                         Some((
                             row.last_ssh_check.clone(),
@@ -1310,10 +1308,12 @@ impl SshTab {
                         containers: containers.clone(),
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    row.operation_state = OperationState::Completed {
-                        operation: tr!("ssh-operation-dure-check"),
-                        completed_at: chrono::Utc::now().timestamp(),
-                    };
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        row.operation_state = OperationState::Completed {
+                            operation: tr!("ssh-operation-dure-check"),
+                            completed_at: chrono::Utc::now().timestamp(),
+                        };
+                    }
                     row.drawer_state.dure_containers = containers;
                 }
             }

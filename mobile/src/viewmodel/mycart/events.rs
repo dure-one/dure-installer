@@ -69,13 +69,27 @@ pub enum MycartEvent {
         job: crate::api::mycart::CrontabJob,
     },
 
-    // Refresh: SSH login + container health check results
+    // Refresh: progressive per-check status events
+    LoginChecked {
+        site_address: String,
+        ok: bool,
+    },
+    MycartChecked {
+        site_address: String,
+        ok: bool,
+    },
+    XMPPProxyChecked {
+        site_address: String,
+        ok: bool,
+    },
+    Fail2BanRSChecked {
+        site_address: String,
+        ok: bool,
+    },
+
+    // Refresh: state transition only (checks reported via above events)
     RefreshCompleted {
         site_address: String,
-        login_ok: bool,
-        mycart_ok: bool,
-        xmpp_ok: bool,
-        fail2ban_ok: bool,
     },
 
     // Error

@@ -73,31 +73,61 @@ pub async fn check_dure_mycart(
         return Ok((false, Vec::new()));
     }
 
-    // Get docker compose ps output
-    let compose_ps = "cd /srv/dure-mycart/prosody-mycart-stack && docker compose ps --format '{{.Name}}|{{.Status}}|{{.Image}}' 2>/dev/null || echo ''";
+    // Get docker compose ps output — use plain text format for broader docker compose compat
+    let compose_ps = "cd /srv/dure-mycart/prosody-mycart-stack && docker compose ps 2>/dev/null || docker-compose ps 2>/dev/null || echo ''";
     let ps_output = ssh::execute_command(host_config, compose_ps, profile_keyring)
         .await
         .unwrap_or_default();
 
+    dure_info!("[dure_mycart] docker compose ps output:\n{}", ps_output.trim());
+
+    // Parse plain-text `docker compose ps` output (header + rows)
+    // Columns: NAME  IMAGE  COMMAND  SERVICE  CREATED  STATUS  PORTS
     let mut containers = Vec::new();
     for line in ps_output.lines() {
         let line = line.trim();
-        if line.is_empty() {
+        // Skip header, separator (---...), and empty lines
+        if line.is_empty()
+            || line.starts_with("NAME")
+            || line.starts_with("Name")
+            || line.starts_with('-')
+        {
             continue;
         }
-
-        let parts: Vec<&str> = line.split('|').collect();
-        if parts.len() >= 3 {
-            containers.push(DureContainer {
-                name: parts[0].to_string(),
-                status: parts[1].to_string(),
-                image: parts[2].to_string(),
-            });
+        // First whitespace-delimited token is the container name
+        let name = line.split_whitespace().next().unwrap_or("").to_string();
+        if name.is_empty() {
+            continue;
         }
+        // Check any word equals "Up" or "running" (handles all spacing variants)
+        let status = if line.split_whitespace().any(|w| w == "Up" || w == "running") {
+            "Up".to_string()
+        } else {
+            "stopped".to_string()
+        };
+        containers.push(DureContainer { name, status, image: String::new() });
     }
+
+    dure_info!("[dure_mycart] parsed {} containers: {:?}", containers.len(), containers.iter().map(|c| format!("{}:{}", c.name, c.status)).collect::<Vec<_>>());
 
     let installed = !containers.is_empty();
     Ok((installed, containers))
+}
+
+/// Check if xmpp-proxy and fail2ban-rs processes are running inside dure-mycart container
+pub async fn check_dure_service_processes(
+    host_config: &SshHostConfig,
+    profile_keyring: Option<&Arc<DatabaseHandle>>,
+) -> Result<(bool, bool)> {
+    // Use ps + grep via explicit busybox paths to avoid PATH issues in minimal containers
+    let cmd = "docker exec dure-mycart /bin/busybox sh -c \
+        '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep xmpp-proxy && echo xmpp_ok || echo xmpp_fail; \
+         /bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep fail2ban && echo fail2ban_ok || echo fail2ban_fail'";
+    let output = ssh::execute_command(host_config, cmd, profile_keyring)
+        .await
+        .unwrap_or_default();
+    dure_info!("[dure_mycart] process check output: {:?}", output.trim());
+    Ok((output.contains("xmpp_ok"), output.contains("fail2ban_ok")))
 }
 
 /// Get docker logs for a specific container

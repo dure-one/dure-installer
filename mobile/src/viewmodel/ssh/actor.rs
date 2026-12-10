@@ -1947,6 +1947,13 @@ impl SshActor {
         } else {
             None
         };
+        self.send_event(SshEvent::SshCheckCompleted {
+            host: host.clone(),
+            connected: ssh_connected,
+            error: ssh_error.clone(),
+            focus_tab: None,
+        })
+        .await;
 
         self.log_to_tab(
             &host,
@@ -1964,6 +1971,13 @@ impl SshActor {
             .as_ref()
             .map(|p| p.is_empty())
             .unwrap_or(false);
+        self.send_event(SshEvent::HostCheckCompleted {
+            host: host.clone(),
+            installed: host_installed,
+            missing_packages: host_missing_packages.clone().unwrap_or_default(),
+            focus_tab: None,
+        })
+        .await;
 
         self.log_to_tab(
             &host,
@@ -1979,6 +1993,13 @@ impl SshActor {
             None
         };
         let docker_installed = docker_version.is_some();
+        self.send_event(SshEvent::DockerCheckCompleted {
+            host: host.clone(),
+            installed: docker_installed,
+            version: docker_version.clone(),
+            focus_tab: None,
+        })
+        .await;
 
         self.log_to_tab(
             &host,
@@ -2002,6 +2023,15 @@ impl SshActor {
             .unwrap_or_default();
         let dure_running = Some(dure_containers.iter().any(|c| c.status.contains("Up") || c.status.contains("running")));
         let dure_services = Some(dure_containers.iter().map(|c| c.name.clone()).collect::<Vec<_>>());
+        self.send_event(SshEvent::DureCheckCompleted {
+            host: host.clone(),
+            installed: dure_installed,
+            running: dure_running.unwrap_or(false),
+            services: dure_services.clone().unwrap_or_default(),
+            containers: dure_containers.clone(),
+            focus_tab: None,
+        })
+        .await;
 
         // Collect raw drawer tab contents
         self.log_to_tab(
@@ -2753,6 +2783,13 @@ impl SshActor {
             Ok((inst, cont)) => {
                 let run = cont.iter().any(|c| c.status.contains("Up"));
                 let services: Vec<String> = cont.iter().map(|c| c.name.clone()).collect();
+                dure_info!(
+                    "[CheckDure] {} containers: {:?}, installed={}, running={}",
+                    cont.len(),
+                    cont.iter().map(|c| format!("{}:{}", c.name, c.status)).collect::<Vec<_>>(),
+                    inst,
+                    run
+                );
 
                 let status = if inst && run {
                     " Dure installed and running"
@@ -2801,6 +2838,7 @@ impl SshActor {
 
             let mut container_logs = std::collections::HashMap::new();
             for container in &containers {
+                dure_info!("[CheckDure] fetching logs for container: {}", container.name);
                 match crate::calc::dure_mycart::get_container_logs(
                     &host_config,
                     &container.name,
@@ -2810,6 +2848,7 @@ impl SshActor {
                 .await
                 {
                     Ok(logs) => {
+                        dure_info!("[CheckDure] got {} log lines for {}", logs.len(), container.name);
                         container_logs.insert(container.name.clone(), logs);
                     }
                     Err(e) => {

@@ -923,7 +923,9 @@ impl MycartTab {
                         );
                         row.drawer_state.mycart_loading = false;
                         // Silent 5s refreshes must not steal focus or touch the operation state.
+                        // Full refresh owns state transition via RefreshCompleted (sent last).
                         let running = match &row.operation_state {
+                            OperationState::InProgress { operation, .. } if operation == "Refresh" => None,
                             OperationState::InProgress { operation, .. } => Some(
                                 operation == crate::ui_components::op_progress::LOADING_OLDER_LOGS,
                             ),
@@ -970,7 +972,9 @@ impl MycartTab {
                         );
                         row.drawer_state.xmppproxy_loading = false;
                         // Silent 5s refreshes must not steal focus or touch the operation state.
+                        // Full refresh owns state transition via RefreshCompleted (sent last).
                         let running = match &row.operation_state {
+                            OperationState::InProgress { operation, .. } if operation == "Refresh" => None,
                             OperationState::InProgress { operation, .. } => Some(
                                 operation == crate::ui_components::op_progress::LOADING_OLDER_LOGS,
                             ),
@@ -1016,7 +1020,9 @@ impl MycartTab {
                         );
                         row.drawer_state.fail2banrs_loading = false;
                         // Silent 5s refreshes must not steal focus or touch the operation state.
+                        // Full refresh owns state transition via RefreshCompleted (sent last).
                         let running = match &row.operation_state {
+                            OperationState::InProgress { operation, .. } if operation == "Refresh" => None,
                             OperationState::InProgress { operation, .. } => Some(
                                 operation == crate::ui_components::op_progress::LOADING_OLDER_LOGS,
                             ),
@@ -1114,19 +1120,37 @@ impl MycartTab {
                         row.drawer_state.fail2banrs_nft_loading = false;
                     }
                 }
-                MycartEvent::RefreshCompleted {
-                    site_address,
-                    login_ok,
-                    mycart_ok,
-                    xmpp_ok,
-                    fail2ban_ok,
-                } => {
+                MycartEvent::LoginChecked { site_address, ok } => {
+                    dure_info!(project_id = site_address, "Login check: {}", ok);
                     if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site_address)
                     {
-                        row.login_ok = Some(login_ok);
-                        row.mycart_ok = Some(mycart_ok);
-                        row.xmpp_ok = Some(xmpp_ok);
-                        row.fail2ban_ok = Some(fail2ban_ok);
+                        row.login_ok = Some(ok);
+                    }
+                }
+                MycartEvent::MycartChecked { site_address, ok } => {
+                    dure_info!(project_id = site_address, "Mycart check: {}", ok);
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site_address)
+                    {
+                        row.mycart_ok = Some(ok);
+                    }
+                }
+                MycartEvent::XMPPProxyChecked { site_address, ok } => {
+                    dure_info!(project_id = site_address, "XMPPProxy check: {}", ok);
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site_address)
+                    {
+                        row.xmpp_ok = Some(ok);
+                    }
+                }
+                MycartEvent::Fail2BanRSChecked { site_address, ok } => {
+                    dure_info!(project_id = site_address, "Fail2BanRS check: {}", ok);
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site_address)
+                    {
+                        row.fail2ban_ok = Some(ok);
+                    }
+                }
+                MycartEvent::RefreshCompleted { site_address } => {
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.site_address == site_address)
+                    {
                         row.operation_state = OperationState::Completed {
                             operation: "Refresh".to_string(),
                             completed_at: chrono::Utc::now().timestamp(),
