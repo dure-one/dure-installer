@@ -158,12 +158,19 @@ pub async fn get_seller_info(
 
     let jwt_token = site
         .jwt_token
-        .as_ref()
+        .clone()
         .ok_or_else(|| anyhow::anyhow!("No JWT token - site needs re-authentication"))?;
 
-    mycart::get_seller_info(site_address, jwt_token)
-        .await
-        .context("Failed to get seller info")
+    let result = mycart::get_seller_info(site_address, &jwt_token).await;
+    if let Err(ref e) = result {
+        if is_auth_error(e) {
+            let new_jwt = refresh_jwt_for_site(config_path, site_address).await?;
+            return mycart::get_seller_info(site_address, &new_jwt)
+                .await
+                .context("Failed to get seller info");
+        }
+    }
+    result.context("Failed to get seller info")
 }
 
 /// Get site logs from /srv/data/logs
@@ -390,6 +397,53 @@ pub async fn get_fail2banrs_nft(
     Ok(nft_rules)
 }
 
+/// Re-authenticate and persist the refreshed JWT for a mycart site.
+#[cfg(not(target_arch = "wasm32"))]
+async fn refresh_jwt_for_site(
+    config_path: &std::path::Path,
+    site_address: &str,
+) -> Result<String> {
+    let config = AppConfig::load_or_default(&config_path.to_path_buf());
+    let site = config
+        .mycart_sites
+        .iter()
+        .find(|s| s.site_address == site_address)
+        .ok_or_else(|| anyhow::anyhow!("Mycart site '{}' not found", site_address))?;
+
+    let password_bytes = crypt::decode_base64(&site.encrypted_password)
+        .context("Failed to decode stored password")?;
+    let password = String::from_utf8(password_bytes)
+        .map_err(|_| anyhow::anyhow!("Stored password is not valid UTF-8"))?;
+
+    let new_jwt = mycart::login_and_get_token(site_address, &site.email, &password)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("Re-authentication failed: invalid credentials"))?;
+
+    let mut config = AppConfig::load_or_default(&config_path.to_path_buf());
+    if let Some(s) = config
+        .mycart_sites
+        .iter_mut()
+        .find(|s| s.site_address == site_address)
+    {
+        s.jwt_token = Some(new_jwt.clone());
+        s.updated_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+    }
+    config
+        .save(&config_path.to_path_buf())
+        .context("Failed to save refreshed JWT")?;
+
+    dure_info!(project_id = site_address, "JWT refreshed for '{}'", site_address);
+    Ok(new_jwt)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn is_auth_error(e: &anyhow::Error) -> bool {
+    e.to_string().contains("Unauthorized")
+}
+
 /// Get crontab jobs for a mycart site (high-level wrapper with JWT loading)
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn get_site_crontab(
@@ -437,7 +491,7 @@ pub async fn get_site_crontab(
         })?;
 
     log::debug!("get_site_crontab: found site, checking JWT token");
-    let jwt_token = site.jwt_token.as_ref().ok_or_else(|| {
+    let jwt_token = site.jwt_token.clone().ok_or_else(|| {
         log::error!("get_site_crontab: no JWT token for site '{}'", site_address);
         anyhow::anyhow!(
             "No JWT token for site '{}' - site needs re-authentication",
@@ -446,7 +500,15 @@ pub async fn get_site_crontab(
     })?;
 
     log::debug!("get_site_crontab: calling list_crontab API");
-    list_crontab(site_address, jwt_token).await
+    let result = list_crontab(site_address, &jwt_token).await;
+    if let Err(ref e) = result {
+        if is_auth_error(e) {
+            log::info!("get_site_crontab: JWT expired, refreshing for '{}'", site_address);
+            let new_jwt = refresh_jwt_for_site(config_path, site_address).await?;
+            return list_crontab(site_address, &new_jwt).await;
+        }
+    }
+    result
 }
 
 /// Update crontab job enabled status (high-level wrapper with JWT loading)
@@ -466,10 +528,17 @@ pub async fn update_site_cronjob_enabled(
 
     let jwt_token = site
         .jwt_token
-        .as_ref()
+        .clone()
         .ok_or_else(|| anyhow::anyhow!("No JWT token - site needs re-authentication"))?;
 
-    set_crontab_enabled(site_address, jwt_token, job_id, enabled).await
+    let result = set_crontab_enabled(site_address, &jwt_token, job_id, enabled).await;
+    if let Err(ref e) = result {
+        if is_auth_error(e) {
+            let new_jwt = refresh_jwt_for_site(config_path, site_address).await?;
+            return set_crontab_enabled(site_address, &new_jwt, job_id, enabled).await;
+        }
+    }
+    result
 }
 
 /// Update crontab job interval (high-level wrapper with JWT loading)
@@ -489,10 +558,17 @@ pub async fn update_site_cronjob_interval(
 
     let jwt_token = site
         .jwt_token
-        .as_ref()
+        .clone()
         .ok_or_else(|| anyhow::anyhow!("No JWT token - site needs re-authentication"))?;
 
-    set_crontab_interval(site_address, jwt_token, job_id, interval).await
+    let result = set_crontab_interval(site_address, &jwt_token, job_id, interval).await;
+    if let Err(ref e) = result {
+        if is_auth_error(e) {
+            let new_jwt = refresh_jwt_for_site(config_path, site_address).await?;
+            return set_crontab_interval(site_address, &new_jwt, job_id, interval).await;
+        }
+    }
+    result
 }
 
 /// Update crontab job with generic patch
@@ -519,10 +595,17 @@ pub async fn update_site_cronjob(
 
     let jwt_token = site
         .jwt_token
-        .as_ref()
+        .clone()
         .ok_or_else(|| anyhow::anyhow!("No JWT token - site needs re-authentication"))?;
 
-    patch_crontab_job(site_address, jwt_token, job_id, patch).await
+    let result = patch_crontab_job(site_address, &jwt_token, job_id, patch.clone()).await;
+    if let Err(ref e) = result {
+        if is_auth_error(e) {
+            let new_jwt = refresh_jwt_for_site(config_path, site_address).await?;
+            return patch_crontab_job(site_address, &new_jwt, job_id, patch).await;
+        }
+    }
+    result
 }
 
 /// Resolve platform for a mycart site
@@ -735,6 +818,19 @@ pub async fn patch_crontab_job(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_is_auth_error_detects_unauthorized() {
+        let err = anyhow::anyhow!("Unauthorized - token may be expired");
+        assert!(is_auth_error(&err));
+    }
+
+    #[test]
+    fn test_is_auth_error_ignores_other_errors() {
+        assert!(!is_auth_error(&anyhow::anyhow!("Network error")));
+        assert!(!is_auth_error(&anyhow::anyhow!("Not found")));
+        assert!(!is_auth_error(&anyhow::anyhow!("Unexpected status code: 500")));
+    }
 
     // Unit tests for data structures
     #[test]
