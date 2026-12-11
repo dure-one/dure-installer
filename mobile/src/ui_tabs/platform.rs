@@ -4,8 +4,8 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{
-    badge, data_table, dialog, linear_progress, notification, BadgeColor, BadgeSize, DataTableCell,
-    MaterialButton, NotificationAlign,
+    badge, data_table, dialog, linear_progress, notification, tokens::ColorRole, BadgeColor,
+    BadgeSize, DataTableCell, MaterialButton, MaterialDialog, MaterialTheme, NotificationAlign,
 };
 use std::cell::Cell;
 
@@ -3225,46 +3225,251 @@ impl PlatformTab {
         ctx: &egui::Context,
         mut vm: Option<&mut crate::viewmodel::ViewModel>,
     ) {
-        let mut open = self.wizard_dialog_open;
-        let window_width = ctx.viewport_rect().width();
-        let window_height = ctx.viewport_rect().height();
-
-        dialog(
-            "add_platform_wizard",
-            &tr!("platform-wizard-title"),
-            &mut open,
-        )
-        .min_width(500.0)
-        .max_width(window_width - 40.0)
-        .max_height(window_height - 40.0)
-        .scrollable(true)
-        .content(|ui, open| {
-            // Step indicator
-            ui.add_space(10.0);
-            self.render_wizard_step_indicator(ui);
-            ui.add_space(10.0);
-            ui.separator();
-            ui.add_space(10.0);
-
-            // Step content
-            match self.wizard_current_step {
-                0 => self.render_wizard_oauth_step(ui, vm.as_deref_mut()),
-                1 => self.render_wizard_project_step(ui),
-                2 => self.render_wizard_confirm_step(ui),
-                3 => self.render_wizard_success_step(ui),
-                _ => {}
+        // Poll OAuth promise before closures (borrow checker: vm needed here)
+        if let Some(promise) = &self.add_platform_dialog.oauth_promise {
+            if let Some(result) = promise.ready() {
+                match result {
+                    Ok(oauth_result) => {
+                        let access_token = oauth_result.access_token.clone();
+                        self.add_platform_dialog.oauth_result = Some(oauth_result.clone());
+                        self.add_platform_dialog.connected_email =
+                            Some("Connected Account".to_string());
+                        self.add_platform_dialog.oauth_promise = None;
+                        if self.add_platform_dialog.project_list.is_empty() {
+                            if let Some(ref vm) = vm {
+                                let _ = vm.list_projects_with_token(
+                                    access_token,
+                                    "temp-platform".to_string(),
+                                );
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        self.error_dialog.open(format!("OAuth failed: {}", e));
+                        self.add_platform_dialog.oauth_promise = None;
+                    }
+                }
             }
+        }
 
-            // Navigation buttons
-            ui.add_space(20.0);
-            ui.separator();
-            ui.add_space(10.0);
+        let wizard_id = egui::Id::new("platform_add_wizard");
+        let current_step: usize =
+            ctx.data(|d| d.get_temp(wizard_id.with("step")).unwrap_or(0));
 
-            self.render_wizard_navigation(ui, open, current_profile, vm);
-        })
-        .show(ctx);
+        let can_next = match current_step {
+            0 => self.add_platform_dialog.connected_email.is_some(),
+            1 => {
+                if self.add_platform_dialog.create_new {
+                    !self.add_platform_dialog.new_project_id.is_empty()
+                } else {
+                    self.add_platform_dialog.selected_project.is_some()
+                }
+            }
+            _ => true,
+        };
 
+        let target_h = ctx.viewport_rect().height() * 0.8;
+        let connected_email = self.add_platform_dialog.connected_email.clone();
+        let oauth_waiting = self.add_platform_dialog.oauth_promise.is_some();
+
+        // Snapshots for Confirm step (avoid multi-closure mutable capture of dlg)
+        let confirm_email = self.add_platform_dialog.connected_email.clone();
+        let confirm_project_text = if self.add_platform_dialog.create_new {
+            format!(
+                "New - {}",
+                if self.add_platform_dialog.new_project_id.is_empty() {
+                    "Not specified"
+                } else {
+                    &self.add_platform_dialog.new_project_id
+                }
+            )
+        } else {
+            self.add_platform_dialog
+                .selected_project
+                .and_then(|idx| self.add_platform_dialog.project_list.get(idx))
+                .map(|(id, name)| format!("{} ({})", name, id))
+                .unwrap_or_else(|| "Not selected".to_string())
+        };
+        let oauth_requested = Cell::new(false);
+        let finish_requested = Cell::new(false);
+
+        // Copy bool — closure can capture &mut dlg without borrowing self.
+        let mut open = self.wizard_dialog_open;
+        {
+            let dlg = &mut self.add_platform_dialog;
+            let step_labels = ["OAuth", "Project", "Confirm"];
+            let step_count = step_labels.len();
+
+            MaterialDialog::new(wizard_id, tr!("platform-wizard-title"), &mut open)
+                .max_height(target_h)
+                .min_height(target_h)
+                .scrollable(true)
+                .dialog_type(dialog::DialogType::Form)
+                .content(|ui, open_flag| {
+                    // ── Step indicator ──────────────────────────────────────
+                    let theme = MaterialTheme::of(ui.ctx());
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        for (i, label) in step_labels.iter().enumerate() {
+                            if i == current_step {
+                                ui.add(MaterialButton::filled(*label));
+                            } else {
+                                ui.add(MaterialButton::text(*label));
+                            }
+                            if i + 1 < step_labels.len() {
+                                ui.label(
+                                    egui::RichText::new("›")
+                                        .color(theme.color(ColorRole::OnSurfaceVariant)),
+                                );
+                            }
+                        }
+                    });
+                    ui.separator();
+
+                    // ── Step body ───────────────────────────────────────────
+                    match current_step {
+                        0 => {
+                            ui.heading(tr!("platform-wizard-oauth-title"));
+                            ui.add_space(10.0);
+                            ui.label(tr!("platform-wizard-oauth-desc"));
+                            ui.add_space(15.0);
+                            if let Some(email) = &connected_email {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(76, 175, 80),
+                                    format!(" Connected as: {}", email),
+                                );
+                            } else if oauth_waiting {
+                                ui.spinner();
+                                ui.label(tr!("platform-add-oauth-waiting"));
+                            } else if ui
+                                .add(MaterialButton::filled(tr!("platform-add-oauth-connect")))
+                                .clicked()
+                            {
+                                oauth_requested.set(true);
+                            }
+                        }
+                        1 => {
+                            ui.heading(tr!("platform-wizard-project-title"));
+                            ui.add_space(10.0);
+                            ui.label(tr!("platform-wizard-project-desc"));
+                            ui.add_space(15.0);
+                            ui.radio_value(
+                                &mut dlg.create_new,
+                                false,
+                                tr!("platform-add-project-existing"),
+                            );
+                            if !dlg.create_new {
+                                ui.add_space(5.0);
+                                for (idx, (project_id, project_name)) in
+                                    dlg.project_list.iter().enumerate()
+                                {
+                                    ui.radio_value(
+                                        &mut dlg.selected_project,
+                                        Some(idx),
+                                        format!("{} ({})", project_name, project_id),
+                                    );
+                                }
+                            }
+                            ui.add_space(10.0);
+                            ui.radio_value(
+                                &mut dlg.create_new,
+                                true,
+                                tr!("platform-add-project-new"),
+                            );
+                            if dlg.create_new {
+                                ui.add_space(5.0);
+                                ui.horizontal(|ui| {
+                                    ui.label(tr!("platform-add-project-id"));
+                                    ui.text_edit_singleline(&mut dlg.new_project_id);
+                                });
+                            }
+                        }
+                        _ => {
+                            ui.heading(tr!("platform-wizard-confirm-title"));
+                            ui.add_space(10.0);
+                            ui.label(tr!("platform-wizard-confirm-desc"));
+                            ui.add_space(15.0);
+                            ui.label(format!(
+                                "Email: {}",
+                                confirm_email
+                                    .as_ref()
+                                    .unwrap_or(&"Not connected".to_string())
+                            ));
+                            ui.label(format!("Project: {}", confirm_project_text));
+                        }
+                    }
+
+                    // ── Navigation row ──────────────────────────────────────
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.add_enabled_ui(current_step > 0, |ui| {
+                            if ui.add(MaterialButton::text("Back")).clicked() {
+                                ui.ctx().data_mut(|d| {
+                                    d.insert_temp(wizard_id.with("step"), current_step - 1)
+                                });
+                            }
+                        });
+                        ui.with_layout(
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                if current_step + 1 >= step_count {
+                                    if ui
+                                        .add_enabled(can_next, MaterialButton::filled("Finish"))
+                                        .clicked()
+                                    {
+                                        finish_requested.set(true);
+                                        *open_flag = false;
+                                        ui.ctx().data_mut(|d| {
+                                            d.insert_temp(wizard_id.with("step"), 0usize)
+                                        });
+                                    }
+                                } else if ui
+                                    .add_enabled(can_next, MaterialButton::filled("Next"))
+                                    .clicked()
+                                {
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(wizard_id.with("step"), current_step + 1)
+                                    });
+                                }
+                            },
+                        );
+                    });
+                })
+                .show(ctx);
+        } // dlg borrow ends here
         self.wizard_dialog_open = open;
+
+        if oauth_requested.get() {
+            self.start_add_platform_oauth();
+        }
+
+        if finish_requested.get() {
+            if let Some(oauth_result) = self.add_platform_dialog.oauth_result.clone() {
+                let project_id = if self.add_platform_dialog.create_new {
+                    self.add_platform_dialog.new_project_id.clone()
+                } else {
+                    self.add_platform_dialog
+                        .selected_project
+                        .and_then(|idx| self.add_platform_dialog.project_list.get(idx))
+                        .map(|(id, _)| id.clone())
+                        .unwrap_or_default()
+                };
+                let platform_type = self.add_platform_dialog.platform_type.clone();
+                self.handle_add_platform(
+                    current_profile,
+                    platform_type,
+                    project_id,
+                    oauth_result,
+                    vm,
+                );
+            }
+            self.loaded = false;
+        }
+
+        if !self.wizard_dialog_open {
+            self.add_platform_dialog.close();
+        }
     }
 
     /// Render wizard step indicator (progress bar)
@@ -3310,7 +3515,7 @@ impl PlatformTab {
         // Check if OAuth is complete
         if let Some(email) = &self.add_platform_dialog.connected_email {
             ui.colored_label(
-                egui_material3::theme::get_global_color("success"),
+                egui::Color32::from_rgb(76, 175, 80),
                 format!(" Connected as: {}", email),
             );
         } else if let Some(promise) = &self.add_platform_dialog.oauth_promise {
@@ -3441,7 +3646,7 @@ impl PlatformTab {
         ui.add_space(15.0);
 
         ui.colored_label(
-            egui_material3::theme::get_global_color("success"),
+            egui::Color32::from_rgb(76, 175, 80),
             " Platform added successfully!",
         );
     }

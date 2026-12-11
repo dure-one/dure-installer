@@ -45,7 +45,11 @@
 use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, MaterialButton};
+use egui_material3::{
+    dialog::DialogType,
+    tokens::ColorRole,
+    MaterialButton, MaterialDialog, MaterialTheme,
+};
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
 use std::cell::Cell;
@@ -449,31 +453,74 @@ impl GcpWizard {
         self.operation_log_updated = true;
     }
 
+    fn state_step_index(&self) -> usize {
+        if self.skip_account_project_steps {
+            match &self.state {
+                WizardState::ConfigureServer => 0,
+                WizardState::CreatingServer => 1,
+                WizardState::Complete => 2,
+                _ => 0,
+            }
+        } else {
+            match &self.state {
+                WizardState::ConnectAccount => 0,
+                WizardState::SelectProject => 1,
+                WizardState::ConfigureServer => 2,
+                WizardState::CreatingServer => 3,
+                WizardState::Complete => 4,
+                WizardState::Error(_) => 2,
+            }
+        }
+    }
+
+    fn state_step_labels(&self) -> Vec<&'static str> {
+        if self.skip_account_project_steps {
+            vec!["Configure", "Create", "Done"]
+        } else {
+            vec!["Connect", "Project", "Configure", "Create", "Done"]
+        }
+    }
+
     /// Render the wizard UI
     pub fn ui(&mut self, ctx: &egui::Context) {
         if !self.show {
             return;
         }
 
-        let mut open = true;
+        // Copy bool so the closure can still capture &mut self.
+        let mut open = self.show;
+        let h = ctx.viewport_rect().height() * 0.8;
+        let step_index = self.state_step_index();
+        let step_labels = self.state_step_labels();
 
-        let window_width = ctx.viewport_rect().width();
-        let window_height = ctx.viewport_rect().height();
-
-        dialog("add_vm_wizard", "Add VM", &mut open)
-            .min_width(350.0)
-            .max_width(window_width - 120.0)
-            .max_height(window_height - 120.0)
+        MaterialDialog::new(egui::Id::new("gcp_wizard_dialog"), "Add VM", &mut open)
+            .max_height(h)
+            .min_height(h)
             .scrollable(true)
+            .dialog_type(DialogType::Form)
             .content(|ui, _open| {
-                // Progress indicator
-                self.render_progress_indicator(ui);
-
-                ui.add_space(12.0);
+                // ── Step indicator (WizardDialog style) ────────────────────
+                let theme = MaterialTheme::of(ui.ctx());
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    for (i, label) in step_labels.iter().enumerate() {
+                        if i == step_index {
+                            ui.add(MaterialButton::filled(*label));
+                        } else {
+                            ui.add(MaterialButton::text(*label));
+                        }
+                        if i + 1 < step_labels.len() {
+                            ui.label(
+                                egui::RichText::new("›")
+                                    .color(theme.color(ColorRole::OnSurfaceVariant)),
+                            );
+                        }
+                    }
+                });
                 ui.separator();
-                ui.add_space(12.0);
 
-                // Render current step
+                // ── Current step body ───────────────────────────────────────
                 match self.state.clone() {
                     WizardState::ConnectAccount => self.render_connect_account(ui),
                     WizardState::SelectProject => self.render_select_project(ui),
@@ -485,9 +532,7 @@ impl GcpWizard {
             })
             .show(ctx);
 
-        if !open {
-            self.hide();
-        }
+        self.show = open;
     }
 
     fn render_progress_indicator(&self, ui: &mut egui::Ui) {
