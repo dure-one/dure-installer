@@ -1,5 +1,6 @@
 // Platform-related dialogs
-// TODO: Extract dialogs from ui_tabs/platform.rs and platform_gcp.rs
+
+pub mod add_vm_dialog;
 
 pub mod error_dialog;
 pub mod error_dialog_stt;
@@ -34,6 +35,7 @@ pub mod firewall_dialog_stt;
 pub mod add_platform_dialog;
 pub mod add_platform_dialog_stt;
 
+pub use add_vm_dialog::AddVmDialog;
 pub use add_firewall_dialog::*;
 pub use add_firewall_dialog_stt::*;
 pub use add_platform_dialog::*;

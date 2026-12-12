@@ -19,7 +19,7 @@ use crate::ui_dlg::platform::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::ui_dlg::platform_gcp::GcpWizard;
+use crate::ui_dlg::platform::AddVmDialog;
 
 use crate::ui_components::{ActionMenu, EmojiProgressBar, SvgEmoji};
 
@@ -265,12 +265,12 @@ pub struct PlatformTab {
     #[cfg_attr(feature = "serde", serde(skip))]
     init_progress_log: Vec<String>,
 
-    // GCP wizard
+    // Add VM dialog
     #[cfg(not(target_arch = "wasm32"))]
     #[cfg_attr(feature = "serde", serde(skip))]
-    gcp_wizard: Option<GcpWizard>,
+    add_vm_dialog: Option<AddVmDialog>,
 
-    // Track if wizard was open in previous frame (to detect closure)
+    // Track if dialog was open in previous frame (to detect closure)
     #[cfg(not(target_arch = "wasm32"))]
     #[cfg_attr(feature = "serde", serde(skip))]
     wizard_was_open: bool,
@@ -358,7 +358,7 @@ impl Default for PlatformTab {
             init_platform_name: None,
             init_progress_log: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
-            gcp_wizard: None,
+            add_vm_dialog: None,
             #[cfg(not(target_arch = "wasm32"))]
             wizard_was_open: false,
             platform_summaries: std::collections::HashMap::new(),
@@ -2468,7 +2468,7 @@ impl PlatformTab {
                 if let Some(platform_name) =
                     ui.data(|d| d.get_temp::<String>(egui::Id::new("platform_action_add_vm")))
                 {
-                    self.show_gcp_wizard(current_profile, current_profile_kdbx, platform_name);
+                    self.show_add_vm_dialog(current_profile, current_profile_kdbx, platform_name);
                     ui.data_mut(|d| d.remove::<String>(egui::Id::new("platform_action_add_vm")));
                 }
 
@@ -2732,12 +2732,12 @@ impl PlatformTab {
             self.render_init_progress(ui);
         }
 
-        // GCP wizard dialog
+        // Add VM dialog
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let wizard_is_open = self.gcp_wizard.is_some();
+            let wizard_is_open = self.add_vm_dialog.is_some();
 
-            if let Some(wizard) = &mut self.gcp_wizard {
+            if let Some(wizard) = &mut self.add_vm_dialog {
                 wizard.ui(ui.ctx());
 
                 // Operation logging integration
@@ -2801,9 +2801,9 @@ impl PlatformTab {
                 }
             }
 
-            // Detect wizard closure - if it was open and now closed, refresh
+            // Detect dialog closure - if it was open and now closed, refresh
             if self.wizard_was_open && !wizard_is_open {
-                dure_info!(" GCP wizard closed, refreshing platform spreadsheet");
+                dure_info!(" Add VM dialog closed, refreshing platform spreadsheet");
                 self.loaded = false;
             }
 
@@ -3781,14 +3781,14 @@ impl PlatformTab {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn show_gcp_wizard(
+    fn show_add_vm_dialog(
         &mut self,
         profile: &crate::calc::profile::ProfileContext,
         kdbx_handle: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
         platform_name: String,
     ) {
         // Try to load config and find platform with OAuth + project
-        let mut wizard = if let Ok((app_config, _)) = load_config(&Some(profile.clone())) {
+        let mut dialog = if let Ok((app_config, _)) = load_config(&Some(profile.clone())) {
             // Find platform by name
             if let Some(platform) = app_config
                 .platforms
@@ -3814,32 +3814,29 @@ impl PlatformTab {
                         expires_at: token_expiry as u64,
                     };
 
-                    GcpWizard::with_platform_context(
+                    AddVmDialog::with_platform_context(
                         platform_name.clone(),
                         project_id.clone(),
                         oauth_result,
                     )
                 } else {
-                    // Missing OAuth or project, use full wizard
-                    GcpWizard::new(platform_name.clone())
+                    AddVmDialog::new(platform_name.clone())
                 }
             } else {
-                // Platform not found in config, use full wizard
-                GcpWizard::new(platform_name.clone())
+                AddVmDialog::new(platform_name.clone())
             }
         } else {
-            // Config load failed, use full wizard
-            GcpWizard::new(platform_name)
+            AddVmDialog::new(platform_name)
         };
 
-        // Set profile keyring handle before showing wizard
+        // Set profile keyring handle before showing dialog
         if let Some(handle) = kdbx_handle {
-            wizard.set_profile_keyring(handle.clone());
+            dialog.set_profile_keyring(handle.clone());
         }
-        wizard.set_profile_config_path(profile.config_file.clone());
+        dialog.set_profile_config_path(profile.config_file.clone());
 
-        wizard.show();
-        self.gcp_wizard = Some(wizard);
+        dialog.show();
+        self.add_vm_dialog = Some(dialog);
     }
 
     #[cfg(not(target_arch = "wasm32"))]

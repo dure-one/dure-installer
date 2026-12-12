@@ -25,9 +25,6 @@ pub mod update_stt;
 // pub mod window;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub mod platform_gcp;
-
-#[cfg(not(target_arch = "wasm32"))]
 pub mod dns_wizard;
 
 pub use about_stt::*;

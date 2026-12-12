@@ -1,44 +1,42 @@
-//! GCP Platform Wizard Dialog
+//! Add VM Dialog
 //!
-//! Multi-step wizard for GCP Compute Engine setup:
-//! 1. Connect Account (OAuth)
-//! 2. Configure Project (enter project ID)
-//! 3. Configure Server (region, machine type, etc.)
-//! 4. Create Server (VM instance creation)
-//! 5. Complete (show connection info)
+//! 3-step dialog for GCP Compute Engine VM creation:
+//! 1. Configure Server (region, machine type, etc.)
+//! 2. Create Server (VM instance creation)
+//! 3. Complete (show connection info)
 //!
 //! # Operation Logging Integration
 //!
-//! The platform tab should monitor the wizard state and create/update operation logs:
+//! The platform tab should monitor the dialog state and create/update operation logs:
 //!
 //! ```rust,ignore
 //! // In platform tab update loop:
-//! if wizard.is_creating_vm() && wizard.get_operation_log_id().is_none() {
+//! if dialog.is_creating_vm() && dialog.get_operation_log_id().is_none() {
 //!     // Create operation log when VM creation starts
-//!     let log = NewOperationLog::new(wizard.get_project_id(), "create_vm", "gcp");
+//!     let log = NewOperationLog::new(dialog.get_project_id(), "create_vm", "gcp");
 //!     let log_id = create_log(conn, log)?;
-//!     wizard.set_operation_log_id(log_id);
+//!     dialog.set_operation_log_id(log_id);
 //! }
 //!
 //! // Check for completion
-//! if wizard.vm_creation_completed() {
-//!     if let Some(log_id) = wizard.get_operation_log_id() {
+//! if dialog.vm_creation_completed() {
+//!     if let Some(log_id) = dialog.get_operation_log_id() {
 //!         update_log_status(conn, log_id, OperationStatus::Success, None)?;
 //!     }
 //! }
 //!
 //! // Check for failure
-//! if let Some(error) = wizard.vm_creation_failed() {
-//!     if let Some(log_id) = wizard.get_operation_log_id() {
+//! if let Some(error) = dialog.vm_creation_failed() {
+//!     if let Some(log_id) = dialog.get_operation_log_id() {
 //!         update_log_status(conn, log_id, OperationStatus::Failed, Some(error))?;
 //!     }
 //! }
 //!
 //! // Check if refresh needed
-//! if wizard.needs_refresh() {
+//! if dialog.needs_refresh() {
 //!     // Trigger platform refresh to load new VM info
 //!     refresh_platform_status();
-//!     wizard.reset_refresh_flag();
+//!     dialog.reset_refresh_flag();
 //! }
 //! ```
 
@@ -55,7 +53,7 @@ use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 
 use crate::api::gcp::compute::{Image, InstanceRequest, Metadata, MetadataItem};
-use crate::api::gcp::oauth::{OAuthHandler, OAuthResult};
+use crate::api::gcp::oauth::OAuthResult;
 use crate::api::gcp::GcpRestClient;
 use crate::calc::gcp::{get_common_machine_types, Instance, MachineType, Region};
 use crate::calc::keyring;
@@ -78,23 +76,21 @@ impl Default for IpOption {
     }
 }
 
-/// GCP wizard state machine
+/// Add VM dialog state machine
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, PartialEq)]
-pub enum WizardState {
-    ConnectAccount,
-    SelectProject,
+pub enum DialogState {
     ConfigureServer,
     CreatingServer,
     Complete,
     Error(String),
 }
 
-/// GCP Platform Wizard
+/// Add VM Dialog — 3-step GCP VM creation
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-pub struct GcpWizard {
-    /// Current wizard state
-    state: WizardState,
+pub struct AddVmDialog {
+    /// Current dialog state
+    state: DialogState,
 
     /// Platform name (from parent)
     platform_name: String,
@@ -103,7 +99,7 @@ pub struct GcpWizard {
     #[cfg_attr(feature = "serde", serde(skip))]
     oauth_result: Option<OAuthResult>,
 
-    /// Selected project ID (user input, not loaded from API)
+    /// Selected project ID
     selected_project_id: String,
 
     /// Selected region
@@ -130,28 +126,6 @@ pub struct GcpWizard {
     #[cfg_attr(feature = "serde", serde(skip))]
     available_machine_types: Vec<MachineType>,
 
-    /// Available projects (loaded from GCP API)
-    #[cfg_attr(feature = "serde", serde(skip))]
-    available_projects: Vec<crate::api::gcp::resourcemanager::Project>,
-
-    /// Project loading state
-    #[cfg_attr(feature = "serde", serde(skip))]
-    projects_loaded: bool,
-
-    /// Project loading error
-    #[cfg_attr(feature = "serde", serde(skip))]
-    projects_load_error: Option<String>,
-
-    /// New project name for creation (when no projects exist)
-    new_project_name: String,
-
-    /// Whether user chose "Create New Project" option in combo box
-    create_new_project_selected: bool,
-
-    /// OAuth promise (for async OAuth flow)
-    #[cfg_attr(feature = "serde", serde(skip))]
-    oauth_promise: Option<Promise<Result<OAuthResult, String>>>,
-
     /// Create promise (for async VM creation)
     #[cfg_attr(feature = "serde", serde(skip))]
     create_promise: Option<Promise<Result<Instance, String>>>,
@@ -160,19 +134,8 @@ pub struct GcpWizard {
     #[cfg_attr(feature = "serde", serde(skip))]
     progress_log: Vec<String>,
 
-    /// Re-authentication mode flag (skip project selection, use existing project_id)
-    #[cfg_attr(feature = "serde", serde(default))]
-    re_auth_mode: bool,
-
-    /// Show wizard dialog
+    /// Show dialog
     show: bool,
-
-    /// Available platforms with GCP connection
-    #[cfg_attr(feature = "serde", serde(skip))]
-    available_platforms: Vec<CloudPlatformConfig>,
-
-    /// Selected platform email for VM creation
-    selected_platform_email: String,
 
     /// Selected source image (self_link URL)
     selected_image: String,
@@ -193,9 +156,6 @@ pub struct GcpWizard {
 
     /// Retry count for image loading (max 3)
     image_retry_count: u32,
-
-    /// Whether to skip account/project steps
-    skip_account_project_steps: bool,
 
     /// Operation log ID for tracking create_vm operation
     #[cfg_attr(feature = "serde", serde(skip))]
@@ -226,13 +186,13 @@ pub struct GcpWizard {
     profile_config_path: Option<std::path::PathBuf>,
 }
 
-impl Default for GcpWizard {
+impl Default for AddVmDialog {
     fn default() -> Self {
         // Generate default project ID with timestamp
         let default_project_id = format!("dure-{}", chrono::Utc::now().format("%Y%m%d-%H%M%S"));
 
         Self {
-            state: WizardState::ConnectAccount,
+            state: DialogState::ConfigureServer,
             platform_name: String::new(),
             oauth_result: None,
             selected_project_id: default_project_id,
@@ -243,24 +203,15 @@ impl Default for GcpWizard {
             created_instance: None,
             available_regions: Vec::new(),
             available_machine_types: get_common_machine_types(),
-            available_projects: Vec::new(),
-            projects_loaded: false,
-            projects_load_error: None,
-            new_project_name: "Dure Server".to_string(),
-            create_new_project_selected: false,
-            oauth_promise: None,
             create_promise: None,
             progress_log: Vec::new(),
             show: false,
-            available_platforms: Vec::new(),
-            selected_platform_email: String::new(),
             selected_image: "projects/debian-cloud/global/images/family/debian-13".to_string(),
             disk_size_gb: "10".to_string(),
             swap_size_gb: String::new(), // Empty = auto
             available_images: Vec::new(),
             image_promise: None,
             image_retry_count: 0,
-            skip_account_project_steps: false,
             operation_log_id: None,
             needs_refresh: false,
             operation_log_updated: false,
@@ -269,13 +220,12 @@ impl Default for GcpWizard {
             last_fetched_region: None,
             profile_kdbx_handle: None,
             profile_config_path: None,
-            re_auth_mode: false,
         }
     }
 }
 
-impl GcpWizard {
-    /// Create new wizard for a platform
+impl AddVmDialog {
+    /// Create new dialog for a platform
     pub fn new(platform_name: String) -> Self {
         Self {
             platform_name: platform_name.clone(),
@@ -284,7 +234,7 @@ impl GcpWizard {
         }
     }
 
-    /// Create wizard with platform context (skips account/project steps)
+    /// Create dialog with platform context (OAuth + project already known)
     pub fn with_platform_context(
         platform_name: String,
         project_id: String,
@@ -294,78 +244,8 @@ impl GcpWizard {
             platform_name,
             selected_project_id: project_id,
             oauth_result: Some(oauth_result),
-            skip_account_project_steps: true,
-            state: WizardState::ConfigureServer,
+            state: DialogState::ConfigureServer,
             ..Default::default()
-        }
-    }
-
-    /// Create wizard in re-authentication mode
-    /// Skips project selection, goes directly to OAuth with existing project_id
-    pub fn new_reauth(profile_name: String, project_id: String) -> Self {
-        dure_info!(
-            "Creating GCP wizard in re-auth mode for project: {}",
-            project_id
-        );
-        Self {
-            platform_name: project_id.clone(),
-            selected_project_id: project_id,
-            state: WizardState::ConnectAccount,
-            re_auth_mode: true,
-            show: true,
-            ..Default::default()
-        }
-    }
-
-    /// Load OAuth from config if exists (deprecated - now uses platform selection UI)
-    pub fn load_oauth_from_config(&mut self, _config: &AppConfig) {
-        // No-op: Platform selection is now handled in the ConnectAccount UI step
-    }
-
-    /// Save OAuth to config
-    pub fn save_oauth_to_config(&self, config: &mut AppConfig) -> anyhow::Result<()> {
-        if let Some(oauth) = &self.oauth_result {
-            // Find or create GCP platform config
-            let gcp_config = config
-                .platforms
-                .iter_mut()
-                .find(|p| p.platform_type == "gcp")
-                .cloned();
-
-            let mut platform_config = gcp_config.unwrap_or_else(|| CloudPlatformConfig {
-                platform_type: "gcp".to_string(),
-                ..Default::default()
-            });
-
-            // Update OAuth fields
-            platform_config.gcp_oauth_access_token = Some(oauth.access_token.clone());
-            platform_config.gcp_oauth_refresh_token = Some(oauth.refresh_token.clone());
-            platform_config.gcp_oauth_token_expiry = Some(oauth.expires_at as i64);
-
-            // Update or add to platforms list
-            if let Some(existing) = config
-                .platforms
-                .iter_mut()
-                .find(|p| p.platform_type == "gcp")
-            {
-                *existing = platform_config;
-            } else {
-                config.platforms.push(platform_config);
-            }
-        }
-        Ok(())
-    }
-
-    /// Clear OAuth from config
-    pub fn clear_oauth_from_config(&self, config: &mut AppConfig) {
-        if let Some(gcp_config) = config
-            .platforms
-            .iter_mut()
-            .find(|p| p.platform_type == "gcp")
-        {
-            gcp_config.gcp_oauth_access_token = None;
-            gcp_config.gcp_oauth_refresh_token = None;
-            gcp_config.gcp_oauth_token_expiry = None;
         }
     }
 
@@ -379,26 +259,21 @@ impl GcpWizard {
         self.profile_config_path = Some(path);
     }
 
-    /// Show the wizard
+    /// Show the dialog
     pub fn show(&mut self) {
         self.show = true;
-        if !self.skip_account_project_steps {
-            self.state = WizardState::ConnectAccount;
-        } else {
-            // Starting at ConfigureServer - load regions if not already loaded
-            if self.available_regions.is_empty() {
-                self.load_regions();
-            }
+        if self.available_regions.is_empty() {
+            self.load_regions();
         }
         self.progress_log.clear();
     }
 
-    /// Hide the wizard
+    /// Hide the dialog
     pub fn hide(&mut self) {
         self.show = false;
     }
 
-    /// Check if wizard is visible
+    /// Check if dialog is visible
     pub fn is_visible(&self) -> bool {
         self.show
     }
@@ -430,19 +305,19 @@ impl GcpWizard {
 
     /// Check if VM creation is in progress (for operation log tracking)
     pub fn is_creating_vm(&self) -> bool {
-        matches!(self.state, WizardState::CreatingServer) && self.create_promise.is_some()
+        matches!(self.state, DialogState::CreatingServer) && self.create_promise.is_some()
     }
 
     /// Check if VM creation just completed (state is Complete and operation log exists but not yet updated)
     pub fn vm_creation_completed(&self) -> bool {
-        matches!(self.state, WizardState::Complete)
+        matches!(self.state, DialogState::Complete)
             && self.operation_log_id.is_some()
             && !self.operation_log_updated
     }
 
     /// Check if VM creation failed
     pub fn vm_creation_failed(&self) -> Option<String> {
-        if let WizardState::Error(err) = &self.state {
+        if let DialogState::Error(err) = &self.state {
             Some(err.clone())
         } else {
             None
@@ -455,34 +330,19 @@ impl GcpWizard {
     }
 
     fn state_step_index(&self) -> usize {
-        if self.skip_account_project_steps {
-            match &self.state {
-                WizardState::ConfigureServer => 0,
-                WizardState::CreatingServer => 1,
-                WizardState::Complete => 2,
-                _ => 0,
-            }
-        } else {
-            match &self.state {
-                WizardState::ConnectAccount => 0,
-                WizardState::SelectProject => 1,
-                WizardState::ConfigureServer => 2,
-                WizardState::CreatingServer => 3,
-                WizardState::Complete => 4,
-                WizardState::Error(_) => 2,
-            }
+        match &self.state {
+            DialogState::ConfigureServer => 0,
+            DialogState::CreatingServer => 1,
+            DialogState::Complete => 2,
+            _ => 0,
         }
     }
 
     fn state_step_labels(&self) -> Vec<&'static str> {
-        if self.skip_account_project_steps {
-            vec!["Configure", "Create", "Done"]
-        } else {
-            vec!["Connect", "Project", "Configure", "Create", "Done"]
-        }
+        vec!["Configure", "Create", "Done"]
     }
 
-    /// Render the wizard UI
+    /// Render the dialog UI
     pub fn ui(&mut self, ctx: &egui::Context) {
         if !self.show {
             return;
@@ -494,13 +354,13 @@ impl GcpWizard {
         let step_index = self.state_step_index();
         let step_labels = self.state_step_labels();
 
-        MaterialDialog::new(egui::Id::new("gcp_wizard_dialog"), "Add VM", &mut open)
+        MaterialDialog::new(egui::Id::new("add_vm_dialog"), "Add VM", &mut open)
             .max_height(h)
             .min_height(h)
             .scrollable(true)
             .dialog_type(DialogType::Form)
             .content(|ui, _open| {
-                // ── Step indicator (WizardDialog style) ────────────────────
+                // ── Step indicator ────────────────────
                 let theme = MaterialTheme::of(ui.ctx());
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -523,495 +383,15 @@ impl GcpWizard {
 
                 // ── Current step body ───────────────────────────────────────
                 match self.state.clone() {
-                    WizardState::ConnectAccount => self.render_connect_account(ui),
-                    WizardState::SelectProject => self.render_select_project(ui),
-                    WizardState::ConfigureServer => self.render_configure_server(ui),
-                    WizardState::CreatingServer => self.render_creating_server(ui),
-                    WizardState::Complete => self.render_complete(ui),
-                    WizardState::Error(err) => self.render_error(ui, &err),
+                    DialogState::ConfigureServer => self.render_configure_server(ui),
+                    DialogState::CreatingServer => self.render_creating_server(ui),
+                    DialogState::Complete => self.render_complete(ui),
+                    DialogState::Error(err) => self.render_error(ui, &err),
                 }
             })
             .show(ctx);
 
         self.show = open;
-    }
-
-    fn render_progress_indicator(&self, ui: &mut egui::Ui) {
-        let steps = if self.skip_account_project_steps {
-            vec![
-                ("Configure", WizardState::ConfigureServer),
-                ("Create", WizardState::CreatingServer),
-                ("Complete", WizardState::Complete),
-            ]
-        } else {
-            vec![
-                ("Connect", WizardState::ConnectAccount),
-                ("Project", WizardState::SelectProject),
-                ("Configure", WizardState::ConfigureServer),
-                ("Create", WizardState::CreatingServer),
-                ("Complete", WizardState::Complete),
-            ]
-        };
-
-        ui.horizontal(|ui| {
-            for (i, (label, step_state)) in steps.iter().enumerate() {
-                if i > 0 {
-                    ui.label("→");
-                }
-
-                let is_current =
-                    std::mem::discriminant(&self.state) == std::mem::discriminant(step_state);
-                let is_past = self.is_past_step(step_state);
-
-                let color = if is_current {
-                    egui_material3::theme::get_global_color("primary")
-                } else if is_past {
-                    egui::Color32::from_rgb(76, 175, 80) // Success green
-                } else {
-                    egui_material3::theme::get_global_color("onSurfaceVariant")
-                };
-
-                ui.colored_label(
-                    color,
-                    if is_current {
-                        format!("● {}", label)
-                    } else {
-                        label.to_string()
-                    },
-                );
-            }
-        });
-    }
-
-    fn is_past_step(&self, step: &WizardState) -> bool {
-        use WizardState::*;
-        match (&self.state, step) {
-            (SelectProject, ConnectAccount) => true,
-            (ConfigureServer, ConnectAccount | SelectProject) => true,
-            (CreatingServer, ConnectAccount | SelectProject | ConfigureServer) => true,
-            (Complete, ConnectAccount | SelectProject | ConfigureServer | CreatingServer) => true,
-            _ => false,
-        }
-    }
-
-    fn render_connect_account(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Select Google Cloud Account");
-        ui.add_space(8.0);
-
-        // Load available platforms on first render
-        if self.available_platforms.is_empty() {
-            self.load_available_platforms();
-        }
-
-        // Check if any platforms are available
-        if self.available_platforms.is_empty() {
-            ui.colored_label(
-                egui::Color32::from_rgb(255, 193, 7), // Warning amber
-                "No connected Google Cloud platforms found",
-            );
-            ui.add_space(8.0);
-
-            ui.label("You need to add a GCP platform first before creating VMs.");
-            ui.add_space(4.0);
-            ui.label("Steps:");
-            ui.label("  1. Go to the Platform tab");
-            ui.label("  2. Click 'Add Platform'");
-            ui.label("  3. Select 'GCP' and connect your Google account");
-            ui.label("  4. Return here to create a VM");
-
-            ui.add_space(16.0);
-
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::BOTTOM), |ui| {
-                if ui
-                    .add(MaterialButton::outlined(tr!("button-cancel")))
-                    .clicked()
-                {
-                    self.hide();
-                }
-            });
-
-            return;
-        }
-
-        ui.label("Select which Google Cloud account to use for this VM:");
-        ui.add_space(8.0);
-
-        // Platform selection combobox
-        egui::ComboBox::from_label("GCP Account")
-            .selected_text(&self.selected_platform_email)
-            .show_ui(ui, |ui| {
-                for platform in &self.available_platforms {
-                    if let Some(email) = &platform.gcp_connected_email {
-                        let selected = self.selected_platform_email == *email;
-                        if ui.selectable_label(selected, email).clicked() {
-                            self.selected_platform_email = email.clone();
-                        }
-                    }
-                }
-            });
-
-        ui.add_space(16.0);
-
-        // Right-bottom aligned buttons
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::BOTTOM), |ui| {
-            if ui
-                .add(MaterialButton::outlined(tr!("button-cancel")))
-                .clicked()
-            {
-                self.hide();
-            }
-
-            if ui
-                .add(MaterialButton::outlined(tr!("button-next-arrow")))
-                .clicked()
-            {
-                // Load OAuth from selected platform and refresh if expired
-                if let Some(platform) = self
-                    .available_platforms
-                    .iter()
-                    .find(|p| p.gcp_connected_email.as_ref() == Some(&self.selected_platform_email))
-                {
-                    if let (Some(access_token), Some(refresh_token)) = (
-                        &platform.gcp_oauth_access_token,
-                        &platform.gcp_oauth_refresh_token,
-                    ) {
-                        let expires_at = platform
-                            .gcp_oauth_token_expiry
-                            .map(|exp| exp as u64)
-                            .unwrap_or(chrono::Utc::now().timestamp() as u64 + 3600);
-
-                        // Check if token is expired (with 60 second buffer)
-                        let now = chrono::Utc::now().timestamp() as u64;
-                        let is_expired = now >= expires_at.saturating_sub(60);
-
-                        if is_expired {
-                            // Refresh token
-                            dure_info!("OAuth token expired, refreshing...");
-                            match self.refresh_token_sync(refresh_token) {
-                                Ok(new_oauth) => {
-                                    self.oauth_result = Some(new_oauth);
-                                    self.state = WizardState::SelectProject;
-                                }
-                                Err(e) => {
-                                    dure_error!("Failed to refresh token: {}", e);
-                                    // Show error but allow retry
-                                }
-                            }
-                        } else {
-                            // Token still valid
-                            self.oauth_result = Some(OAuthResult {
-                                access_token: access_token.clone(),
-                                refresh_token: refresh_token.clone(),
-                                expires_at,
-                            });
-                            self.state = WizardState::SelectProject;
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    fn render_select_project(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Configure Project");
-        ui.add_space(8.0);
-
-        // Load projects on first render
-        if !self.projects_loaded {
-            self.load_projects();
-        }
-
-        // Show error if project loading failed
-        if let Some(error) = &self.projects_load_error {
-            // Check if it's the API not enabled error
-            if error.contains("Cloud Resource Manager API") && error.contains("not been used") {
-                ui.colored_label(
-                    egui::Color32::from_rgb(255, 193, 7), // Warning amber
-                    " Cloud Resource Manager API Not Enabled",
-                );
-                ui.add_space(8.0);
-
-                ui.label("The Cloud Resource Manager API needs to be enabled to list projects.");
-                ui.add_space(4.0);
-
-                // Extract project number from error
-                let project_num = error
-                    .split("project ")
-                    .nth(1)
-                    .and_then(|s| s.split_whitespace().next())
-                    .unwrap_or("YOUR_PROJECT");
-
-                let enable_url = format!(
-                    "https://console.developers.google.com/apis/api/cloudresourcemanager.googleapis.com/overview?project={}",
-                    project_num
-                );
-
-                ui.hyperlink_to("→ Click here to enable the API", &enable_url);
-                ui.add_space(8.0);
-
-                ui.horizontal(|ui| {
-                    if ui.button(" Retry Loading Projects").clicked() {
-                        self.projects_loaded = false;
-                        self.projects_load_error = None;
-                    }
-
-                    ui.colored_label(
-                        egui_material3::theme::get_global_color("onSurfaceVariant"),
-                        "After enabling, click Retry",
-                    );
-                });
-
-                ui.add_space(12.0);
-                ui.separator();
-                ui.add_space(8.0);
-
-                ui.label("Or proceed without loading (enter project ID manually):");
-                ui.add_space(8.0);
-            } else {
-                ui.colored_label(
-                    egui_material3::theme::get_global_color("error"),
-                    format!(" {}", error),
-                );
-                ui.add_space(8.0);
-
-                ui.horizontal(|ui| {
-                    if ui.button(" Retry").clicked() {
-                        self.projects_loaded = false;
-                        self.projects_load_error = None;
-                    }
-                });
-                ui.add_space(8.0);
-                ui.label("Or proceed by entering project ID manually:");
-                ui.add_space(8.0);
-            }
-        }
-
-        // Only show active projects
-        let active_projects: Vec<_> = self
-            .available_projects
-            .iter()
-            .filter(|p| p.is_active())
-            .collect();
-
-        // Show simple info about active projects found
-        if self.projects_loaded && !active_projects.is_empty() {
-            ui.colored_label(
-                egui_material3::theme::get_global_color("onSurfaceVariant"),
-                format!(
-                    "ℹ Found {} active project{}",
-                    active_projects.len(),
-                    if active_projects.len() == 1 { "" } else { "s" }
-                ),
-            );
-            ui.add_space(4.0);
-        } else if !self.projects_loaded
-            && self.oauth_result.is_some()
-            && self.projects_load_error.is_none()
-        {
-            ui.colored_label(
-                egui_material3::theme::get_global_color("onSurfaceVariant"),
-                "⏳ Loading projects...",
-            );
-            ui.add_space(4.0);
-        }
-
-        // Always show combo box with existing projects + "Create New Project" option
-        ui.label("Select a project:");
-        ui.add_space(8.0);
-
-        // Build combo box options
-        const CREATE_NEW_ID: &str = "__CREATE_NEW_PROJECT__";
-
-        // Determine what to show in combo box
-        let combo_display = if self.create_new_project_selected {
-            " Create New Project".to_string()
-        } else if !self.selected_project_id.is_empty() && self.selected_project_id != CREATE_NEW_ID
-        {
-            // Find matching project for display
-            active_projects
-                .iter()
-                .find(|p| p.project_id == self.selected_project_id)
-                .map(|p| {
-                    let display = p.display_name();
-                    if display != p.project_id {
-                        format!("{} ({})", display, p.project_id)
-                    } else {
-                        p.project_id.clone()
-                    }
-                })
-                .unwrap_or_else(|| self.selected_project_id.clone())
-        } else if !active_projects.is_empty() {
-            // Default to first project
-            let first = active_projects[0];
-            self.selected_project_id = first.project_id.clone();
-            self.create_new_project_selected = false;
-            let display = first.display_name();
-            if display != first.project_id {
-                format!("{} ({})", display, first.project_id)
-            } else {
-                first.project_id.clone()
-            }
-        } else {
-            // No active projects - default to create new
-            self.create_new_project_selected = true;
-            " Create New Project".to_string()
-        };
-
-        ui.horizontal(|ui| {
-            ui.label("Project:");
-
-            let combo_width = if !active_projects.is_empty() {
-                400.0
-            } else {
-                300.0
-            };
-
-            egui::ComboBox::from_id_salt("project_selector")
-                .selected_text(&combo_display)
-                .width(combo_width)
-                .show_ui(ui, |ui| {
-                    // Show active projects only
-                    for project in &active_projects {
-                        let display = project.display_name();
-                        let label = if display != project.project_id {
-                            format!("{} ({})", display, project.project_id)
-                        } else {
-                            project.project_id.clone()
-                        };
-
-                        if ui
-                            .selectable_label(
-                                self.selected_project_id == project.project_id
-                                    && !self.create_new_project_selected,
-                                label,
-                            )
-                            .clicked()
-                        {
-                            self.selected_project_id = project.project_id.clone();
-                            self.create_new_project_selected = false;
-                        }
-                    }
-
-                    // Add separator if there are existing projects
-                    if !active_projects.is_empty() {
-                        ui.separator();
-                    }
-
-                    // Always show "Create New Project" option
-                    if ui
-                        .selectable_label(self.create_new_project_selected, " Create New Project")
-                        .clicked()
-                    {
-                        self.create_new_project_selected = true;
-                        // Generate new project ID with timestamp
-                        self.selected_project_id =
-                            format!("dure-{}", chrono::Utc::now().format("%Y%m%d-%H%M%S"));
-                        self.new_project_name = "Dure Server".to_string();
-                    }
-                });
-        });
-
-        ui.add_space(12.0);
-
-        // Compute validation before closures to avoid borrow issues
-        let project_id_for_validation = self.selected_project_id.clone();
-        let create_new_selected = self.create_new_project_selected;
-
-        // Show input fields when "Create New Project" is selected
-        if create_new_selected {
-            let is_valid = self.validate_project_id(&project_id_for_validation);
-            let is_empty = project_id_for_validation.is_empty();
-
-            ui.group(|ui| {
-                ui.set_width(ui.available_width());
-                ui.vertical(|ui| {
-                    ui.label("New Project Details:");
-                    ui.add_space(8.0);
-
-                    ui.horizontal(|ui| {
-                        ui.label("Project ID:");
-                        ui.text_edit_singleline(&mut self.selected_project_id);
-                    });
-
-                    ui.horizontal(|ui| {
-                        ui.label("Display Name:");
-                        ui.text_edit_singleline(&mut self.new_project_name);
-                    });
-
-                    ui.add_space(4.0);
-                    ui.colored_label(
-                        egui_material3::theme::get_global_color("onSurfaceVariant"),
-                        " Project ID: 6-30 characters, lowercase letters, digits, hyphens",
-                    );
-
-                    // Show validation error
-                    if !is_valid && !is_empty {
-                        ui.colored_label(
-                            egui_material3::theme::get_global_color("error"),
-                            " Invalid project ID format",
-                        );
-                    }
-                });
-            });
-        }
-
-        ui.add_space(16.0);
-
-        // Determine state before entering closure to avoid borrow issues
-        let can_proceed = !self.selected_project_id.is_empty()
-            && (self.create_new_project_selected || !active_projects.is_empty());
-        let has_load_error = self.projects_load_error.is_some();
-        let is_new_project = self.create_new_project_selected;
-
-        // Back button on the left
-        if ui.button("← Back").clicked() {
-            self.state = WizardState::ConnectAccount;
-        }
-
-        ui.add_space(8.0);
-
-        if !can_proceed {
-            ui.label("Select or create a project");
-        } else if is_new_project {
-            ui.colored_label(
-                egui::Color32::from_rgb(100, 181, 246),
-                "Will create new project",
-            );
-        }
-
-        ui.add_space(8.0);
-
-        // Right-bottom aligned buttons
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::BOTTOM), |ui| {
-            if ui
-                .add(MaterialButton::outlined(tr!("button-cancel")))
-                .clicked()
-            {
-                self.hide();
-            }
-
-            ui.add_enabled_ui(can_proceed, |ui| {
-                if ui
-                    .add(MaterialButton::outlined(tr!("button-next-arrow")))
-                    .clicked()
-                {
-                    // If we couldn't load projects due to API error, try to proceed anyway
-                    // The project might exist even if we couldn't list it
-                    if has_load_error && !is_new_project {
-                        // Don't try to create - just proceed and let region loading handle it
-                        self.load_regions();
-                        self.state = WizardState::ConfigureServer;
-                    } else if is_new_project && can_proceed {
-                        // It's a new project - create it first
-                        self.create_project_and_proceed();
-                    } else {
-                        // Existing project - just proceed
-                        self.load_regions();
-                        self.state = WizardState::ConfigureServer;
-                    }
-                }
-            });
-        });
     }
 
     fn render_configure_server(&mut self, ui: &mut egui::Ui) {
@@ -1330,14 +710,6 @@ impl GcpWizard {
             ui.add_space(16.0);
         }
 
-        // Back button on the left (if applicable)
-        if !self.skip_account_project_steps {
-            if ui.button("← Back").clicked() {
-                self.state = WizardState::SelectProject;
-            }
-            ui.add_space(8.0);
-        }
-
         let can_create = !self.instance_name.is_empty()
             && self.validate_instance_name(&self.instance_name)
             && !self.selected_region.is_empty()
@@ -1404,13 +776,13 @@ impl GcpWizard {
                         self.created_instance = Some(instance.clone());
                         self.progress_log
                             .push(" Server created successfully!".to_string());
-                        self.state = WizardState::Complete;
+                        self.state = DialogState::Complete;
                         self.create_promise = None;
                         // Signal that refresh is needed
                         self.needs_refresh = true;
                     }
                     Err(e) => {
-                        self.state = WizardState::Error(e.clone());
+                        self.state = DialogState::Error(e.clone());
                         self.create_promise = None;
                     }
                 }
@@ -1714,7 +1086,7 @@ impl GcpWizard {
                     .add(MaterialButton::filled(tr!("button-back-configure")))
                     .clicked()
                 {
-                    self.state = WizardState::ConfigureServer;
+                    self.state = DialogState::ConfigureServer;
                 }
 
                 if ui.button("Close").clicked() {
@@ -1733,7 +1105,7 @@ impl GcpWizard {
 
             ui.horizontal(|ui| {
                 if ui.button("← Start Over").clicked() {
-                    self.state = WizardState::ConfigureServer; //  Back to server config
+                    self.state = DialogState::ConfigureServer;
                     self.progress_log.clear();
 
                     // Reset server configuration fields
@@ -1750,17 +1122,6 @@ impl GcpWizard {
                 }
             });
         }
-    }
-
-    fn start_oauth(&mut self) {
-        self.progress_log.push("Starting OAuth flow...".to_string());
-
-        // Use embedded OAuth credentials (compiled into binary)
-        let handler = OAuthHandler::default();
-
-        self.oauth_promise = Some(Promise::spawn_thread("gcp_oauth", move || {
-            handler.run_oauth_flow().map_err(|e| e.to_string())
-        }));
     }
 
     /// Get config file path
@@ -1780,84 +1141,6 @@ impl GcpWizard {
         let config_path = self.get_config_path()?;
         let app_config = AppConfig::load_or_default(&config_path);
         Ok((app_config, config_path))
-    }
-
-    fn load_available_platforms(&mut self) {
-        if let Ok((app_config, _)) = self.load_config_file() {
-            // Filter platforms with GCP connection (has gcp_connected_email)
-            self.available_platforms = app_config
-                .platforms
-                .into_iter()
-                .filter(|p| {
-                    p.platform_type == "gcp"
-                        && p.gcp_connected_email.is_some()
-                        && p.gcp_oauth_access_token.is_some()
-                })
-                .collect();
-
-            // Auto-select first platform if available
-            if !self.available_platforms.is_empty() && self.selected_platform_email.is_empty() {
-                if let Some(email) = &self.available_platforms[0].gcp_connected_email {
-                    self.selected_platform_email = email.clone();
-                }
-            }
-        }
-    }
-
-    fn refresh_token_sync(&self, refresh_token: &str) -> Result<OAuthResult, String> {
-        use crate::api::gcp::oauth::{self, OAuthHandler, TokenRefreshError};
-
-        // Use embedded OAuth credentials
-        let handler = OAuthHandler::default();
-        let oauth_result = match oauth::refresh_access_token(
-            handler.client_id(),
-            handler.client_secret(),
-            refresh_token,
-        ) {
-            Ok(result) => result,
-            Err(TokenRefreshError::InvalidGrant(msg)) => {
-                return Err(format!("Re-authentication required: {}", msg));
-            }
-            Err(e) => {
-                return Err(format!("Failed to refresh token: {}", e));
-            }
-        };
-
-        // Update config with new token
-        if let Ok((mut app_config, config_path)) = self.load_config_file() {
-            if let Some(platform) = app_config
-                .platforms
-                .iter_mut()
-                .find(|p| p.gcp_connected_email.as_ref() == Some(&self.selected_platform_email))
-            {
-                platform.gcp_oauth_access_token = Some(oauth_result.access_token.clone());
-                platform.gcp_oauth_token_expiry = Some(oauth_result.expires_at as i64);
-                platform.needs_reauth = Some(false); // Clear flag on successful refresh
-
-                // Save config
-                app_config
-                    .save(&config_path)
-                    .map_err(|e| format!("Failed to save refreshed token: {}", e))?;
-
-                dure_info!(" OAuth token refreshed and saved");
-            }
-        }
-
-        Ok(oauth_result)
-    }
-
-    fn store_oauth_token(&self, oauth_result: &OAuthResult) -> Result<(), String> {
-        // Store refresh token in keyring (overwrites existing if present)
-        let domain = format!("gcp.{}", self.platform_name);
-        let username = "oauth";
-        let password = &oauth_result.refresh_token;
-
-        let handle = keyring::require_profile_keyring(self.profile_kdbx_handle.as_ref())
-            .map_err(|e| e.to_string())?;
-        keyring::upsert_key_to_handle(handle, &domain, username, password)
-            .map_err(|e| format!("Failed to store OAuth token: {}", e))?;
-
-        Ok(())
     }
 
     /// Map GCP region name to human-readable location
@@ -1982,98 +1265,6 @@ impl GcpWizard {
         }
     }
 
-    fn load_projects(&mut self) {
-        if self.projects_loaded {
-            return;
-        }
-
-        if let Some(oauth) = &self.oauth_result {
-            let client = GcpRestClient::new(oauth.access_token.clone());
-
-            match client.list_projects(None) {
-                Ok(project_list) => {
-                    self.available_projects = project_list.projects;
-                    self.projects_loaded = true;
-                    self.projects_load_error = None;
-
-                    // Log project details for debugging
-                    dure_info!(
-                        "Loaded {} projects from GCP API",
-                        self.available_projects.len()
-                    );
-                    for proj in &self.available_projects {
-                        let state_str = proj.state.as_deref().unwrap_or("<no state field>");
-                        dure_debug!(
-                            "  Project: {} ({}), state: {:?}",
-                            proj.display_name(),
-                            proj.project_id,
-                            state_str
-                        );
-                    }
-
-                    let active_count = self
-                        .available_projects
-                        .iter()
-                        .filter(|p| p.is_active())
-                        .count();
-                    dure_info!(
-                        "  {} active/usable projects, {} total",
-                        active_count,
-                        self.available_projects.len()
-                    );
-
-                    // Auto-select first active project if available
-                    if let Some(project) = self.available_projects.iter().find(|p| p.is_active()) {
-                        self.selected_project_id = project.project_id.clone();
-                        dure_info!("Auto-selected first active project: {}", project.project_id);
-                    } else {
-                        dure_warn!(
-                            "No active projects found among {} total projects",
-                            self.available_projects.len()
-                        );
-                    }
-                }
-                Err(e) => {
-                    self.projects_load_error = Some(format!("Failed to load projects: {}", e));
-                    self.projects_loaded = true;
-                    dure_error!("Failed to load projects: {}", e);
-                }
-            }
-        }
-    }
-
-    fn create_project_and_proceed(&mut self) {
-        if let Some(oauth) = &self.oauth_result {
-            let client = GcpRestClient::new(oauth.access_token.clone());
-
-            let project_id = self.selected_project_id.clone();
-            let display_name = self.new_project_name.clone();
-
-            match client.create_project(&project_id, &display_name) {
-                Ok(_operation) => {
-                    // Project creation initiated successfully
-                    // Note: Project creation is async and may take time
-                    // For now, we'll proceed immediately and let region loading fail if needed
-                    self.progress_log
-                        .push(format!(" Project '{}' creation initiated", project_id));
-
-                    // Add a small delay to allow project to be created
-                    // In production, we should poll the operation status
-                    self.progress_log
-                        .push("ℹ Waiting for project to be ready...".to_string());
-
-                    // Proceed to next step
-                    self.load_regions();
-                    self.state = WizardState::ConfigureServer;
-                }
-                Err(e) => {
-                    // Show error but don't transition state
-                    self.projects_load_error = Some(format!("Failed to create project: {}", e));
-                }
-            }
-        }
-    }
-
     /// Start async image loading
     fn start_image_loading(&mut self) {
         let access_token = self
@@ -2091,7 +1282,7 @@ impl GcpWizard {
     }
 
     fn start_server_creation(&mut self) {
-        self.state = WizardState::CreatingServer;
+        self.state = DialogState::CreatingServer;
         self.progress_log.push("Creating server...".to_string());
 
         let project_id = self.selected_project_id.clone();
@@ -2147,7 +1338,7 @@ impl GcpWizard {
         let kdbx_handle = match &self.profile_kdbx_handle {
             Some(h) => h.clone(),
             None => {
-                self.state = WizardState::Error(
+                self.state = DialogState::Error(
                     "No profile keyring loaded. Please select a profile first.".to_string(),
                 );
                 return;
@@ -2724,57 +1915,57 @@ mod tests {
 
     #[test]
     fn test_validate_project_id() {
-        let wizard = GcpWizard::new("test-platform".to_string());
+        let dialog = AddVmDialog::new("test-platform".to_string());
 
         // Valid project IDs
-        assert!(wizard.validate_project_id("my-project"));
-        assert!(wizard.validate_project_id("project123"));
-        assert!(wizard.validate_project_id("a".repeat(30).as_str()));
+        assert!(dialog.validate_project_id("my-project"));
+        assert!(dialog.validate_project_id("project123"));
+        assert!(dialog.validate_project_id("a".repeat(30).as_str()));
 
         // Invalid: too short
-        assert!(!wizard.validate_project_id("short"));
+        assert!(!dialog.validate_project_id("short"));
 
         // Invalid: too long
-        assert!(!wizard.validate_project_id(&"a".repeat(31)));
+        assert!(!dialog.validate_project_id(&"a".repeat(31)));
 
         // Invalid: doesn't start with letter
-        assert!(!wizard.validate_project_id("123project"));
-        assert!(!wizard.validate_project_id("-project"));
+        assert!(!dialog.validate_project_id("123project"));
+        assert!(!dialog.validate_project_id("-project"));
 
         // Invalid: uppercase
-        assert!(!wizard.validate_project_id("MyProject"));
+        assert!(!dialog.validate_project_id("MyProject"));
 
         // Invalid: special characters
-        assert!(!wizard.validate_project_id("my_project"));
-        assert!(!wizard.validate_project_id("my.project"));
+        assert!(!dialog.validate_project_id("my_project"));
+        assert!(!dialog.validate_project_id("my.project"));
     }
 
     #[test]
     fn test_validate_instance_name() {
-        let wizard = GcpWizard::new("test-platform".to_string());
+        let dialog = AddVmDialog::new("test-platform".to_string());
 
         // Valid instance names
-        assert!(wizard.validate_instance_name("my-instance"));
-        assert!(wizard.validate_instance_name("instance123"));
-        assert!(wizard.validate_instance_name("a"));
+        assert!(dialog.validate_instance_name("my-instance"));
+        assert!(dialog.validate_instance_name("instance123"));
+        assert!(dialog.validate_instance_name("a"));
 
         // Invalid: empty
-        assert!(!wizard.validate_instance_name(""));
+        assert!(!dialog.validate_instance_name(""));
 
         // Invalid: too long
-        assert!(!wizard.validate_instance_name(&"a".repeat(64)));
+        assert!(!dialog.validate_instance_name(&"a".repeat(64)));
 
         // Invalid: doesn't start with letter
-        assert!(!wizard.validate_instance_name("123instance"));
+        assert!(!dialog.validate_instance_name("123instance"));
 
         // Invalid: uppercase
-        assert!(!wizard.validate_instance_name("MyInstance"));
+        assert!(!dialog.validate_instance_name("MyInstance"));
     }
 
     #[test]
     fn test_write_string() {
         let mut buf = Vec::new();
-        GcpWizard::write_string(&mut buf, b"test");
+        AddVmDialog::write_string(&mut buf, b"test");
 
         // Should write length (4 bytes) + data
         assert_eq!(buf.len(), 8);
@@ -2787,7 +1978,7 @@ mod tests {
     fn test_ed25519_to_openssh_public() {
         // Valid 32-byte public key
         let public_key = vec![1u8; 32];
-        let result = GcpWizard::ed25519_to_openssh_public(&public_key);
+        let result = AddVmDialog::ed25519_to_openssh_public(&public_key);
 
         assert!(result.is_ok());
         let ssh_key = result.unwrap();
@@ -2804,7 +1995,7 @@ mod tests {
     fn test_ed25519_to_openssh_public_invalid_length() {
         // Invalid key length (not 32 bytes)
         let public_key = vec![1u8; 30];
-        let result = GcpWizard::ed25519_to_openssh_public(&public_key);
+        let result = AddVmDialog::ed25519_to_openssh_public(&public_key);
 
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("must be 32 bytes"));
@@ -2817,7 +2008,7 @@ mod tests {
         let private_key = vec![1u8; 32];
         let public_key = vec![2u8; 32];
 
-        let result = GcpWizard::ed25519_to_openssh_private(&private_key, &public_key);
+        let result = AddVmDialog::ed25519_to_openssh_private(&private_key, &public_key);
 
         assert!(result.is_ok());
         let ssh_key = result.unwrap();
@@ -2839,7 +2030,7 @@ mod tests {
         let private_key = vec![1u8; 64];
         let public_key = vec![2u8; 32];
 
-        let result = GcpWizard::ed25519_to_openssh_private(&private_key, &public_key);
+        let result = AddVmDialog::ed25519_to_openssh_private(&private_key, &public_key);
 
         assert!(result.is_ok());
     }
@@ -2851,14 +2042,14 @@ mod tests {
         let private_key = vec![1u8; 30];
         let public_key = vec![2u8; 32];
 
-        let result = GcpWizard::ed25519_to_openssh_private(&private_key, &public_key);
+        let result = AddVmDialog::ed25519_to_openssh_private(&private_key, &public_key);
         assert!(result.is_err());
 
         // Invalid public key length
         let private_key = vec![1u8; 32];
         let public_key = vec![2u8; 30];
 
-        let result = GcpWizard::ed25519_to_openssh_private(&private_key, &public_key);
+        let result = AddVmDialog::ed25519_to_openssh_private(&private_key, &public_key);
         assert!(result.is_err());
     }
 
@@ -2867,7 +2058,7 @@ mod tests {
     fn test_generate_ssh_key_pair() {
         // Test Ed25519 SSH key generation using ed25519-dalek
 
-        let result = GcpWizard::generate_ssh_key_pair();
+        let result = AddVmDialog::generate_ssh_key_pair();
 
         // Should succeed
         assert!(
@@ -2894,7 +2085,7 @@ mod tests {
     #[test]
     #[cfg(target_arch = "wasm32")]
     fn test_generate_ssh_key_pair_wasm() {
-        let result = GcpWizard::generate_ssh_key_pair();
+        let result = AddVmDialog::generate_ssh_key_pair();
 
         // Should fail on WASM
         assert!(result.is_err());
@@ -2904,7 +2095,7 @@ mod tests {
     #[test]
     fn test_generate_startup_script() {
         let ssh_key = "ssh-ed25519 AAAAC3... test@example.com";
-        let script = GcpWizard::generate_startup_script(ssh_key, None); // None = automatic swap
+        let script = AddVmDialog::generate_startup_script(ssh_key, None); // None = automatic swap
 
         // Should be a bash script
         assert!(script.starts_with("#!/bin/bash"));
@@ -2959,24 +2150,23 @@ mod tests {
             expires_at: 12345,
         };
 
-        let wizard = GcpWizard::with_platform_context(
+        let dialog = AddVmDialog::with_platform_context(
             "TestPlatform".to_string(),
             "test-project".to_string(),
             oauth.clone(),
         );
 
-        assert_eq!(wizard.platform_name, "TestPlatform");
-        assert_eq!(wizard.selected_project_id, "test-project");
-        assert!(wizard.oauth_result.is_some());
-        assert!(wizard.skip_account_project_steps);
+        assert_eq!(dialog.platform_name, "TestPlatform");
+        assert_eq!(dialog.selected_project_id, "test-project");
+        assert!(dialog.oauth_result.is_some());
         assert_eq!(
-            std::mem::discriminant(&wizard.state),
-            std::mem::discriminant(&WizardState::ConfigureServer)
+            std::mem::discriminant(&dialog.state),
+            std::mem::discriminant(&DialogState::ConfigureServer)
         );
     }
 
     #[test]
-    fn test_show_preserves_state_when_skipping() {
+    fn test_show_loads_regions_if_empty() {
         use crate::api::gcp::oauth::OAuthResult;
 
         let oauth = OAuthResult {
@@ -2985,35 +2175,21 @@ mod tests {
             expires_at: 12345,
         };
 
-        let mut wizard =
-            GcpWizard::with_platform_context("Test".to_string(), "project".to_string(), oauth);
+        let mut dialog =
+            AddVmDialog::with_platform_context("Test".to_string(), "project".to_string(), oauth);
 
         // State starts at ConfigureServer
         assert_eq!(
-            std::mem::discriminant(&wizard.state),
-            std::mem::discriminant(&WizardState::ConfigureServer)
+            std::mem::discriminant(&dialog.state),
+            std::mem::discriminant(&DialogState::ConfigureServer)
         );
 
-        wizard.show();
+        dialog.show();
 
-        // State should remain ConfigureServer (not reset to ConnectAccount)
+        // State should remain ConfigureServer
         assert_eq!(
-            std::mem::discriminant(&wizard.state),
-            std::mem::discriminant(&WizardState::ConfigureServer)
-        );
-    }
-
-    #[test]
-    fn test_show_resets_state_when_full_flow() {
-        let mut wizard = GcpWizard::new("Test".to_string());
-        wizard.state = WizardState::ConfigureServer;
-
-        wizard.show();
-
-        // State should reset to ConnectAccount for full flow
-        assert_eq!(
-            std::mem::discriminant(&wizard.state),
-            std::mem::discriminant(&WizardState::ConnectAccount)
+            std::mem::discriminant(&dialog.state),
+            std::mem::discriminant(&DialogState::ConfigureServer)
         );
     }
 
