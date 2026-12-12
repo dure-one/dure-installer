@@ -541,11 +541,7 @@ pub fn run_cli_mode() -> anyhow::Result<()> {
                         name,
                         gcp_project_id,
                     } => {
-                        commands::platform::execute_platform_add(
-                            &profile,
-                            name,
-                            gcp_project_id,
-                        )?;
+                        commands::platform::execute_platform_add(&profile, name, gcp_project_id)?;
                     }
                     PlatformCommands::Del { name } => {
                         commands::platform::execute_platform_del(&profile, name)?;
@@ -609,9 +605,7 @@ pub fn run_cli_mode() -> anyhow::Result<()> {
                         ))?;
                     }
                     PlatformCommands::Delvm { name } => {
-                        smol::block_on(commands::platform::execute_platform_delvm(
-                            &profile, name,
-                        ))?;
+                        smol::block_on(commands::platform::execute_platform_delvm(&profile, name))?;
                     }
                 },
 

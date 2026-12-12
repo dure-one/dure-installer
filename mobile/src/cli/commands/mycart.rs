@@ -86,7 +86,11 @@ pub async fn add_mycart_site(
 pub fn delete_mycart_site(profile: &ProfileContext, address: String) -> Result<()> {
     let config = AppConfig::load_or_default_for_profile(profile);
 
-    if !config.mycart_sites.iter().any(|s| s.site_address == address) {
+    if !config
+        .mycart_sites
+        .iter()
+        .any(|s| s.site_address == address)
+    {
         anyhow::bail!("Mycart site '{}' not found", address);
     }
 
@@ -108,7 +112,10 @@ pub fn list_mycart_sites(profile: &ProfileContext) -> Result<()> {
         return Ok(());
     }
 
-    println!("{:<30} {:<26} {:<20} {}", "Address", "Email", "Platform", "SSH Host");
+    println!(
+        "{:<30} {:<26} {:<20} {}",
+        "Address", "Email", "Platform", "SSH Host"
+    );
     println!("{:-<90}", "");
 
     for site in &sites {
@@ -203,9 +210,13 @@ pub async fn check_fail2ban_rs(profile: &ProfileContext, address: String) -> Res
     let host_config = find_ssh_host_for_site(profile, &address)?;
 
     println!("=== nft ruleset ===");
-    let nft = ssh::execute_command(&host_config, "nft list ruleset 2>&1 || echo '(nft unavailable)'", None)
-        .await
-        .unwrap_or_else(|e| format!("SSH error: {e}"));
+    let nft = ssh::execute_command(
+        &host_config,
+        "nft list ruleset 2>&1 || echo '(nft unavailable)'",
+        None,
+    )
+    .await
+    .unwrap_or_else(|e| format!("SSH error: {e}"));
     println!("{}", nft);
 
     println!();

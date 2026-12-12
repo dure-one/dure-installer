@@ -22,12 +22,18 @@ impl OperationsRenderer {
 
     /// Set the maximum height of the scrollable area
     pub fn max_height(self, height: f32) -> Self {
-        Self { max_height: height, ..self }
+        Self {
+            max_height: height,
+            ..self
+        }
     }
 
     /// Set a unique salt to avoid egui ID clashes when multiple lists exist
     pub fn id_salt(self, salt: impl Into<String>) -> Self {
-        Self { id_salt: salt.into(), ..self }
+        Self {
+            id_salt: salt.into(),
+            ..self
+        }
     }
 
     /// Display the operation history in a data table

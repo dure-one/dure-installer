@@ -15,11 +15,7 @@ pub fn format_steps(platform: &CloudPlatformConfig) -> String {
     } else {
         ""
     };
-    let vm = if !platform.vms.is_empty() {
-        ""
-    } else {
-        ""
-    };
+    let vm = if !platform.vms.is_empty() { "" } else { "" };
 
     // Firewall check simplified for now (would need GCP API call)
     let firewall = "?";

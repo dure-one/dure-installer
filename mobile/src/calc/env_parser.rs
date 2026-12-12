@@ -145,12 +145,8 @@ pub fn parse_env_file(content: &str) -> Vec<EnvField> {
                 current_section_desc = None;
                 pending_comments.push(comment_text.to_string());
             } else if comment_text.starts_with("@desc:") && !comment_text.contains("@control:") {
-                current_section_desc = Some(
-                    comment_text
-                        .trim_start_matches("@desc:")
-                        .trim()
-                        .to_string(),
-                );
+                current_section_desc =
+                    Some(comment_text.trim_start_matches("@desc:").trim().to_string());
                 pending_comments.push(comment_text.to_string());
             } else if comment_text.contains("@control:") {
                 let (ctrl, val, desc) = parse_annotation_comment(comment_text);
@@ -289,9 +285,9 @@ pub fn validate_field(value: &str, rule: &ValidateRule) -> Option<String> {
             }
         }
         ValidateRule::Email => {
-            let valid = value.find('@').map_or(false, |pos| {
-                value[pos + 1..].contains('.')
-            });
+            let valid = value
+                .find('@')
+                .map_or(false, |pos| value[pos + 1..].contains('.'));
             if valid {
                 None
             } else {
@@ -381,8 +377,7 @@ fn parse_validate_rule(s: &str) -> ValidateRule {
 
 fn strip_quotes(s: &str) -> &str {
     if s.len() >= 2
-        && ((s.starts_with('"') && s.ends_with('"'))
-            || (s.starts_with('\'') && s.ends_with('\'')))
+        && ((s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')))
     {
         &s[1..s.len() - 1]
     } else {
@@ -649,10 +644,7 @@ BIND_IP=127.0.0.1
         let fields = parse_env_file(input);
         assert_eq!(fields.len(), 2);
         assert_eq!(fields[0].section, Some("Database".to_string()));
-        assert_eq!(
-            fields[0].section_desc,
-            Some("DB settings.".to_string())
-        );
+        assert_eq!(fields[0].section_desc, Some("DB settings.".to_string()));
         assert_eq!(fields[1].section, Some("Network".to_string()));
         assert_eq!(
             fields[1].section_desc,
@@ -733,7 +725,10 @@ DB_ADDRESS=localhost:5432
     fn test_parse_commented_field_no_annotation_skipped() {
         // Without @control, bare commented variable should NOT become a field
         let fields = parse_env_file("# FAIL2BAN_MAX_RETRY=5\n");
-        assert!(fields.is_empty(), "bare # KEY=val without @control should not be parsed");
+        assert!(
+            fields.is_empty(),
+            "bare # KEY=val without @control should not be parsed"
+        );
     }
 
     #[test]
@@ -749,7 +744,8 @@ DB_ADDRESS=localhost:5432
 
     #[test]
     fn test_parse_commented_field_time_value() {
-        let input = "# @control: textbox | @desc: Ban duration (default: 1h)\n# FAIL2BAN_BAN_TIME=1h\n";
+        let input =
+            "# @control: textbox | @desc: Ban duration (default: 1h)\n# FAIL2BAN_BAN_TIME=1h\n";
         let fields = parse_env_file(input);
         assert_eq!(fields.len(), 1);
         assert_eq!(fields[0].value, "1h");

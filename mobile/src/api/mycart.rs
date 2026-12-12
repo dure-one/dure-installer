@@ -122,7 +122,10 @@ pub async fn login_and_get_token(
 
                 match super::mycart_auth::parse_sign_in_response(&body) {
                     Ok(Some(token)) => {
-                        log::info!("Access token extracted from response (length: {})", token.len());
+                        log::info!(
+                            "Access token extracted from response (length: {})",
+                            token.len()
+                        );
                         Ok(Some(token))
                     }
                     Ok(None) => {

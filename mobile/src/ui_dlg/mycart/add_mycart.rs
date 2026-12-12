@@ -34,9 +34,15 @@ impl AddMycartDialog {
         self.open();
         self.ssh_host = ssh_host;
         self.platform_id = platform_id.unwrap_or_default();
-        if let Some(v) = site_address { self.site_address = v; }
-        if let Some(v) = admin_email { self.admin_email = v; }
-        if let Some(v) = admin_password { self.password = v; }
+        if let Some(v) = site_address {
+            self.site_address = v;
+        }
+        if let Some(v) = admin_email {
+            self.admin_email = v;
+        }
+        if let Some(v) = admin_password {
+            self.password = v;
+        }
     }
 
     pub fn close(&mut self) {

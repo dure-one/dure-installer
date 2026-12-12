@@ -219,7 +219,14 @@ pub async fn get_duremycart_logs(
     let mut logs_map = std::collections::HashMap::new();
 
     // stderr
-    match mycart::read_log_file(host_config, "mycart-stderr.log", tail_lines, profile_keyring).await {
+    match mycart::read_log_file(
+        host_config,
+        "mycart-stderr.log",
+        tail_lines,
+        profile_keyring,
+    )
+    .await
+    {
         Ok(content) => {
             dure_info!("Mycart stderr log read: {} bytes", content.len());
             logs_map.insert(
@@ -240,7 +247,14 @@ pub async fn get_duremycart_logs(
     }
 
     // stdout
-    match mycart::read_log_file(host_config, "mycart-stdout.log", tail_lines, profile_keyring).await {
+    match mycart::read_log_file(
+        host_config,
+        "mycart-stdout.log",
+        tail_lines,
+        profile_keyring,
+    )
+    .await
+    {
         Ok(content) => {
             dure_info!("Mycart stdout log read: {} bytes", content.len());
             logs_map.insert(
@@ -399,10 +413,7 @@ pub async fn get_fail2banrs_nft(
 
 /// Re-authenticate and persist the refreshed JWT for a mycart site.
 #[cfg(not(target_arch = "wasm32"))]
-async fn refresh_jwt_for_site(
-    config_path: &std::path::Path,
-    site_address: &str,
-) -> Result<String> {
+async fn refresh_jwt_for_site(config_path: &std::path::Path, site_address: &str) -> Result<String> {
     let config = AppConfig::load_or_default(&config_path.to_path_buf());
     let site = config
         .mycart_sites
@@ -435,7 +446,11 @@ async fn refresh_jwt_for_site(
         .save(&config_path.to_path_buf())
         .context("Failed to save refreshed JWT")?;
 
-    dure_info!(project_id = site_address, "JWT refreshed for '{}'", site_address);
+    dure_info!(
+        project_id = site_address,
+        "JWT refreshed for '{}'",
+        site_address
+    );
     Ok(new_jwt)
 }
 
@@ -503,7 +518,10 @@ pub async fn get_site_crontab(
     let result = list_crontab(site_address, &jwt_token).await;
     if let Err(ref e) = result {
         if is_auth_error(e) {
-            log::info!("get_site_crontab: JWT expired, refreshing for '{}'", site_address);
+            log::info!(
+                "get_site_crontab: JWT expired, refreshing for '{}'",
+                site_address
+            );
             let new_jwt = refresh_jwt_for_site(config_path, site_address).await?;
             return list_crontab(site_address, &new_jwt).await;
         }
@@ -829,7 +847,9 @@ mod tests {
     fn test_is_auth_error_ignores_other_errors() {
         assert!(!is_auth_error(&anyhow::anyhow!("Network error")));
         assert!(!is_auth_error(&anyhow::anyhow!("Not found")));
-        assert!(!is_auth_error(&anyhow::anyhow!("Unexpected status code: 500")));
+        assert!(!is_auth_error(&anyhow::anyhow!(
+            "Unexpected status code: 500"
+        )));
     }
 
     // Unit tests for data structures
@@ -1179,7 +1199,8 @@ mod tests {
                 ..Default::default()
             };
 
-            let result = get_duremycart_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
+            let result =
+                get_duremycart_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
 
             // Should return a map with mycart logs
             if result.is_ok() {
@@ -1201,7 +1222,8 @@ mod tests {
                 ..Default::default()
             };
 
-            let result = get_xmppproxy_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
+            let result =
+                get_xmppproxy_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
 
             // Should return a map with xmpp logs
             if result.is_ok() {
@@ -1223,7 +1245,8 @@ mod tests {
                 ..Default::default()
             };
 
-            let result = get_fail2banrs_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
+            let result =
+                get_fail2banrs_logs(&host_config, crate::calc::log_merge::LOG_CHUNK, None).await;
 
             // Should return a map with fail2ban logs
             if result.is_ok() {

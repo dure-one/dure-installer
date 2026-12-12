@@ -79,7 +79,10 @@ pub async fn check_dure_mycart(
         .await
         .unwrap_or_default();
 
-    dure_info!("[dure_mycart] docker compose ps output:\n{}", ps_output.trim());
+    dure_info!(
+        "[dure_mycart] docker compose ps output:\n{}",
+        ps_output.trim()
+    );
 
     // Parse plain-text `docker compose ps` output (header + rows)
     // Columns: NAME  IMAGE  COMMAND  SERVICE  CREATED  STATUS  PORTS
@@ -105,10 +108,21 @@ pub async fn check_dure_mycart(
         } else {
             "stopped".to_string()
         };
-        containers.push(DureContainer { name, status, image: String::new() });
+        containers.push(DureContainer {
+            name,
+            status,
+            image: String::new(),
+        });
     }
 
-    dure_info!("[dure_mycart] parsed {} containers: {:?}", containers.len(), containers.iter().map(|c| format!("{}:{}", c.name, c.status)).collect::<Vec<_>>());
+    dure_info!(
+        "[dure_mycart] parsed {} containers: {:?}",
+        containers.len(),
+        containers
+            .iter()
+            .map(|c| format!("{}:{}", c.name, c.status))
+            .collect::<Vec<_>>()
+    );
 
     let installed = !containers.is_empty();
     Ok((installed, containers))
@@ -314,10 +328,8 @@ pub async fn install_dure_with_config(
                 }
             }
             Err(e) => {
-                let error_msg = format!(
-                    " Failed to clone repository: {}\nCommand: {}",
-                    e, clone_cmd
-                );
+                let error_msg =
+                    format!(" Failed to clone repository: {}\nCommand: {}", e, clone_cmd);
                 progress.push(error_msg.clone());
                 dure_error!("{}", error_msg);
                 return Err(anyhow::anyhow!(error_msg));
@@ -387,7 +399,10 @@ pub async fn install_dure_with_config(
 
     // Pull latest images (fatal — stop if registry unreachable)
     progress.push(format!("Pulling latest {} images...", image_tag));
-    let pull_cmd = format!("{} && {}docker compose {}pull 2>&1", base, env_pfx, file_flags);
+    let pull_cmd = format!(
+        "{} && {}docker compose {}pull 2>&1",
+        base, env_pfx, file_flags
+    );
     match ssh::execute_command(host_config, &pull_cmd, profile_keyring).await {
         Ok(o) => {
             dure_info!("compose pull: {}", o.trim());
@@ -402,7 +417,10 @@ pub async fn install_dure_with_config(
 
     // Stop existing containers (non-fatal on fresh install)
     progress.push("Stopping existing containers...".to_string());
-    let down_cmd = format!("{} && {}docker compose {}down 2>&1", base, env_pfx, file_flags);
+    let down_cmd = format!(
+        "{} && {}docker compose {}down 2>&1",
+        base, env_pfx, file_flags
+    );
     match ssh::execute_command(host_config, &down_cmd, profile_keyring).await {
         Ok(o) => {
             dure_info!("compose down: {}", o.trim());
@@ -416,7 +434,10 @@ pub async fn install_dure_with_config(
 
     // Start services (images already pulled above)
     progress.push(format!("Starting {} services...", image_tag));
-    let up_cmd = format!("{} && {}docker compose {}up -d 2>&1", base, env_pfx, file_flags);
+    let up_cmd = format!(
+        "{} && {}docker compose {}up -d 2>&1",
+        base, env_pfx, file_flags
+    );
 
     match ssh::execute_command(host_config, &up_cmd, profile_keyring).await {
         Ok(output) => {
@@ -560,9 +581,17 @@ async fn run_post_install_commands(
                         }
                         Err(e) => {
                             let msg = e.to_string();
-                            if msg.contains("already registered") || msg.contains("already exists") {
-                                progress.push(format!(" Admin already registered: {}@{}", username, domain));
-                                dure_info!("prosody admin already registered: {}@{}", username, domain);
+                            if msg.contains("already registered") || msg.contains("already exists")
+                            {
+                                progress.push(format!(
+                                    " Admin already registered: {}@{}",
+                                    username, domain
+                                ));
+                                dure_info!(
+                                    "prosody admin already registered: {}@{}",
+                                    username,
+                                    domain
+                                );
                             } else {
                                 progress.push(format!(
                                     " Failed to register {}@{}: {}",
@@ -577,9 +606,8 @@ async fn run_post_install_commands(
                 progress.push(" PROSODY_ADMINS is empty or invalid format".to_string());
             }
         } else {
-            progress.push(
-                " Skipping prosody admin registration: PROSODY_ADMIN_PW not set".to_string(),
-            );
+            progress
+                .push(" Skipping prosody admin registration: PROSODY_ADMIN_PW not set".to_string());
         }
     } else {
         progress.push(" Skipping prosody admin registration: PROSODY_ADMINS not set".to_string());
@@ -989,10 +1017,10 @@ mod tests {
         let (env, files) = compose_prefix("latest").unwrap();
         let pull = format!("cd /x && {}docker compose {}pull", env, files);
         let down = format!("cd /x && {}docker compose {}down", env, files);
-        let up   = format!("cd /x && {}docker compose {}up -d", env, files);
+        let up = format!("cd /x && {}docker compose {}up -d", env, files);
         assert_eq!(pull, "cd /x && docker compose pull");
         assert_eq!(down, "cd /x && docker compose down");
-        assert_eq!(up,   "cd /x && docker compose up -d");
+        assert_eq!(up, "cd /x && docker compose up -d");
     }
 
     #[test]
@@ -1000,17 +1028,29 @@ mod tests {
         let (env, files) = compose_prefix("test").unwrap();
         let pull = format!("cd /x && {}docker compose {}pull", env, files);
         let down = format!("cd /x && {}docker compose {}down", env, files);
-        let up   = format!("cd /x && {}docker compose {}up -d", env, files);
-        assert_eq!(pull, "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml pull");
-        assert_eq!(down, "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml down");
-        assert_eq!(up,   "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml up -d");
+        let up = format!("cd /x && {}docker compose {}up -d", env, files);
+        assert_eq!(
+            pull,
+            "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml pull"
+        );
+        assert_eq!(
+            down,
+            "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml down"
+        );
+        assert_eq!(
+            up,
+            "cd /x && MYCART_IMAGE_TAG=test docker compose -f docker-compose.yml up -d"
+        );
     }
 
     #[test]
     fn test_compose_prefix_dev() {
         let (env, files) = compose_prefix("dev").unwrap();
         let up = format!("cd /x && {}docker compose {}up -d", env, files);
-        assert_eq!(up, "cd /x && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d");
+        assert_eq!(
+            up,
+            "cd /x && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d"
+        );
     }
 
     #[test]

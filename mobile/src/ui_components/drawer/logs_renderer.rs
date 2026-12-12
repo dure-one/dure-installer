@@ -182,98 +182,101 @@ fn show_lines(
     filter: &str,
     state: &mut LogViewState,
 ) -> Option<LogRequest> {
-        if std::mem::take(&mut state.reveal_older) && state.window.has_older(logs.len()) {
+    if std::mem::take(&mut state.reveal_older) && state.window.has_older(logs.len()) {
+        let before = state.window.range(logs.len()).start;
+        state.window.grow(logs.len());
+        state.anchor = Some(before);
+    }
+    let range = state.window.range(logs.len());
+    let first_index = range.start;
+    let anchor = state.anchor.take();
+
+    let output = ScrollArea::vertical()
+        .id_salt(("drawer_log_scroll", &key))
+        .auto_shrink([false, false])
+        .max_height(max_height)
+        .stick_to_bottom(true)
+        .show(ui, |ui| {
+            for (offset, line) in logs[range].iter().enumerate() {
+                if !matches_level(line, filter) {
+                    continue;
+                }
+                let response = ui.label(egui::RichText::new(line).monospace());
+                if anchor == Some(first_index + offset) {
+                    response.scroll_to_me(Some(egui::Align::TOP));
+                }
+            }
+        });
+
+    state.frames = state.frames.saturating_add(1);
+    let near_top = state.frames > 2
+        && should_load_older(
+            output.state.offset.y,
+            output.content_size.y,
+            output.inner_rect.height(),
+        );
+    // One page per trip to the top: the user must scroll away before the next.
+    let (fire, disarmed) = top_gate(near_top, state.disarmed);
+    state.disarmed = disarmed;
+
+    if state
+        .pending
+        .is_some_and(|(_, at)| at.elapsed().as_secs() >= PENDING_TIMEOUT_SECS)
+    {
+        state.pending = None;
+    }
+    let mut request = None;
+    if fire {
+        if state.window.has_older(logs.len()) {
+            // Keep the previously-first visible line in view after prepending.
             let before = state.window.range(logs.len()).start;
             state.window.grow(logs.len());
             state.anchor = Some(before);
-        }
-        let range = state.window.range(logs.len());
-        let first_index = range.start;
-        let anchor = state.anchor.take();
-
-        let output = ScrollArea::vertical()
-            .id_salt(("drawer_log_scroll", &key))
-            .auto_shrink([false, false])
-            .max_height(max_height)
-            .stick_to_bottom(true)
-            .show(ui, |ui| {
-                for (offset, line) in logs[range].iter().enumerate() {
-                    if !matches_level(line, filter) {
-                        continue;
-                    }
-                    let response = ui.label(egui::RichText::new(line).monospace());
-                    if anchor == Some(first_index + offset) {
-                        response.scroll_to_me(Some(egui::Align::TOP));
-                    }
-                }
-            });
-
-        state.frames = state.frames.saturating_add(1);
-        let near_top = state.frames > 2
-            && should_load_older(
-                output.state.offset.y,
-                output.content_size.y,
-                output.inner_rect.height(),
-            );
-        // One page per trip to the top: the user must scroll away before the next.
-        let (fire, disarmed) = top_gate(near_top, state.disarmed);
-        state.disarmed = disarmed;
-
-        if state
-            .pending
-            .is_some_and(|(_, at)| at.elapsed().as_secs() >= PENDING_TIMEOUT_SECS)
-        {
-            state.pending = None;
-        }
-        let mut request = None;
-        if fire {
-            if state.window.has_older(logs.len()) {
-                // Keep the previously-first visible line in view after prepending.
-                let before = state.window.range(logs.len()).start;
-                state.window.grow(logs.len());
-                state.anchor = Some(before);
-            } else {
-                request = older_fetch_limit(
-                    &state.window,
-                    logs.len(),
-                    true,
-                    state.pending.is_some(),
-                    state.exhausted,
-                )
-                .map(LogRequest::Older);
-                if let Some(req) = request {
-                    log::info!("[logpage] top reached, requesting tail -n {}", req.limit());
-                }
+        } else {
+            request = older_fetch_limit(
+                &state.window,
+                logs.len(),
+                true,
+                state.pending.is_some(),
+                state.exhausted,
+            )
+            .map(LogRequest::Older);
+            if let Some(req) = request {
+                log::info!("[logpage] top reached, requesting tail -n {}", req.limit());
             }
         }
+    }
 
-        // Auto-refresh the newest lines while the user sits at the bottom.
-        let at_bottom = state.frames > 2
-            && is_at_bottom(
-                output.state.offset.y,
-                output.content_size.y,
-                output.inner_rect.height(),
-            );
-        let last = *state
-            .last_refresh
-            .get_or_insert_with(std::time::Instant::now);
-        let since = last.elapsed().as_secs_f64();
-        if request.is_none()
-            && latest_refresh_due(at_bottom, state.pending.is_some(), since)
-        {
-            log::info!("[logpage] at bottom, refreshing latest {} lines", crate::calc::log_merge::LOG_CHUNK);
-            request = Some(LogRequest::Latest(crate::calc::log_merge::LOG_CHUNK));
-            state.last_refresh = Some(std::time::Instant::now());
-        }
-        if at_bottom && state.pending.is_none() {
-            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(
-                (super::log_window::REFRESH_SECS - since).clamp(0.2, super::log_window::REFRESH_SECS),
+    // Auto-refresh the newest lines while the user sits at the bottom.
+    let at_bottom = state.frames > 2
+        && is_at_bottom(
+            output.state.offset.y,
+            output.content_size.y,
+            output.inner_rect.height(),
+        );
+    let last = *state
+        .last_refresh
+        .get_or_insert_with(std::time::Instant::now);
+    let since = last.elapsed().as_secs_f64();
+    if request.is_none() && latest_refresh_due(at_bottom, state.pending.is_some(), since) {
+        log::info!(
+            "[logpage] at bottom, refreshing latest {} lines",
+            crate::calc::log_merge::LOG_CHUNK
+        );
+        request = Some(LogRequest::Latest(crate::calc::log_merge::LOG_CHUNK));
+        state.last_refresh = Some(std::time::Instant::now());
+    }
+    if at_bottom && state.pending.is_none() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs_f64(
+                (super::log_window::REFRESH_SECS - since)
+                    .clamp(0.2, super::log_window::REFRESH_SECS),
             ));
-        }
-        if let Some(req) = request {
-            state.pending = Some((req, std::time::Instant::now()));
-        }
-        request
+    }
+    if let Some(req) = request {
+        state.pending = Some((req, std::time::Instant::now()));
+    }
+    request
 }
 
 #[cfg(test)]
@@ -315,5 +318,4 @@ mod tests {
         let renderer = LogsRenderer::new("SSH Logs".to_string());
         assert_eq!(renderer.title, "SSH Logs");
     }
-
 }

@@ -70,8 +70,7 @@ impl AddHostDialog {
                                     self.import_error = None;
                                 }
                                 Err(e) => {
-                                    self.import_error =
-                                        Some(format!("Failed to save key: {}", e));
+                                    self.import_error = Some(format!("Failed to save key: {}", e));
                                     self.selected_key_domain.clear();
                                 }
                             }
@@ -107,12 +106,11 @@ impl AddHostDialog {
         // Load domains once per dialog open
         if self.use_private_key && !self.domains_loaded {
             if let Some(handle) = kdbx {
-                self.available_key_domains =
-                    crate::calc::keyring::list_keys_from_handle(handle)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|e| e.domain)
-                        .collect();
+                self.available_key_domains = crate::calc::keyring::list_keys_from_handle(handle)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|e| e.domain)
+                    .collect();
             }
             self.domains_loaded = true;
         }
@@ -247,7 +245,11 @@ impl AddHostDialog {
                             None,
                         )
                     });
-                    if save_result.is_ok() { Some(domain) } else { None }
+                    if save_result.is_ok() {
+                        Some(domain)
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 }
@@ -276,7 +278,11 @@ impl AddHostDialog {
                             None,
                         )
                     });
-                    if save_result.is_ok() { Some(domain) } else { None }
+                    if save_result.is_ok() {
+                        Some(domain)
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 }

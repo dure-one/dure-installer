@@ -35,11 +35,11 @@ pub mod firewall_dialog_stt;
 pub mod add_platform_dialog;
 pub mod add_platform_dialog_stt;
 
-pub use add_vm_dialog::AddVmDialog;
 pub use add_firewall_dialog::*;
 pub use add_firewall_dialog_stt::*;
 pub use add_platform_dialog::*;
 pub use add_platform_dialog_stt::*;
+pub use add_vm_dialog::AddVmDialog;
 pub use billing_dialog::*;
 pub use billing_dialog_stt::*;
 pub use bind_vm_dialog::*;

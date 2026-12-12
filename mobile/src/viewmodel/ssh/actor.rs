@@ -816,10 +816,7 @@ impl SshActor {
         let result = crate::calc::ssh::test_connection(&host_config, None).await;
 
         let latency_ms = start.elapsed().as_millis() as u64;
-        dure_debug!(
-            " SSH Actor: Connection test completed in {}ms",
-            latency_ms
-        );
+        dure_debug!(" SSH Actor: Connection test completed in {}ms", latency_ms);
 
         match result {
             Ok(conn_result) => {
@@ -2021,8 +2018,17 @@ impl SshActor {
             .as_ref()
             .map(|(_, containers)| containers.clone())
             .unwrap_or_default();
-        let dure_running = Some(dure_containers.iter().any(|c| c.status.contains("Up") || c.status.contains("running")));
-        let dure_services = Some(dure_containers.iter().map(|c| c.name.clone()).collect::<Vec<_>>());
+        let dure_running = Some(
+            dure_containers
+                .iter()
+                .any(|c| c.status.contains("Up") || c.status.contains("running")),
+        );
+        let dure_services = Some(
+            dure_containers
+                .iter()
+                .map(|c| c.name.clone())
+                .collect::<Vec<_>>(),
+        );
         self.send_event(SshEvent::DureCheckCompleted {
             host: host.clone(),
             installed: dure_installed,
@@ -2122,11 +2128,7 @@ impl SshActor {
                 dure_info!(
                     project_id = host.clone(),
                     "SSH connection check: {}",
-                    if connected {
-                        " Connected"
-                    } else {
-                        " Failed"
-                    }
+                    if connected { " Connected" } else { " Failed" }
                 );
 
                 // End operation
@@ -2425,7 +2427,10 @@ impl SshActor {
                 }
 
                 let get_env = |key: &str| {
-                    env_fields.iter().find(|f| f.key == key).map(|f| f.value.clone())
+                    env_fields
+                        .iter()
+                        .find(|f| f.key == key)
+                        .map(|f| f.value.clone())
                 };
                 self.send_event(SshEvent::DureInstallCompleted {
                     host,
@@ -2786,7 +2791,9 @@ impl SshActor {
                 dure_info!(
                     "[CheckDure] {} containers: {:?}, installed={}, running={}",
                     cont.len(),
-                    cont.iter().map(|c| format!("{}:{}", c.name, c.status)).collect::<Vec<_>>(),
+                    cont.iter()
+                        .map(|c| format!("{}:{}", c.name, c.status))
+                        .collect::<Vec<_>>(),
                     inst,
                     run
                 );
@@ -2838,7 +2845,10 @@ impl SshActor {
 
             let mut container_logs = std::collections::HashMap::new();
             for container in &containers {
-                dure_info!("[CheckDure] fetching logs for container: {}", container.name);
+                dure_info!(
+                    "[CheckDure] fetching logs for container: {}",
+                    container.name
+                );
                 match crate::calc::dure_mycart::get_container_logs(
                     &host_config,
                     &container.name,
@@ -2848,7 +2858,11 @@ impl SshActor {
                 .await
                 {
                     Ok(logs) => {
-                        dure_info!("[CheckDure] got {} log lines for {}", logs.len(), container.name);
+                        dure_info!(
+                            "[CheckDure] got {} log lines for {}",
+                            logs.len(),
+                            container.name
+                        );
                         container_logs.insert(container.name.clone(), logs);
                     }
                     Err(e) => {

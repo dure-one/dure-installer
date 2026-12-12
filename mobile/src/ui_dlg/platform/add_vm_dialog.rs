@@ -44,9 +44,7 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{
-    dialog::DialogType,
-    tokens::ColorRole,
-    MaterialButton, MaterialDialog, MaterialTheme,
+    dialog::DialogType, tokens::ColorRole, MaterialButton, MaterialDialog, MaterialTheme,
 };
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};

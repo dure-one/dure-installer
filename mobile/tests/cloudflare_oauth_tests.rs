@@ -48,7 +48,11 @@ fn test_build_auth_url() {
     let handler = CloudflareOAuthHandler::new();
     let (_, code_challenge) = generate_pkce_pair();
     let url = handler
-        .build_auth_url("http://localhost:8080/callback", "state123", &code_challenge)
+        .build_auth_url(
+            "http://localhost:8080/callback",
+            "state123",
+            &code_challenge,
+        )
         .unwrap();
 
     // Verify URL contains required OAuth parameters

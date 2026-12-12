@@ -517,9 +517,9 @@ pub fn refresh_access_token(
         )));
     }
 
-    let token_response: TokenResponse = response.into_json().map_err(|e| {
-        TokenRefreshError::Other(format!("Failed to parse token response: {}", e))
-    })?;
+    let token_response: TokenResponse = response
+        .into_json()
+        .map_err(|e| TokenRefreshError::Other(format!("Failed to parse token response: {}", e)))?;
 
     let expires_at = chrono::Utc::now().timestamp() as u64 + token_response.expires_in;
 

@@ -13,7 +13,9 @@ fn platform_display_name(p: &crate::config::CloudPlatformConfig) -> &str {
     if !p.name.is_empty() {
         p.name.as_str()
     } else {
-        p.gcp_selected_project_id.as_deref().unwrap_or("(no project)")
+        p.gcp_selected_project_id
+            .as_deref()
+            .unwrap_or("(no project)")
     }
 }
 
@@ -34,16 +36,13 @@ pub fn format_platform_list(config: &AppConfig) -> String {
     for platform in &config.platforms {
         let name = platform_display_name(platform);
 
-        let vm = platform
-            .vms
-            .first()
-            .map(|v| v.name.as_str())
-            .unwrap_or("-");
+        let vm = platform.vms.first().map(|v| v.name.as_str()).unwrap_or("-");
 
         // platform_id in SSH/DNS configs stores gcp_selected_project_id or name — match either
         let project_id = platform.gcp_selected_project_id.as_deref().unwrap_or("");
         let matches_platform = |pid: Option<&str>| {
-            pid == Some(project_id) || (!platform.name.is_empty() && pid == Some(platform.name.as_str()))
+            pid == Some(project_id)
+                || (!platform.name.is_empty() && pid == Some(platform.name.as_str()))
         };
 
         let ssh = config

@@ -9,7 +9,9 @@
 use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{radio_list_tile, select, ListItem, MaterialButton, MaterialList, SelectVariant, VisualDensity};
+use egui_material3::{
+    radio_list_tile, select, ListItem, MaterialButton, MaterialList, SelectVariant, VisualDensity,
+};
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
 
@@ -568,7 +570,6 @@ impl DnsWizard {
                     self.state = DnsWizardState::DomainRegistration;
                 }
             });
-
         });
     }
 
@@ -1037,8 +1038,10 @@ impl DnsWizard {
 
                 ui.add_space(4.0);
 
-                let add_btn =
-                    ui.add_enabled(self.ns_records_configured, MaterialButton::filled(&tr!("dns-wizard-button-add")));
+                let add_btn = ui.add_enabled(
+                    self.ns_records_configured,
+                    MaterialButton::filled(&tr!("dns-wizard-button-add")),
+                );
                 if add_btn.clicked() {
                     if let Some(domain) = &self.selected_domain {
                         // Extract OAuth tokens from oauth_result
@@ -1067,7 +1070,6 @@ impl DnsWizard {
                     self.should_close = true;
                 }
             });
-
         });
     }
 
@@ -1467,7 +1469,9 @@ impl DnsWizard {
                     if *verified {
                         dure_info!("DNS records verification passed");
                     } else {
-                        dure_warn!("DNS records verification failed — records missing or incorrect");
+                        dure_warn!(
+                            "DNS records verification failed — records missing or incorrect"
+                        );
                     }
                 }
                 Err(e) => dure_error!("DNS verification error: {}", e),

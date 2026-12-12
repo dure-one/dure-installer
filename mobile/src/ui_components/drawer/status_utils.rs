@@ -29,8 +29,7 @@ impl StatusLine {
         use egui_material3::theme::get_global_color;
         let text = super::single_line::single_line(&format!("{}: {}", self.label, self.value), 400);
         ui.add(
-            egui::Label::new(RichText::new(&text).color(get_global_color("onSurface")))
-                .truncate(),
+            egui::Label::new(RichText::new(&text).color(get_global_color("onSurface"))).truncate(),
         )
         .on_hover_text(format!("{}: {}", self.label, self.value));
         ui.add_space(4.0);
@@ -111,5 +110,4 @@ mod tests {
         assert_eq!(status.label, "Status");
         assert_eq!(status.value, "Error");
     }
-
 }

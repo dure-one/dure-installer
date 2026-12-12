@@ -546,7 +546,9 @@ impl MycartActor {
             {
                 Ok((_, containers)) => {
                     // Stack is "up" if any container is running
-                    containers.iter().any(|c| c.status.contains("Up") || c.status.contains("running"))
+                    containers
+                        .iter()
+                        .any(|c| c.status.contains("Up") || c.status.contains("running"))
                 }
                 Err(e) => {
                     dure_error!("[MycartActor] Container check failed: {}", e);
@@ -561,14 +563,17 @@ impl MycartActor {
             .await;
 
             // Always run process checks when login succeeds — pgrep fails gracefully if container absent
-            let (xmpp_ok, fail2ban_ok) =
-                crate::calc::dure_mycart::check_dure_service_processes(
-                    &host_config,
-                    profile_kdbx.as_ref(),
-                )
-                .await
-                .unwrap_or((false, false));
-            dure_info!("[MycartActor] Check XMPPProxy: {}, Fail2BanRS: {}", xmpp_ok, fail2ban_ok);
+            let (xmpp_ok, fail2ban_ok) = crate::calc::dure_mycart::check_dure_service_processes(
+                &host_config,
+                profile_kdbx.as_ref(),
+            )
+            .await
+            .unwrap_or((false, false));
+            dure_info!(
+                "[MycartActor] Check XMPPProxy: {}, Fail2BanRS: {}",
+                xmpp_ok,
+                fail2ban_ok
+            );
             self.send_event(MycartEvent::XMPPProxyChecked {
                 site_address: site_address.clone(),
                 ok: xmpp_ok,
@@ -582,13 +587,27 @@ impl MycartActor {
 
             // Populate service tabs (logs + config)
             let limit = crate::calc::log_merge::LOG_CHUNK;
-            let _ = self.load_mycart_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
-            let _ = self.load_mycart_config(site_address.clone(), profile_kdbx.clone()).await;
-            let _ = self.load_xmppproxy_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
-            let _ = self.load_xmppproxy_config(site_address.clone(), profile_kdbx.clone()).await;
-            let _ = self.load_fail2banrs_logs(site_address.clone(), limit, profile_kdbx.clone()).await;
-            let _ = self.load_fail2banrs_config(site_address.clone(), profile_kdbx.clone()).await;
-            let _ = self.load_fail2banrs_nft(site_address.clone(), profile_kdbx.clone()).await;
+            let _ = self
+                .load_mycart_logs(site_address.clone(), limit, profile_kdbx.clone())
+                .await;
+            let _ = self
+                .load_mycart_config(site_address.clone(), profile_kdbx.clone())
+                .await;
+            let _ = self
+                .load_xmppproxy_logs(site_address.clone(), limit, profile_kdbx.clone())
+                .await;
+            let _ = self
+                .load_xmppproxy_config(site_address.clone(), profile_kdbx.clone())
+                .await;
+            let _ = self
+                .load_fail2banrs_logs(site_address.clone(), limit, profile_kdbx.clone())
+                .await;
+            let _ = self
+                .load_fail2banrs_config(site_address.clone(), profile_kdbx.clone())
+                .await;
+            let _ = self
+                .load_fail2banrs_nft(site_address.clone(), profile_kdbx.clone())
+                .await;
         }
 
         self.send_event(MycartEvent::RefreshCompleted { site_address })

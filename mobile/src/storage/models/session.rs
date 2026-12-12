@@ -324,7 +324,11 @@ mod tests {
 
     static TEST_MUTEX: Mutex<()> = Mutex::new(());
 
-    fn setup_test_db() -> (tempfile::TempDir, std::sync::MutexGuard<'static, ()>, diesel::SqliteConnection) {
+    fn setup_test_db() -> (
+        tempfile::TempDir,
+        std::sync::MutexGuard<'static, ()>,
+        diesel::SqliteConnection,
+    ) {
         let guard = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         let temp_dir = tempfile::tempdir().unwrap();
         let db_path = temp_dir.path().join("test.db");

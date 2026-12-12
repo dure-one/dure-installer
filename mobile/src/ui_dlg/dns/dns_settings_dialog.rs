@@ -34,7 +34,8 @@ impl DnsSettingsDialog {
         if !self.records_auto_detected {
             if let Some((check_result, _)) = &self.result {
                 if !check_result.fetched_records.is_empty() {
-                    self.cdn_mode = Some(detect_cdn_mode_from_records(&check_result.fetched_records));
+                    self.cdn_mode =
+                        Some(detect_cdn_mode_from_records(&check_result.fetched_records));
                     self.records_auto_detected = true;
                 }
             }
@@ -132,22 +133,10 @@ impl DnsSettingsDialog {
                             ui.monospace(format!("{}    A    {} (GCP SERVER)", domain, ip));
                             ui.monospace(format!("xmpp.{}    A    {} (GCP SERVER)", domain, ip));
                             ui.monospace(format!("www.{}    CNAME    {}", domain, domain));
-                            ui.monospace(format!(
-                                "_xmpp-client    SRV    5 5222 xmpp.{}",
-                                domain
-                            ));
-                            ui.monospace(format!(
-                                "_xmpp-server    SRV    5 5269 xmpp.{}",
-                                domain
-                            ));
-                            ui.monospace(format!(
-                                "_xmpps-client    SRV    5 5223 xmpp.{}",
-                                domain
-                            ));
-                            ui.monospace(format!(
-                                "_xmpps-server    SRV    5 5270 xmpp.{}",
-                                domain
-                            ));
+                            ui.monospace(format!("_xmpp-client    SRV    5 5222 xmpp.{}", domain));
+                            ui.monospace(format!("_xmpp-server    SRV    5 5269 xmpp.{}", domain));
+                            ui.monospace(format!("_xmpps-client    SRV    5 5223 xmpp.{}", domain));
+                            ui.monospace(format!("_xmpps-server    SRV    5 5270 xmpp.{}", domain));
                         }
                     }
                 }

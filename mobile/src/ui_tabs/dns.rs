@@ -590,52 +590,53 @@ impl DnsTab {
 
                 table = table.row(move |r| {
                     r.cell_widget(move |ui| {
-                      crate::ui_components::operations_scroll::column_scroll(
-                        ui,
-                        "dns_col1",
-                        &row_for_cells.domain,
-                        |ui| {
-                        // DNS column: horizontal badges above domain name
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 2.0;
+                        crate::ui_components::operations_scroll::column_scroll(
+                            ui,
+                            "dns_col1",
+                            &row_for_cells.domain,
+                            |ui| {
+                                // DNS column: horizontal badges above domain name
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 2.0;
 
-                            // Badges horizontal above domain
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
+                                    // Badges horizontal above domain
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = 4.0;
 
-                                ui.add(
-                                    badge(&row_for_cells.provider)
-                                        .color(BadgeColor::Primary)
-                                        .size(BadgeSize::Small),
-                                );
+                                        ui.add(
+                                            badge(&row_for_cells.provider)
+                                                .color(BadgeColor::Primary)
+                                                .size(BadgeSize::Small),
+                                        );
 
-                                if let Some(platform_id) = &row_for_cells.platform_id {
-                                    ui.add(
-                                        badge(platform_id)
-                                            .color(BadgeColor::Primary)
-                                            .size(BadgeSize::Small),
+                                        if let Some(platform_id) = &row_for_cells.platform_id {
+                                            ui.add(
+                                                badge(platform_id)
+                                                    .color(BadgeColor::Primary)
+                                                    .size(BadgeSize::Small),
+                                            );
+                                        }
+
+                                        if let Some(vm_ip) = &row_for_cells.vm_external_ip {
+                                            ui.add(
+                                                badge(vm_ip)
+                                                    .color(BadgeColor::Primary)
+                                                    .size(BadgeSize::Small),
+                                            );
+                                        }
+                                    });
+
+                                    // Domain name (primary text)
+                                    use egui_material3::theme::get_global_color;
+                                    ui.label(
+                                        egui::RichText::new(&row_for_cells.domain)
+                                            .size(16.0)
+                                            .strong()
+                                            .color(get_global_color("onSurface")),
                                     );
-                                }
-
-                                if let Some(vm_ip) = &row_for_cells.vm_external_ip {
-                                    ui.add(
-                                        badge(vm_ip)
-                                            .color(BadgeColor::Primary)
-                                            .size(BadgeSize::Small),
-                                    );
-                                }
-                            });
-
-                            // Domain name (primary text)
-                            use egui_material3::theme::get_global_color;
-                            ui.label(
-                                egui::RichText::new(&row_for_cells.domain)
-                                    .size(16.0)
-                                    .strong()
-                                    .color(get_global_color("onSurface")),
-                            );
-                        });
-                        });
+                                });
+                            },
+                        );
                     })
                     .cell_widget(move |ui| {
                         // Operations column: buttons
@@ -1605,20 +1606,16 @@ impl DnsTab {
                 let window_width = ctx.viewport_rect().width();
                 let window_height = ctx.viewport_rect().height();
 
-                dialog(
-                    "add_dns_wizard_dialog",
-                    &tr!("dns-button-add"),
-                    &mut open,
-                )
-                .min_width(350.0)
-                .max_width(window_width - 40.0)
-                .min_height(window_height * 0.8)
-                .max_height(window_height * 0.8)
-                .scrollable(true)
-                .content(|ui, _open| {
-                    wizard.ui(ui, profile);
-                })
-                .show(&ctx);
+                dialog("add_dns_wizard_dialog", &tr!("dns-button-add"), &mut open)
+                    .min_width(350.0)
+                    .max_width(window_width - 40.0)
+                    .min_height(window_height * 0.8)
+                    .max_height(window_height * 0.8)
+                    .scrollable(true)
+                    .content(|ui, _open| {
+                        wizard.ui(ui, profile);
+                    })
+                    .show(&ctx);
 
                 if !open || wizard.should_close {
                     wizard_should_close = true;

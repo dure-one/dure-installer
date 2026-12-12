@@ -446,7 +446,11 @@ impl CloudflareClient {
     /// Use this to toggle the orange cloud on an existing record without
     /// resending content, name, or TTL.
     pub fn patch_proxy_status(&self, zone_id: &str, record_id: &str, proxied: bool) -> Result<()> {
-        dure_debug!("Patching proxy status: record_id={} proxied={}", record_id, proxied);
+        dure_debug!(
+            "Patching proxy status: record_id={} proxied={}",
+            record_id,
+            proxied
+        );
 
         let url = format!("{}/zones/{}/dns_records/{}", API_BASE, zone_id, record_id);
         let request = PatchProxyRequest { proxied };
@@ -467,7 +471,11 @@ impl CloudflareClient {
             anyhow::bail!("Failed to patch proxy: {}", errors.join(", "));
         }
 
-        dure_info!("Proxy status set: record_id={} proxied={}", record_id, proxied);
+        dure_info!(
+            "Proxy status set: record_id={} proxied={}",
+            record_id,
+            proxied
+        );
         Ok(())
     }
 
@@ -790,9 +798,9 @@ impl CloudflareClient {
         let root_ok = records.iter().any(|r| {
             r.name == domain && r.record_type == "A" && r.content == server_ip && r.proxied
         });
-        let www_ok = records.iter().any(|r| {
-            r.name == www && r.record_type == "A" && r.content == server_ip && r.proxied
-        });
+        let www_ok = records
+            .iter()
+            .any(|r| r.name == www && r.record_type == "A" && r.content == server_ip && r.proxied);
 
         let verified = root_ok && www_ok;
         if verified {
@@ -831,30 +839,14 @@ impl CloudflareClient {
             .context("Failed to delete www CNAME")?;
         self.delete_record_if_exists(zone_id, &xmpp, "A")
             .context("Failed to delete xmpp A")?;
-        self.delete_record_if_exists(
-            zone_id,
-            &format!("_xmpp-client._tcp.{}", domain),
-            "SRV",
-        )
-        .context("Failed to delete _xmpp-client SRV")?;
-        self.delete_record_if_exists(
-            zone_id,
-            &format!("_xmpp-server._tcp.{}", domain),
-            "SRV",
-        )
-        .context("Failed to delete _xmpp-server SRV")?;
-        self.delete_record_if_exists(
-            zone_id,
-            &format!("_xmpps-client._tcp.{}", domain),
-            "SRV",
-        )
-        .context("Failed to delete _xmpps-client SRV")?;
-        self.delete_record_if_exists(
-            zone_id,
-            &format!("_xmpps-server._tcp.{}", domain),
-            "SRV",
-        )
-        .context("Failed to delete _xmpps-server SRV")?;
+        self.delete_record_if_exists(zone_id, &format!("_xmpp-client._tcp.{}", domain), "SRV")
+            .context("Failed to delete _xmpp-client SRV")?;
+        self.delete_record_if_exists(zone_id, &format!("_xmpp-server._tcp.{}", domain), "SRV")
+            .context("Failed to delete _xmpp-server SRV")?;
+        self.delete_record_if_exists(zone_id, &format!("_xmpps-client._tcp.{}", domain), "SRV")
+            .context("Failed to delete _xmpps-client SRV")?;
+        self.delete_record_if_exists(zone_id, &format!("_xmpps-server._tcp.{}", domain), "SRV")
+            .context("Failed to delete _xmpps-server SRV")?;
 
         dure_info!("Bare Host cleanup complete (6 records removed)");
         Ok(())
@@ -1072,9 +1064,7 @@ mod tests {
             make_record(&format!("_xmpps-server._tcp.{}", domain), "SRV", false),
         ];
         // Root A is handled by upsert in-place — not a cleanup target
-        let cleanup_targets: Vec<_> = records.iter()
-            .filter(|r| r.name != domain)
-            .collect();
+        let cleanup_targets: Vec<_> = records.iter().filter(|r| r.name != domain).collect();
         assert_eq!(cleanup_targets.len(), 6);
         assert!(cleanup_targets.iter().all(|r| r.name != domain));
     }
@@ -1084,10 +1074,11 @@ mod tests {
         let domain = "example.com";
         let www = format!("www.{}", domain);
         let records = vec![
-            make_record(domain, "A", true),  // root proxied A — keep, upsert handles it
-            make_record(&www, "A", true),    // www proxied A — delete before creating CNAME
+            make_record(domain, "A", true), // root proxied A — keep, upsert handles it
+            make_record(&www, "A", true),   // www proxied A — delete before creating CNAME
         ];
-        let cdn_cleanup_targets: Vec<_> = records.iter()
+        let cdn_cleanup_targets: Vec<_> = records
+            .iter()
             .filter(|r| r.name == www && r.record_type == "A")
             .collect();
         assert_eq!(cdn_cleanup_targets.len(), 1);
@@ -1098,11 +1089,10 @@ mod tests {
     fn test_no_false_positive_root_a_in_cdn_cleanup() {
         let domain = "example.com";
         let www = format!("www.{}", domain);
-        let records = vec![
-            make_record(domain, "A", true),
-        ];
+        let records = vec![make_record(domain, "A", true)];
         // Root domain A must NOT be a CDN cleanup target
-        let cdn_cleanup_targets: Vec<_> = records.iter()
+        let cdn_cleanup_targets: Vec<_> = records
+            .iter()
             .filter(|r| r.name == www && r.record_type == "A")
             .collect();
         assert_eq!(cdn_cleanup_targets.len(), 0);

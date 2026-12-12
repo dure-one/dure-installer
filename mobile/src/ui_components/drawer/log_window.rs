@@ -212,7 +212,11 @@ mod tests {
     fn gate_fires_once_per_visit_to_the_top() {
         let (fire, d) = top_gate(true, false);
         assert!(fire);
-        assert_eq!(top_gate(true, d), (false, true), "still near top: no cascade");
+        assert_eq!(
+            top_gate(true, d),
+            (false, true),
+            "still near top: no cascade"
+        );
         assert_eq!(top_gate(false, d), (false, false), "scrolled away re-arms");
         assert_eq!(top_gate(true, false).0, true, "next visit fires again");
     }
@@ -229,7 +233,10 @@ mod tests {
     fn refresh_due_only_at_bottom_idle_and_after_5s() {
         assert!(latest_refresh_due(true, false, 5.0));
         assert!(!latest_refresh_due(true, false, 4.9));
-        assert!(!latest_refresh_due(false, false, 60.0), "scrolled up: no refresh");
+        assert!(
+            !latest_refresh_due(false, false, 60.0),
+            "scrolled up: no refresh"
+        );
         assert!(!latest_refresh_due(true, true, 60.0), "fetch in flight");
     }
 

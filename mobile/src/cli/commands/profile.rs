@@ -48,12 +48,7 @@ pub fn execute_profile_list() -> Result<()> {
             "-"
         };
         let ctx = ProfileContext::new(name)?;
-        println!(
-            "{:<24} {:<10} {}",
-            name,
-            status,
-            ctx.config_dir.display()
-        );
+        println!("{:<24} {:<10} {}", name, status, ctx.config_dir.display());
     }
 
     println!();

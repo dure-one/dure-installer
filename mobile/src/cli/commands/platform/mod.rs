@@ -48,7 +48,10 @@ fn platform_not_found(config: &AppConfig, name: &str) -> anyhow::Error {
             if !p.name.is_empty() {
                 p.name.clone()
             } else {
-                p.gcp_selected_project_id.as_deref().unwrap_or("?").to_string()
+                p.gcp_selected_project_id
+                    .as_deref()
+                    .unwrap_or("?")
+                    .to_string()
             }
         })
         .collect();
@@ -115,7 +118,8 @@ pub fn execute_platform_add(
     println!("If the browser doesn't open, paste the URL shown into your browser.");
     println!();
 
-    let oauth_result = oauth.run_oauth_flow()
+    let oauth_result = oauth
+        .run_oauth_flow()
         .map_err(|e| anyhow!("GCP OAuth failed: {}", e))?;
 
     let platform = CloudPlatformConfig {
@@ -335,10 +339,7 @@ pub async fn execute_platform_bindvm(
         .ok_or_else(|| anyhow!("No GCP project selected"))?
         .clone();
 
-    println!(
-        "Binding VM '{}' to platform '{}'...",
-        instance_name, name
-    );
+    println!("Binding VM '{}' to platform '{}'...", instance_name, name);
 
     let client = GcpRestClient::new(access_token);
 
@@ -480,10 +481,7 @@ pub async fn execute_platform_listfw(profile: &ProfileContext, name: String) -> 
         return Ok(());
     }
 
-    println!(
-        "Firewall rules for '{}' (project: {}):",
-        name, project_id
-    );
+    println!("Firewall rules for '{}' (project: {}):", name, project_id);
     println!();
     println!(
         "{:<35} {:<10} {:<10} {}",
@@ -496,11 +494,7 @@ pub async fn execute_platform_listfw(profile: &ProfileContext, name: String) -> 
             .allowed
             .iter()
             .map(|a| {
-                let ports = a
-                    .ports
-                    .as_ref()
-                    .map(|p| p.join(","))
-                    .unwrap_or_default();
+                let ports = a.ports.as_ref().map(|p| p.join(",")).unwrap_or_default();
                 if ports.is_empty() {
                     a.ip_protocol.clone()
                 } else {
@@ -523,12 +517,11 @@ pub async fn execute_platform_listfw(profile: &ProfileContext, name: String) -> 
 }
 
 /// Stub for not-yet-implemented firewall operations
-pub fn execute_platform_stub(
-    _profile: &ProfileContext,
-    name: String,
-    action: &str,
-) -> Result<()> {
-    println!("'platform {}' for '{}' is not yet implemented.", action, name);
+pub fn execute_platform_stub(_profile: &ProfileContext, name: String, action: &str) -> Result<()> {
+    println!(
+        "'platform {}' for '{}' is not yet implemented.",
+        action, name
+    );
     println!("Use GUI: dure --gui → Platform tab");
     Ok(())
 }

@@ -2,7 +2,6 @@
 
 pub mod acme; // DNS provider utilities only (no CLI)
 pub mod audit;
-pub mod log_merge;
 pub mod crypt;
 pub mod db;
 pub mod dns;
@@ -14,13 +13,14 @@ pub mod dure_mycart;
 pub mod env_parser;
 pub mod gcp;
 pub mod keyring;
+pub mod log_merge;
 pub mod mycart;
 #[cfg(test)]
 mod mycart_tests;
 pub mod profile;
 pub mod session;
-pub mod site_address;
 pub mod site;
+pub mod site_address;
 pub mod ssh;
 #[cfg(test)]
 mod ssh_tests;

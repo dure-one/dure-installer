@@ -390,7 +390,9 @@ mod tests {
 
     #[test]
     fn test_profile_context_new() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("DURE_TEST_PROFILES_DIR", "/tmp/test");
 
         let profile = ProfileContext::new("test-profile").unwrap();
@@ -439,7 +441,9 @@ mod tests {
 
     #[test]
     fn test_list_profiles_empty() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -465,7 +469,9 @@ mod tests {
 
     #[test]
     fn test_create_profile_success() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -507,7 +513,9 @@ mod tests {
 
     #[test]
     fn test_create_profile_invalid_name() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         use std::fs;
 
         // Use temporary directory for test
@@ -534,7 +542,9 @@ mod tests {
 
     #[test]
     fn test_verify_password_correct() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -563,7 +573,9 @@ mod tests {
 
     #[test]
     fn test_verify_password_incorrect() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -599,7 +611,9 @@ mod tests {
 
     #[test]
     fn test_delete_profile() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -637,7 +651,9 @@ mod tests {
 
     #[test]
     fn test_delete_profile_not_found() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -671,7 +687,9 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn test_profile_context_data_dir_separation() {
-        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let _lock = super::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         // Test that database goes to data_dir, config stays in config_dir
         use tempfile::TempDir;
 

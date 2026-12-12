@@ -287,7 +287,11 @@ fn render_logs_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
     LogsRenderer::new(tr!("platform-drawer-logs-heading"))
         .key(project_id.clone())
         .max_height(500.0)
-        .show(ui, &drawer_state.logs, egui::Id::new("platform_drawer_logs_unused"));
+        .show(
+            ui,
+            &drawer_state.logs,
+            egui::Id::new("platform_drawer_logs_unused"),
+        );
 }
 
 /// Render Operations tab (operation logs from SQLite)

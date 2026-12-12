@@ -55,8 +55,7 @@ impl AddPlatformDialog {
         };
 
         let wizard_id = egui::Id::new("add_platform_wizard");
-        let current_step: usize = ctx
-            .data(|d| d.get_temp(wizard_id.with("step")).unwrap_or(0));
+        let current_step: usize = ctx.data(|d| d.get_temp(wizard_id.with("step")).unwrap_or(0));
 
         let can_next = if self.reauth_mode {
             match current_step {

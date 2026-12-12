@@ -6,7 +6,7 @@ use egui_material3::{tabs_primary, tabs_secondary};
 
 use crate::api::mycart::{CrontabJob, MycartStats, SellerInfo};
 use crate::ui_components::drawer::{
-    drawer_tab_salt, log_view_key, LogRequest, show_log_body, show_text_body, StatusLine,
+    drawer_tab_salt, log_view_key, show_log_body, show_text_body, LogRequest, StatusLine,
 };
 use crate::viewmodel::mycart::DrawerTab;
 
@@ -71,7 +71,16 @@ pub fn render_drawer(
     egui::ScrollArea::vertical()
         .max_height(500.0)
         .show(ui, |ui| match active_tab {
-            DrawerTab::Status => render_status_tab(ui, site, stats, seller, login_ok, mycart_ok, xmpp_ok, fail2ban_ok),
+            DrawerTab::Status => render_status_tab(
+                ui,
+                site,
+                stats,
+                seller,
+                login_ok,
+                mycart_ok,
+                xmpp_ok,
+                fail2ban_ok,
+            ),
             DrawerTab::Logs => render_logs_tab(ui, logs, logs_loading, site),
             DrawerTab::Operations => {
                 render_operations_tab(ui, operations, operations_loading, site)
@@ -320,7 +329,12 @@ fn render_xmppproxy_tab(
             }
 
             if let Some(config_text) = config {
-                show_text_body(ui, &format!("xmppproxy_config_{}", site), config_text, 500.0);
+                show_text_body(
+                    ui,
+                    &format!("xmppproxy_config_{}", site),
+                    config_text,
+                    500.0,
+                );
             } else {
                 ui.label("No config loaded. Click 'Check XMPPProxy' button to load config.");
             }
@@ -402,7 +416,12 @@ fn render_fail2banrs_tab(
             }
 
             if let Some(config_text) = config {
-                show_text_body(ui, &format!("fail2banrs_config_{}", site), config_text, 500.0);
+                show_text_body(
+                    ui,
+                    &format!("fail2banrs_config_{}", site),
+                    config_text,
+                    500.0,
+                );
             } else {
                 ui.label("No config loaded. Click 'Check Fail2BanRS' button to load config.");
             }
@@ -416,7 +435,12 @@ fn render_fail2banrs_tab(
             }
 
             if let Some(nft_text) = nft {
-                show_text_body(ui, &format!("{}_nft_{}", "fail2banrs", site), nft_text, 500.0);
+                show_text_body(
+                    ui,
+                    &format!("{}_nft_{}", "fail2banrs", site),
+                    nft_text,
+                    500.0,
+                );
             } else {
                 ui.label("No nftables rules loaded. Click 'Check Fail2BanRS' button to load.");
             }
@@ -494,6 +518,8 @@ fn render_operations_tab(
     ui.heading(tr!("drawer-operation-history"));
     ui.add_space(8.0);
 
-    let renderer = crate::ui_components::drawer::OperationsRenderer::new().max_height(500.0).id_salt(site);
+    let renderer = crate::ui_components::drawer::OperationsRenderer::new()
+        .max_height(500.0)
+        .id_salt(site);
     renderer.show(ui, operations);
 }

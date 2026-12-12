@@ -5,7 +5,9 @@ use egui_i18n::tr;
 use egui_material3::{tabs_primary, tabs_secondary};
 
 use crate::storage::models::opslog::OperationLog;
-use crate::ui_components::drawer::{drawer_tab_salt, show_log_body, show_text_body, LogsRenderer, OperationsRenderer, StatusLine};
+use crate::ui_components::drawer::{
+    drawer_tab_salt, show_log_body, show_text_body, LogsRenderer, OperationsRenderer, StatusLine,
+};
 use crate::ui_tabs::ssh::{OperationState, SshRow};
 use crate::viewmodel::ssh::{DrawerState, DrawerTab};
 
@@ -70,7 +72,10 @@ fn render_status_tab(
     // IP + connection status
     let conn_text = match &row.last_ssh_check {
         Some(r) if r.connected => "Connected".to_string(),
-        Some(r) => format!("Can't connect ({})", r.error.as_deref().unwrap_or("unknown")),
+        Some(r) => format!(
+            "Can't connect ({})",
+            r.error.as_deref().unwrap_or("unknown")
+        ),
         None => "Not checked".to_string(),
     };
     StatusLine::new("IP", &format!("{}, {}", row.host, conn_text)).show(ui);
@@ -294,7 +299,10 @@ fn render_host_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
     if let Some(raw_output) = &drawer_state.host_status_raw {
         show_text_body(
             ui,
-            &format!("ssh_host_{}", drawer_state.ssh_host.as_deref().unwrap_or_default()),
+            &format!(
+                "ssh_host_{}",
+                drawer_state.ssh_host.as_deref().unwrap_or_default()
+            ),
             raw_output,
             480.0,
         );
@@ -308,7 +316,10 @@ fn render_docker_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
     if let Some(raw_output) = &drawer_state.docker_ps_raw {
         show_text_body(
             ui,
-            &format!("ssh_docker_{}", drawer_state.ssh_host.as_deref().unwrap_or_default()),
+            &format!(
+                "ssh_docker_{}",
+                drawer_state.ssh_host.as_deref().unwrap_or_default()
+            ),
             raw_output,
             480.0,
         );
@@ -434,7 +445,11 @@ fn render_dure_container_logs_subtab(
             ui.data_mut(|d| {
                 d.insert_temp(
                     egui::Id::new(OLDER_CONTAINER_LOGS_REQUEST_ID),
-                    (host.to_string(), container_name.to_string(), request.limit()),
+                    (
+                        host.to_string(),
+                        container_name.to_string(),
+                        request.limit(),
+                    ),
                 )
             });
         }

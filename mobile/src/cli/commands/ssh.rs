@@ -18,7 +18,10 @@ pub fn execute_ssh_list(profile: &ProfileContext) -> Result<()> {
         return Ok(());
     }
 
-    println!("{:<30} {:<6} {:<14} {}", "Host", "Port", "Auth", "Initialized");
+    println!(
+        "{:<30} {:<6} {:<14} {}",
+        "Host", "Port", "Auth", "Initialized"
+    );
     println!("{:-<70}", "");
 
     for host in &app_config.ssh_hosts {
@@ -160,11 +163,7 @@ pub async fn execute_ssh_check(profile: &ProfileContext) -> Result<()> {
 }
 
 /// SSH tunnel (stub)
-pub fn execute_ssh_stub(
-    _profile: &ProfileContext,
-    host: &str,
-    action: &str,
-) -> Result<()> {
+pub fn execute_ssh_stub(_profile: &ProfileContext, host: &str, action: &str) -> Result<()> {
     println!("'ssh {}' for '{}' is not yet implemented.", action, host);
     println!("Use the GUI: dure --gui → SSH tab");
     Ok(())
@@ -271,8 +270,7 @@ pub async fn execute_ssh_checkdure(profile: &ProfileContext, host: String) -> Re
     let host_config = find_host(profile, &host)?;
 
     println!("Checking dure on: {}", host);
-    let (installed, all_running, services) =
-        ssh::check_dure_mycart(&host_config, None).await?;
+    let (installed, all_running, services) = ssh::check_dure_mycart(&host_config, None).await?;
 
     if installed {
         println!(" Dure installed");

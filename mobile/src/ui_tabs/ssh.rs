@@ -486,7 +486,13 @@ pub struct SshTab {
 
     /// Pending mycart add from DureInstall success (host, platform_id, site_address, admin_email, admin_password)
     #[cfg_attr(feature = "serde", serde(skip))]
-    pending_mycart_add: Option<(String, Option<String>, Option<String>, Option<String>, Option<String>)>,
+    pending_mycart_add: Option<(
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )>,
 }
 
 impl Default for SshTab {
@@ -704,7 +710,15 @@ impl SshTab {
         }
     }
 
-    pub fn take_mycart_pending(&mut self) -> Option<(String, Option<String>, Option<String>, Option<String>, Option<String>)> {
+    pub fn take_mycart_pending(
+        &mut self,
+    ) -> Option<(
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )> {
         self.pending_mycart_add.take()
     }
 
@@ -972,7 +986,8 @@ impl SshTab {
                             error: error.clone(),
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                        {
                             row.operation_state = if error.is_none() {
                                 OperationState::Completed {
                                     operation: tr!("ssh-operation-ssh-check"),
@@ -1010,7 +1025,8 @@ impl SshTab {
                         error: error.clone(),
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                    {
                         row.operation_state = if error.is_none() {
                             OperationState::Completed {
                                 operation: tr!("ssh-operation-ssh-check"),
@@ -1050,7 +1066,8 @@ impl SshTab {
                             missing_packages,
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                        {
                             row.operation_state = OperationState::Completed {
                                 operation: tr!("ssh-operation-host-check"),
                                 completed_at: chrono::Utc::now().timestamp(),
@@ -1080,7 +1097,8 @@ impl SshTab {
                         missing_packages,
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                    {
                         row.operation_state = OperationState::Completed {
                             operation: tr!("ssh-operation-base-check"),
                             completed_at: chrono::Utc::now().timestamp(),
@@ -1139,7 +1157,8 @@ impl SshTab {
                             version,
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                        {
                             row.operation_state = OperationState::Completed {
                                 operation: tr!("ssh-operation-docker-check"),
                                 completed_at: chrono::Utc::now().timestamp(),
@@ -1169,7 +1188,8 @@ impl SshTab {
                         version,
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                    {
                         row.operation_state = OperationState::Completed {
                             operation: tr!("ssh-operation-docker-check"),
                             completed_at: chrono::Utc::now().timestamp(),
@@ -1275,7 +1295,8 @@ impl SshTab {
                             containers: containers.clone(),
                             checked_at: chrono::Utc::now().timestamp(),
                         });
-                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                        if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                        {
                             row.operation_state = OperationState::Completed {
                                 operation: tr!("ssh-operation-dure-check"),
                                 completed_at: chrono::Utc::now().timestamp(),
@@ -1308,7 +1329,8 @@ impl SshTab {
                         containers: containers.clone(),
                         checked_at: chrono::Utc::now().timestamp(),
                     });
-                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh")) {
+                    if !matches!(&row.operation_state, OperationState::InProgress { operation, .. } if *operation == tr!("ssh-operation-refresh"))
+                    {
                         row.operation_state = OperationState::Completed {
                             operation: tr!("ssh-operation-dure-check"),
                             completed_at: chrono::Utc::now().timestamp(),
@@ -1331,32 +1353,33 @@ impl SshTab {
                 // Clone error early for dialog update
                 let error_msg = error.unwrap_or_else(|| tr!("ssh-error-unknown"));
 
-                let row_platform_id = if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
-                    // Auto-focus drawer tab if specified
-                    if let Some(tab) = focus_tab {
-                        row.drawer_state.active_tab = tab;
-                    }
-
-                    // Trigger 5-second refresh for log updates
-                    self.refresh_until = Some(Instant::now() + Duration::from_secs(5));
-
-                    row.dure_installed = success;
-                    row.operation_state = if success {
-                        OperationState::Completed {
-                            operation: tr!("ssh-operation-install-dure"),
-                            completed_at: chrono::Utc::now().timestamp(),
+                let row_platform_id =
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
+                        // Auto-focus drawer tab if specified
+                        if let Some(tab) = focus_tab {
+                            row.drawer_state.active_tab = tab;
                         }
+
+                        // Trigger 5-second refresh for log updates
+                        self.refresh_until = Some(Instant::now() + Duration::from_secs(5));
+
+                        row.dure_installed = success;
+                        row.operation_state = if success {
+                            OperationState::Completed {
+                                operation: tr!("ssh-operation-install-dure"),
+                                completed_at: chrono::Utc::now().timestamp(),
+                            }
+                        } else {
+                            OperationState::Failed {
+                                operation: tr!("ssh-operation-install-dure"),
+                                error: error_msg.clone(),
+                                failed_at: chrono::Utc::now().timestamp(),
+                            }
+                        };
+                        row.platform_id.clone()
                     } else {
-                        OperationState::Failed {
-                            operation: tr!("ssh-operation-install-dure"),
-                            error: error_msg.clone(),
-                            failed_at: chrono::Utc::now().timestamp(),
-                        }
+                        None
                     };
-                    row.platform_id.clone()
-                } else {
-                    None
-                };
 
                 // Update install wizard dialog if open for this host
                 if let Some(dialog) = &mut self.install_dure_dialog {
@@ -1374,7 +1397,13 @@ impl SshTab {
 
                 if success {
                     self.pending_refreshes.push(host.clone());
-                    self.pending_mycart_add = Some((host.clone(), row_platform_id, site_address, admin_email, admin_password));
+                    self.pending_mycart_add = Some((
+                        host.clone(),
+                        row_platform_id,
+                        site_address,
+                        admin_email,
+                        admin_password,
+                    ));
                     dure_info!("Dure installed successfully on {}", host);
                 } else {
                     dure_error!("Dure installation failed on {}", host);
@@ -1387,10 +1416,7 @@ impl SshTab {
                 error,
                 focus_tab,
             }) => {
-                dure_info!(
-                    "[UI::SSH]  Handling DureRemoveCompleted for host={}",
-                    host
-                );
+                dure_info!("[UI::SSH]  Handling DureRemoveCompleted for host={}", host);
                 if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
                     dure_info!("[UI::SSH]  Found row for host {} - updating state", host);
                     // Auto-focus drawer tab if specified
@@ -1584,7 +1610,10 @@ impl SshTab {
 
         // Add host dialog
         use crate::ui_dlg::ssh::AddHostAction;
-        match self.add_dialog.show(ui.ctx(), current_profile_kdbx.as_deref()) {
+        match self
+            .add_dialog
+            .show(ui.ctx(), current_profile_kdbx.as_deref())
+        {
             AddHostAction::Add {
                 host,
                 port,
@@ -1610,7 +1639,10 @@ impl SshTab {
 
         // Edit host dialog
         use crate::ui_dlg::ssh::EditHostAction;
-        match self.edit_dialog.show(ui.ctx(), current_profile_kdbx.as_deref()) {
+        match self
+            .edit_dialog
+            .show(ui.ctx(), current_profile_kdbx.as_deref())
+        {
             EditHostAction::Save {
                 original_host,
                 host,
@@ -1783,12 +1815,8 @@ impl SshTab {
                 ))
             });
             if let Some(ref vm) = vm {
-                let _ = vm.load_container_logs(
-                    host,
-                    container,
-                    limit,
-                    (*current_profile_kdbx).clone(),
-                );
+                let _ =
+                    vm.load_container_logs(host, container, limit, (*current_profile_kdbx).clone());
             }
         }
 
@@ -2215,9 +2243,17 @@ impl SshTab {
                     let host_config = SshHostConfig {
                         host: host.clone(),
                         password: None,
-                        password_keyring_domain: if use_password { password_keyring_domain } else { None },
+                        password_keyring_domain: if use_password {
+                            password_keyring_domain
+                        } else {
+                            None
+                        },
                         private_key_path: None,
-                        keyring_domain: if use_private_key { keyring_domain } else { None },
+                        keyring_domain: if use_private_key {
+                            keyring_domain
+                        } else {
+                            None
+                        },
                         su_keyring_domain,
                         port,
                         ..Default::default()
@@ -2263,12 +2299,16 @@ impl SshTab {
                                 .and_then(|keys| keys.into_iter().find(|k| k.domain == su_domain))
                                 .map(|k| k.password)
                         });
-                        let password = host_config.password_keyring_domain.as_deref()
+                        let password = host_config
+                            .password_keyring_domain
+                            .as_deref()
                             .and_then(|pw_domain| {
                                 kdbx.as_deref().and_then(|handle| {
                                     crate::calc::keyring::list_keys_from_handle(handle)
                                         .ok()
-                                        .and_then(|keys| keys.into_iter().find(|k| k.domain == pw_domain))
+                                        .and_then(|keys| {
+                                            keys.into_iter().find(|k| k.domain == pw_domain)
+                                        })
                                         .map(|k| k.password)
                                 })
                             })
@@ -2327,9 +2367,17 @@ impl SshTab {
                         host_config.host = host.clone();
                         host_config.port = port;
                         host_config.password = None;
-                        host_config.password_keyring_domain = if use_password { password_keyring_domain } else { None };
+                        host_config.password_keyring_domain = if use_password {
+                            password_keyring_domain
+                        } else {
+                            None
+                        };
                         host_config.private_key_path = None;
-                        host_config.keyring_domain = if use_private_key { keyring_domain } else { None };
+                        host_config.keyring_domain = if use_private_key {
+                            keyring_domain
+                        } else {
+                            None
+                        };
                         host_config.su_keyring_domain = su_keyring_domain;
 
                         if let Err(e) = app_config.save(&config_path) {

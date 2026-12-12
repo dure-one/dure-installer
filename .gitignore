@@ -146,3 +146,4 @@ mobile/resources/MaterialSymbolsOutlined_subset.ttf
 _site/
 .bundle/
 Gemfile.lock
+mobile/test-*.db-*

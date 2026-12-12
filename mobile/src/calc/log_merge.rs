@@ -86,7 +86,10 @@ mod tests {
     #[test]
     fn exhausted_only_when_nothing_new_was_added() {
         assert!(is_exhausted(0));
-        assert!(!is_exhausted(1), "a short but non-empty page is not the end");
+        assert!(
+            !is_exhausted(1),
+            "a short but non-empty page is not the end"
+        );
         assert!(!is_exhausted(199));
     }
 
@@ -132,7 +135,13 @@ mod tests {
 
     #[test]
     fn tiny_coincidental_overlap_is_not_trusted() {
-        let held = vec!["a".to_string(), "x".into(), "x".into(), "x".into(), "x".into()];
+        let held = vec![
+            "a".to_string(),
+            "x".into(),
+            "x".into(),
+            "x".into(),
+            "x".into(),
+        ];
         let fetched = vec!["q".to_string(), "r".into(), "s".into(), "x".into()];
         // only 1 line overlaps (< MIN_OVERLAP) -> treated as rotation
         assert_eq!(merge_tail(&held, &fetched), fetched);

@@ -328,29 +328,20 @@ impl DlgDbDebugger {
             use crate::ui_dlg::profile_debugger_stt::ProfileDebugTab;
             ui.horizontal(|ui| {
                 if ui
-                    .selectable_label(
-                        self.active_tab == ProfileDebugTab::Config,
-                        " config.yml",
-                    )
+                    .selectable_label(self.active_tab == ProfileDebugTab::Config, " config.yml")
                     .clicked()
                 {
                     self.active_tab = ProfileDebugTab::Config;
                 }
                 if ui
-                    .selectable_label(
-                        self.active_tab == ProfileDebugTab::Keyring,
-                        " key.kdbx",
-                    )
+                    .selectable_label(self.active_tab == ProfileDebugTab::Keyring, " key.kdbx")
                     .clicked()
                 {
                     self.active_tab = ProfileDebugTab::Keyring;
                     self.keyring_loaded = false;
                 }
                 if ui
-                    .selectable_label(
-                        self.active_tab == ProfileDebugTab::Database,
-                        " data.db",
-                    )
+                    .selectable_label(self.active_tab == ProfileDebugTab::Database, " data.db")
                     .clicked()
                 {
                     self.active_tab = ProfileDebugTab::Database;
@@ -418,8 +409,9 @@ impl DlgDbDebugger {
     ) {
         if !self.keyring_loaded {
             self.keyring_entries = match kdbx {
-                Some(handle) => crate::calc::keyring::list_keys_from_handle(handle)
-                    .unwrap_or_default(),
+                Some(handle) => {
+                    crate::calc::keyring::list_keys_from_handle(handle).unwrap_or_default()
+                }
                 None => vec![],
             };
             self.keyring_loaded = true;

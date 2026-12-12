@@ -3,10 +3,10 @@
 //! Multi-step wizard for installing dure-mycart to remote hosts
 
 use super::install_dure_stt::*;
+use crate::calc::env_parser::{validate_field, ControlType, ValidateRule};
 use crate::{dure_debug, dure_error, dure_info};
 use eframe::egui;
 use egui_i18n::tr;
-use crate::calc::env_parser::{validate_field, ControlType, ValidateRule};
 use egui_material3::{
     dialog, filter_chip, select, MaterialButton, MaterialInput, MaterialSwitch, SelectVariant,
 };
@@ -169,9 +169,7 @@ impl InstallDure {
                                 let err_msg =
                                     error.unwrap_or_else(|| "Installation failed".to_string());
                                 self.state.step = InstallStep::Error(err_msg.clone());
-                                self.state
-                                    .progress_log
-                                    .push(format!(" Error: {}", err_msg));
+                                self.state.progress_log.push(format!(" Error: {}", err_msg));
                                 dure_error!(
                                     "[UiDlg::Ins] Transitioned to Error state: {}",
                                     err_msg
@@ -525,8 +523,7 @@ impl InstallDure {
                     ui.add(input);
                 }
                 ControlType::Select { options } => {
-                    let mut sel: Option<usize> =
-                        options.iter().position(|o| o == &field.value);
+                    let mut sel: Option<usize> = options.iter().position(|o| o == &field.value);
                     let mut s = select(&mut sel)
                         .variant(SelectVariant::Outlined)
                         .label(&field.key)

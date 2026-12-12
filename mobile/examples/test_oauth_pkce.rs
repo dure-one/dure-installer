@@ -24,7 +24,11 @@ fn main() {
     println!("\nTest 3: Building OAuth URL...");
     let (_, code_challenge) = generate_pkce_pair();
     let url = handler
-        .build_auth_url("http://localhost:8080/callback", "test_state", &code_challenge)
+        .build_auth_url(
+            "http://localhost:8080/callback",
+            "test_state",
+            &code_challenge,
+        )
         .unwrap();
     println!("  ✓ URL: {}...", &url[..80.min(url.len())]);
     assert!(url.contains("client_id="));

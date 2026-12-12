@@ -273,7 +273,10 @@ fn inject_git_version() {
         while i + 2 < result.len() {
             if result[i..].starts_with("-g") {
                 let after_g = &result[i + 2..];
-                let hex_len = after_g.chars().take_while(|c| c.is_ascii_hexdigit()).count();
+                let hex_len = after_g
+                    .chars()
+                    .take_while(|c| c.is_ascii_hexdigit())
+                    .count();
                 if hex_len >= 6 {
                     // Remove the 'g' at position i+1
                     result.remove(i + 1);

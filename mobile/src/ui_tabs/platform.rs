@@ -1500,10 +1500,12 @@ impl PlatformTab {
                                         " Setting row.firewall_status = ' Whitelisted ({})'",
                                         current_ip
                                     );
-                                    row.firewall_status =
-                                        format!(" Whitelisted ({})", current_ip);
+                                    row.firewall_status = format!(" Whitelisted ({})", current_ip);
                                 } else {
-                                    dure_debug!(" Setting row.firewall_status = ' Not whitelisted ({})'", current_ip);
+                                    dure_debug!(
+                                        " Setting row.firewall_status = ' Not whitelisted ({})'",
+                                        current_ip
+                                    );
                                     row.firewall_status =
                                         format!(" Not whitelisted ({})", current_ip);
                                 }
@@ -1656,11 +1658,8 @@ impl PlatformTab {
             {
                 use egui_material3::theme::get_global_color;
                 ui.label(
-                    egui::RichText::new(format!(
-                        "️ Error in {}: {}",
-                        error.operation, error.error
-                    ))
-                    .color(get_global_color("error")),
+                    egui::RichText::new(format!("️ Error in {}: {}", error.operation, error.error))
+                        .color(get_global_color("error")),
                 );
                 ui.add_space(4.0);
             }
@@ -1822,51 +1821,52 @@ impl PlatformTab {
 
                 table = table.row(move |r| {
                     r.cell_widget(move |ui| {
-                      crate::ui_components::operations_scroll::column_scroll(
-                        ui,
-                        "platform_col1",
-                        &row_for_cells.project_id,
-                        |ui| {
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 2.0;
+                        crate::ui_components::operations_scroll::column_scroll(
+                            ui,
+                            "platform_col1",
+                            &row_for_cells.project_id,
+                            |ui| {
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 2.0;
 
-                            // Badges horizontal above project_id
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
+                                    // Badges horizontal above project_id
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = 4.0;
 
-                                ui.add(
-                                    badge(&row_for_cells.platform_type)
-                                        .color(BadgeColor::Primary)
-                                        .size(BadgeSize::Small),
-                                );
+                                        ui.add(
+                                            badge(&row_for_cells.platform_type)
+                                                .color(BadgeColor::Primary)
+                                                .size(BadgeSize::Small),
+                                        );
 
-                                if let Some(vm_ip) = &row_for_cells.vm_external_ip {
-                                    ui.add(
-                                        badge(vm_ip)
-                                            .color(BadgeColor::Primary)
-                                            .size(BadgeSize::Small),
+                                        if let Some(vm_ip) = &row_for_cells.vm_external_ip {
+                                            ui.add(
+                                                badge(vm_ip)
+                                                    .color(BadgeColor::Primary)
+                                                    .size(BadgeSize::Small),
+                                            );
+                                        }
+
+                                        if let Some(domain) = &row_for_cells.bound_domain {
+                                            ui.add(
+                                                badge(domain)
+                                                    .color(BadgeColor::Neutral)
+                                                    .size(BadgeSize::Small),
+                                            );
+                                        }
+                                    });
+
+                                    // Project ID (primary text)
+                                    use egui_material3::theme::get_global_color;
+                                    ui.label(
+                                        egui::RichText::new(&row_for_cells.project_id)
+                                            .size(16.0)
+                                            .strong()
+                                            .color(get_global_color("onSurface")),
                                     );
-                                }
-
-                                if let Some(domain) = &row_for_cells.bound_domain {
-                                    ui.add(
-                                        badge(domain)
-                                            .color(BadgeColor::Neutral)
-                                            .size(BadgeSize::Small),
-                                    );
-                                }
-                            });
-
-                            // Project ID (primary text)
-                            use egui_material3::theme::get_global_color;
-                            ui.label(
-                                egui::RichText::new(&row_for_cells.project_id)
-                                    .size(16.0)
-                                    .strong()
-                                    .color(get_global_color("onSurface")),
-                            );
-                        });
-                        });
+                                });
+                            },
+                        );
                     })
                     .cell_widget(move |ui| {
                         // Calculate needed height for button wrapping
@@ -2313,7 +2313,8 @@ impl PlatformTab {
                     .iter()
                     .find(|r| r.project_id == project_id)
                     .and_then(|r| r.email.clone());
-                self.add_platform_dialog.open_reauth(project_id, existing_email);
+                self.add_platform_dialog
+                    .open_reauth(project_id, existing_email);
                 self.wizard_dialog_open = true;
 
                 ui.data_mut(|d| d.remove::<String>(egui::Id::new("platform_action_reauth")));
@@ -3102,9 +3103,8 @@ impl PlatformTab {
                                 });
 
                                 if !exists {
-                                    let profile_ssh_dir = current_profile
-                                        .as_ref()
-                                        .map(|p| p.config_dir.join("ssh"));
+                                    let profile_ssh_dir =
+                                        current_profile.as_ref().map(|p| p.config_dir.join("ssh"));
                                     let key_file_path =
                                         vm.ssh_key_name.as_ref().and_then(|key_name| {
                                             profile_ssh_dir.as_ref().map(|d| {
@@ -3322,8 +3322,7 @@ impl PlatformTab {
         }
 
         let wizard_id = egui::Id::new("platform_add_wizard");
-        let current_step: usize =
-            ctx.data(|d| d.get_temp(wizard_id.with("step")).unwrap_or(0));
+        let current_step: usize = ctx.data(|d| d.get_temp(wizard_id.with("step")).unwrap_or(0));
 
         let can_next = match current_step {
             0 => {
@@ -3412,10 +3411,7 @@ impl PlatformTab {
                             ui.label(tr!("platform-wizard-oauth-desc"));
                             ui.add_space(15.0);
                             if let Some(ref mismatch_msg) = account_mismatch {
-                                ui.colored_label(
-                                    theme.color(ColorRole::Error),
-                                    mismatch_msg,
-                                );
+                                ui.colored_label(theme.color(ColorRole::Error), mismatch_msg);
                                 ui.add_space(4.0);
                                 ui.label(tr!("platform-wizard-wrong-account-hint"));
                                 ui.add_space(8.0);
@@ -3507,30 +3503,27 @@ impl PlatformTab {
                                 });
                             }
                         });
-                        ui.with_layout(
-                            egui::Layout::right_to_left(egui::Align::Center),
-                            |ui| {
-                                if current_step + 1 >= step_count {
-                                    if ui
-                                        .add_enabled(can_next, MaterialButton::filled("Finish"))
-                                        .clicked()
-                                    {
-                                        finish_requested.set(true);
-                                        *open_flag = false;
-                                        ui.ctx().data_mut(|d| {
-                                            d.insert_temp(wizard_id.with("step"), 0usize)
-                                        });
-                                    }
-                                } else if ui
-                                    .add_enabled(can_next, MaterialButton::filled("Next"))
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if current_step + 1 >= step_count {
+                                if ui
+                                    .add_enabled(can_next, MaterialButton::filled("Finish"))
                                     .clicked()
                                 {
+                                    finish_requested.set(true);
+                                    *open_flag = false;
                                     ui.ctx().data_mut(|d| {
-                                        d.insert_temp(wizard_id.with("step"), current_step + 1)
+                                        d.insert_temp(wizard_id.with("step"), 0usize)
                                     });
                                 }
-                            },
-                        );
+                            } else if ui
+                                .add_enabled(can_next, MaterialButton::filled("Next"))
+                                .clicked()
+                            {
+                                ui.ctx().data_mut(|d| {
+                                    d.insert_temp(wizard_id.with("step"), current_step + 1)
+                                });
+                            }
+                        });
                     });
                 })
                 .show(ctx);
@@ -5025,7 +5018,8 @@ impl PlatformTab {
 
         dure_info!("Edit firewall rule at index {}", rule_idx);
         let platform = self.firewall_dialog.platform.clone();
-        self.add_firewall_dialog.open(platform, rule_data, Some(rule_idx));
+        self.add_firewall_dialog
+            .open(platform, rule_data, Some(rule_idx));
     }
 
     fn handle_firewall_delete_rule(&mut self, rule_name: String, rule_idx: Option<usize>) {
@@ -5197,7 +5191,10 @@ mod tests {
 
         // Set error
         tab.add_firewall_dialog.save_error = Some("Test error".to_string());
-        assert_eq!(tab.add_firewall_dialog.save_error.as_deref(), Some("Test error"));
+        assert_eq!(
+            tab.add_firewall_dialog.save_error.as_deref(),
+            Some("Test error")
+        );
     }
 
     #[test]
@@ -5301,7 +5298,8 @@ mod tests {
         assert!(!tab.can_proceed_wizard());
 
         // Project selected
-        tab.add_platform_dialog.project_list = vec![("project-1".to_string(), "Project 1".to_string())];
+        tab.add_platform_dialog.project_list =
+            vec![("project-1".to_string(), "Project 1".to_string())];
         tab.add_platform_dialog.selected_project = Some(0);
         assert!(tab.can_proceed_wizard());
     }
@@ -5337,7 +5335,8 @@ mod tests {
         tab.wizard_dialog_open = true;
         tab.wizard_current_step = 2;
         tab.add_platform_dialog.connected_email = Some("test@example.com".to_string());
-        tab.add_platform_dialog.project_list = vec![("project-1".to_string(), "Project 1".to_string())];
+        tab.add_platform_dialog.project_list =
+            vec![("project-1".to_string(), "Project 1".to_string())];
 
         // Reset
         tab.reset_wizard_state();

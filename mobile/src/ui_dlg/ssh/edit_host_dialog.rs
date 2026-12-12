@@ -102,8 +102,7 @@ impl EditHostDialog {
                                     self.import_error = None;
                                 }
                                 Err(e) => {
-                                    self.import_error =
-                                        Some(format!("Failed to save key: {}", e));
+                                    self.import_error = Some(format!("Failed to save key: {}", e));
                                     self.selected_key_domain.clear();
                                 }
                             }
@@ -139,14 +138,15 @@ impl EditHostDialog {
         // Load domains once per dialog open
         if self.use_private_key && !self.domains_loaded {
             if let Some(handle) = kdbx {
-                self.available_key_domains =
-                    crate::calc::keyring::list_keys_from_handle(handle)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|e| e.domain)
-                        .collect();
+                self.available_key_domains = crate::calc::keyring::list_keys_from_handle(handle)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|e| e.domain)
+                    .collect();
                 if !self.selected_key_domain.is_empty()
-                    && !self.available_key_domains.contains(&self.selected_key_domain)
+                    && !self
+                        .available_key_domains
+                        .contains(&self.selected_key_domain)
                 {
                     self.available_key_domains
                         .insert(0, self.selected_key_domain.clone());
@@ -292,7 +292,11 @@ impl EditHostDialog {
                             None,
                         )
                     });
-                    if save_result.is_ok() { Some(domain) } else { None }
+                    if save_result.is_ok() {
+                        Some(domain)
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 }
@@ -321,7 +325,11 @@ impl EditHostDialog {
                             None,
                         )
                     });
-                    if save_result.is_ok() { Some(domain) } else { None }
+                    if save_result.is_ok() {
+                        Some(domain)
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 }

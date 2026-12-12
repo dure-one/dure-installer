@@ -709,8 +709,16 @@ impl DureApp {
         }
 
         // Wire cross-tab: DureInstall success → switch to Mycart tab and open pre-filled Add dialog
-        if let Some((host, platform_id, site_address, admin_email, admin_password)) = self.tab_ssh.take_mycart_pending() {
-            self.tab_mycart.open_add_for_host(host, platform_id, site_address, admin_email, admin_password);
+        if let Some((host, platform_id, site_address, admin_email, admin_password)) =
+            self.tab_ssh.take_mycart_pending()
+        {
+            self.tab_mycart.open_add_for_host(
+                host,
+                platform_id,
+                site_address,
+                admin_email,
+                admin_password,
+            );
             self.scrolling_selected = 3; // Tab::Mycart
         }
     }

@@ -795,10 +795,7 @@ impl GcpRestClient {
 
                     let has_iap_range = ranges.iter().any(|r| r.starts_with("35.235."));
                     if has_iap_range {
-                        dure_info!(
-                            " IAP check:  Rule '{}' has IAP range (35.235.*)",
-                            rule.name
-                        );
+                        dure_info!(" IAP check:  Rule '{}' has IAP range (35.235.*)", rule.name);
                     }
                     return has_iap_range;
                 } else {

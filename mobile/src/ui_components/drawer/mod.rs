@@ -8,10 +8,10 @@ mod status_utils;
 mod tab_bar;
 mod tab_salt;
 
+pub use log_window::LogRequest;
 pub use logs_renderer::{
     finish_log_fetch, log_view_key, show_log_body, show_text_body, LogsRenderer,
 };
-pub use log_window::LogRequest;
 pub use operations_renderer::OperationsRenderer;
 pub use single_line::single_line;
 pub use status_utils::{format_elapsed, staleness_color, StatusLine};

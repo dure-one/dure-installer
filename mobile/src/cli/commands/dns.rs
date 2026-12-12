@@ -18,7 +18,10 @@ pub fn execute_dns_list(profile: &ProfileContext) -> Result<()> {
         return Ok(());
     }
 
-    println!("{:<30} {:<12} {:<20} {}", "Domain", "Provider", "Platform", "Zone ID");
+    println!(
+        "{:<30} {:<12} {:<20} {}",
+        "Domain", "Provider", "Platform", "Zone ID"
+    );
     println!("{:-<80}", "");
 
     for d in &config.dns_domains {
@@ -142,9 +145,11 @@ pub fn execute_dns_checkns(profile: &ProfileContext, domain: String) -> Result<(
         return Ok(());
     }
 
-    let uses_cloudflare = records
-        .iter()
-        .any(|r| r.value.trim_end_matches('.').ends_with(".ns.cloudflare.com"));
+    let uses_cloudflare = records.iter().any(|r| {
+        r.value
+            .trim_end_matches('.')
+            .ends_with(".ns.cloudflare.com")
+    });
 
     println!("{} nameserver(s) found:", records.len());
     for r in &records {
@@ -239,7 +244,11 @@ pub fn execute_dns_checksettings(
             Ok(false) => {
                 println!(" CDN records incomplete. Expected:");
                 println!("  {:<40} A       {} [proxied]", domain, vm_ip);
-                println!("  {:<40} A       {} [proxied]", format!("www.{}", domain), vm_ip);
+                println!(
+                    "  {:<40} A       {} [proxied]",
+                    format!("www.{}", domain),
+                    vm_ip
+                );
             }
             Err(e) => println!(" Check failed: {}", e),
         }
@@ -251,11 +260,7 @@ pub fn execute_dns_checksettings(
                 println!(" Records incomplete. Expected:");
                 println!("  {:<40} A       {}", domain, vm_ip);
                 println!("  {:<40} A       {}", format!("xmpp.{}", domain), vm_ip);
-                println!(
-                    "  {:<40} CNAME   {}",
-                    format!("www.{}", domain),
-                    domain
-                );
+                println!("  {:<40} CNAME   {}", format!("www.{}", domain), domain);
                 println!(
                     "  {:<40} SRV     5 5222 xmpp.{}",
                     format!("_xmpp-client._tcp.{}", domain),
@@ -382,7 +387,10 @@ mod tests {
     #[test]
     fn find_vm_ip_by_name() {
         let config = make_config_with_platform(Some("1.2.3.4".to_string()));
-        assert_eq!(find_vm_ip(&config, "my-platform"), Some("1.2.3.4".to_string()));
+        assert_eq!(
+            find_vm_ip(&config, "my-platform"),
+            Some("1.2.3.4".to_string())
+        );
     }
 
     #[test]

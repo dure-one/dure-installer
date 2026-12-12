@@ -395,7 +395,9 @@ mod tests {
 
     #[test]
     fn test_validate_protocol_entries_mixed_valid() {
-        assert!(validate_protocol_entries(&strs(&["tcp:22", "udp:53", "icmp"])));
+        assert!(validate_protocol_entries(&strs(&[
+            "tcp:22", "udp:53", "icmp"
+        ])));
     }
 
     #[test]
@@ -427,11 +429,11 @@ mod tests {
 
     #[test]
     fn test_validate_protocol_entries_iana_numeric_valid() {
-        assert!(validate_protocol_entries(&strs(&["1"])));   // ICMP
-        assert!(validate_protocol_entries(&strs(&["6"])));   // TCP
-        assert!(validate_protocol_entries(&strs(&["17"])));  // UDP
+        assert!(validate_protocol_entries(&strs(&["1"]))); // ICMP
+        assert!(validate_protocol_entries(&strs(&["6"]))); // TCP
+        assert!(validate_protocol_entries(&strs(&["17"]))); // UDP
         assert!(validate_protocol_entries(&strs(&["255"]))); // max
-        assert!(validate_protocol_entries(&strs(&["0"])));   // min
+        assert!(validate_protocol_entries(&strs(&["0"]))); // min
     }
 
     #[test]
@@ -464,7 +466,7 @@ mod tests {
     #[test]
     fn test_validate_protocol_entries_invalid_port_numbers() {
         assert!(!validate_protocol_entries(&strs(&["tcp:65536"]))); // out of range
-        assert!(!validate_protocol_entries(&strs(&["tcp:abc"])));   // non-numeric
+        assert!(!validate_protocol_entries(&strs(&["tcp:abc"]))); // non-numeric
         assert!(!validate_protocol_entries(&strs(&["tcp:443-80"]))); // reversed range
     }
 

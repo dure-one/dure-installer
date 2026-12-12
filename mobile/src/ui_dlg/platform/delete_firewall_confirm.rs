@@ -64,10 +64,7 @@ impl DeleteFirewallConfirmDialog {
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add(
-                            MaterialButton::filled("Delete")
-                                .enabled(!self.delete_in_progress),
-                        )
+                        .add(MaterialButton::filled("Delete").enabled(!self.delete_in_progress))
                         .clicked()
                     {
                         confirmed.set(true);
