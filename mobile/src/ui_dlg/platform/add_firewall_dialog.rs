@@ -4,15 +4,46 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{dialog, linear_progress, MaterialButton, MaterialInput};
 
+const PORT_PROTOCOLS: &[&str] = &["tcp", "udp"];
+const NO_PORT_PROTOCOLS: &[&str] = &["icmp", "esp", "ah", "sctp", "ipip", "all"];
+
+fn validate_port_spec(port: &str) -> bool {
+    let port = port.trim();
+    if let Some((lo, hi)) = port.split_once('-') {
+        matches!(
+            (lo.trim().parse::<u16>(), hi.trim().parse::<u16>()),
+            (Ok(lo), Ok(hi)) if lo <= hi
+        )
+    } else {
+        port.parse::<u16>().is_ok()
+    }
+}
+
+fn validate_protocol_entry(entry: &str) -> bool {
+    let entry = entry.trim();
+    if entry.is_empty() {
+        return false;
+    }
+    let (proto, port_part) = entry
+        .split_once(':')
+        .map(|(p, v)| (p.trim(), Some(v.trim())))
+        .unwrap_or((entry, None));
+    let proto_lc = proto.to_lowercase();
+    let is_port_proto = PORT_PROTOCOLS.contains(&proto_lc.as_str());
+    let is_no_port_proto = NO_PORT_PROTOCOLS.contains(&proto_lc.as_str());
+    let is_numeric = proto.parse::<u8>().is_ok();
+    if !is_port_proto && !is_no_port_proto && !is_numeric {
+        return false;
+    }
+    match port_part {
+        None => true,
+        Some(p) if p.is_empty() => false,
+        Some(p) => (is_port_proto || is_numeric) && validate_port_spec(p),
+    }
+}
+
 fn validate_protocol_entries(entries: &[String]) -> bool {
-    entries.iter().all(|entry| {
-        let mut parts = entry.splitn(2, ':');
-        parts.next(); // protocol name
-        match parts.next() {
-            Some(port) => !port.trim().is_empty(),
-            None => true, // no colon = protocol-only (e.g., "icmp") — valid
-        }
-    })
+    entries.iter().all(|e| validate_protocol_entry(e))
 }
 
 impl AddFirewallDialog {
@@ -165,7 +196,7 @@ impl AddFirewallDialog {
 
                 let allowed_has_error = self.allowed_denied_error || self.allowed_format_error;
                 let allowed_error_msg = if self.allowed_format_error {
-                    "Invalid format: use protocol or protocol:port (e.g. tcp:22, icmp)"
+                    "Invalid format: use protocol or protocol:port (e.g. tcp:22, icmp, 6, udp:80-443)"
                 } else {
                     "Either allowed or denied rules required"
                 };
@@ -383,6 +414,65 @@ mod tests {
     fn test_validate_protocol_entries_one_bad_invalidates_all() {
         assert!(!validate_protocol_entries(&strs(&["tcp:22", "tcp:"])));
         assert!(!validate_protocol_entries(&strs(&["icmp", "udp:"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_all_valid() {
+        assert!(validate_protocol_entries(&strs(&["all"])));
+        assert!(validate_protocol_entries(&strs(&["esp"])));
+        assert!(validate_protocol_entries(&strs(&["ah"])));
+        assert!(validate_protocol_entries(&strs(&["sctp"])));
+        assert!(validate_protocol_entries(&strs(&["ipip"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_iana_numeric_valid() {
+        assert!(validate_protocol_entries(&strs(&["1"])));   // ICMP
+        assert!(validate_protocol_entries(&strs(&["6"])));   // TCP
+        assert!(validate_protocol_entries(&strs(&["17"])));  // UDP
+        assert!(validate_protocol_entries(&strs(&["255"]))); // max
+        assert!(validate_protocol_entries(&strs(&["0"])));   // min
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_port_range_valid() {
+        assert!(validate_protocol_entries(&strs(&["tcp:80-443"])));
+        assert!(validate_protocol_entries(&strs(&["udp:67-69"])));
+        assert!(validate_protocol_entries(&strs(&["tcp:0-65535"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_numeric_with_port_valid() {
+        assert!(validate_protocol_entries(&strs(&["6:80"])));
+        assert!(validate_protocol_entries(&strs(&["17:53"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_unknown_protocol_invalid() {
+        assert!(!validate_protocol_entries(&strs(&["badproto"])));
+        assert!(!validate_protocol_entries(&strs(&["http"])));
+        assert!(!validate_protocol_entries(&strs(&["256"]))); // out of IANA range
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_port_on_no_port_protocol_invalid() {
+        assert!(!validate_protocol_entries(&strs(&["icmp:80"])));
+        assert!(!validate_protocol_entries(&strs(&["esp:443"])));
+        assert!(!validate_protocol_entries(&strs(&["all:80"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_invalid_port_numbers() {
+        assert!(!validate_protocol_entries(&strs(&["tcp:65536"]))); // out of range
+        assert!(!validate_protocol_entries(&strs(&["tcp:abc"])));   // non-numeric
+        assert!(!validate_protocol_entries(&strs(&["tcp:443-80"]))); // reversed range
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_case_insensitive() {
+        assert!(validate_protocol_entries(&strs(&["TCP:22"])));
+        assert!(validate_protocol_entries(&strs(&["ICMP"])));
+        assert!(validate_protocol_entries(&strs(&["Udp:53"])));
     }
 
     #[test]
