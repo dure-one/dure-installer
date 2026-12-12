@@ -1017,6 +1017,7 @@ dns-create-success = Domain Created Successfully
 
 # SSH Operations
 ssh-operation-base-check = Base Check
+ssh-operation-install-base = Install Base
 
 # Mycart Operations
 mycart-add-title = Add Mycart Site

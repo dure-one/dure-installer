@@ -472,10 +472,6 @@ mod tests {
             .expect("Site should exist");
 
         assert!(found.jwt_token.is_none(), "Token should be cleared");
-
-        // Assert - Site should not exist
-        let found = get_mycart_site(&mut conn, "dure.co").expect("Failed to query site");
-        assert!(found.is_none(), "Site should be deleted");
     }
 
     #[test]

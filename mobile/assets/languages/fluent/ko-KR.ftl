@@ -996,6 +996,7 @@ dns-create-success = 도메인이 성공적으로 생성됨
 
 # SSH Operations
 ssh-operation-base-check = 기본 확인
+ssh-operation-install-base = 기본 설치
 
 # Mycart Operations
 mycart-add-title = Mycart 사이트 추가

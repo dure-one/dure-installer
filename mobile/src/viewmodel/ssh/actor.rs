@@ -3268,10 +3268,10 @@ ARG PORT=8080
         // Test that handle_refresh returns a RefreshCompleted event
         smol::block_on(async {
             let (tx, _rx) = smol::channel::unbounded();
-            let mut actor = SshActor::new(smol::channel::unbounded::<SshCommand>().1, tx);
+            let mut actor = SshActor::new(smol::channel::unbounded::<SshCommand>().1, tx, None);
 
             // Call handle_refresh with a test host
-            let event = actor.handle_refresh("test-host".to_string()).await;
+            let event = actor.handle_refresh("test-host".to_string(), None).await;
 
             // Verify event type
             match event {

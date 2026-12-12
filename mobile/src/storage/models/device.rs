@@ -186,22 +186,23 @@ pub fn cleanup_old_devices(conn: &mut SqliteConnection, max_age_secs: u64) -> Re
 mod tests {
     use super::*;
     use crate::calc::db;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Mutex;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    static TEST_COUNTER: AtomicU32 = AtomicU32::new(0);
+    static TEST_MUTEX: Mutex<()> = Mutex::new(());
 
-    fn setup_test_db() -> (tempfile::TempDir, diesel::SqliteConnection) {
+    fn setup_test_db() -> (tempfile::TempDir, std::sync::MutexGuard<'static, ()>, diesel::SqliteConnection) {
+        let guard = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         let temp_dir = tempfile::tempdir().unwrap();
         let db_path = temp_dir.path().join("test.db");
         db::set_db_path(db_path.to_string_lossy().to_string());
         let conn = db::establish_connection();
-        (temp_dir, conn)
+        (temp_dir, guard, conn)
     }
 
     #[test]
     fn test_store_and_get_device() {
-        let (_temp_dir, mut conn) = setup_test_db();
+        let (_temp_dir, _guard, mut conn) = setup_test_db();
 
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -227,7 +228,7 @@ mod tests {
 
     #[test]
     fn test_get_device_by_session() {
-        let (_temp_dir, mut conn) = setup_test_db();
+        let (_temp_dir, _guard, mut conn) = setup_test_db();
 
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)

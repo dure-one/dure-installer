@@ -196,10 +196,12 @@ mod runner_tests {
             runner.expect_response(PlatformEvent::FirewallUpdated {
                 platform_name: "test-gcp".to_string(),
                 whitelisted_ip: "203.0.113.42".to_string(),
+                focus_tab: None,
             });
 
             let result = runner
                 .execute_command(PlatformCommand::UpdateFirewall {
+                    profile_config_path: std::path::PathBuf::from("test.toml"),
                     platform_name: "test-gcp".to_string(),
                     allow_ip: "203.0.113.42".to_string(),
                 })
@@ -225,6 +227,7 @@ mod runner_tests {
 
             let result = runner
                 .execute_command(PlatformCommand::UpdateFirewall {
+                    profile_config_path: std::path::PathBuf::from("test.toml"),
                     platform_name: "test-gcp".to_string(),
                     allow_ip: "203.0.113.42".to_string(),
                 })
@@ -265,8 +268,7 @@ mod list_tests {
         let result = format_platform_list(&config);
         assert!(result.contains("test-project-123"));
         assert!(result.contains("GCP"));
-        assert!(result.contains(""));
-        assert!(result.contains("→"));
+        assert!(result.contains("test-vm"));
     }
 
     #[test]
@@ -308,6 +310,7 @@ mod firewall_tests {
             runner.expect_response(PlatformEvent::FirewallUpdated {
                 platform_name: "test-gcp".to_string(),
                 whitelisted_ip: "203.0.113.42".to_string(),
+                focus_tab: None,
             });
 
             let platform = mock_platform_connected();
@@ -344,6 +347,7 @@ mod vm_tests {
                 platform_name: "test-gcp".to_string(),
                 vm_name: "test-vm".to_string(),
                 external_ip: "203.0.113.50".to_string(),
+                focus_tab: None,
             });
 
             let platform = mock_platform_no_vm();

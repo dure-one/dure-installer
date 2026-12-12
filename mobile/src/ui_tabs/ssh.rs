@@ -2705,6 +2705,7 @@ mod operation_state_tests {
             host: "root@192.168.1.1".to_string(),
             port: 22,
             platform_id: None,
+            keyring_domain: None,
             username: Some("root".to_string()),
             domain: Some("192.168.1.1".to_string()),
             ssh_connected: false,
@@ -2754,6 +2755,7 @@ mod operation_state_tests {
             host: "admin@192.168.1.1".to_string(),
             port: 22,
             platform_id: None,
+            keyring_domain: None,
             username: Some("admin".to_string()),
             domain: Some("192.168.1.1".to_string()),
             ssh_connected: true,
@@ -2791,8 +2793,7 @@ mod operation_state_tests {
     #[test]
     fn test_operation_state_transitions() {
         // Idle -> InProgress -> Completed
-        let mut state = OperationState::Idle;
-        state = OperationState::start("check");
+        let mut state = OperationState::start("check");
         assert!(matches!(state, OperationState::InProgress { .. }));
 
         state = state.complete();
@@ -2886,6 +2887,7 @@ mod operation_state_tests {
             host: "root@35.212.193.170".to_string(),
             port: 22,
             platform_id: None,
+            keyring_domain: None,
             username: Some("root".to_string()),
             domain: Some("35.212.193.170".to_string()),
             ssh_connected: false,

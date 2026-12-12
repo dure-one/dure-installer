@@ -1111,7 +1111,7 @@ impl GcpRestClient {
 /// Extract zone name from GCP zone URL or return as-is if already short form
 ///
 /// # Examples
-/// ```
+/// ```ignore
 /// assert_eq!(
 ///     extract_zone_name("https://www.googleapis.com/compute/v1/projects/dure-432719/zones/us-west1-a"),
 ///     "us-west1-a"

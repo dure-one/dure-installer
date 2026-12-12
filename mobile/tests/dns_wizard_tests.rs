@@ -1,6 +1,6 @@
 //! Tests for DNS wizard dialog
 
-use dure::ui_dlg::dns_wizard::{DnsWizard, DnsWizardState};
+use dure::ui_dlg::dns_wizard::{DnsWizard, DnsWizardState, PlatformVmInfo};
 
 #[test]
 fn test_dns_wizard_creation() {
@@ -145,19 +145,23 @@ fn test_dns_wizard_vm_info_loading() {
 
     // Test load_available_vms method
     let vms = vec![
-        (
-            "vm-1".to_string(),
-            "1.2.3.4".to_string(),
-            "us-west1-a".to_string(),
-        ),
-        (
-            "vm-2".to_string(),
-            "5.6.7.8".to_string(),
-            "us-east1-b".to_string(),
-        ),
+        PlatformVmInfo {
+            project_id: "project-1".to_string(),
+            platform_name: "platform-1".to_string(),
+            vm_name: "vm-1".to_string(),
+            vm_external_ip: "1.2.3.4".to_string(),
+            zone: "us-west1-a".to_string(),
+        },
+        PlatformVmInfo {
+            project_id: "project-2".to_string(),
+            platform_name: "platform-2".to_string(),
+            vm_name: "vm-2".to_string(),
+            vm_external_ip: "5.6.7.8".to_string(),
+            zone: "us-east1-b".to_string(),
+        },
     ];
 
-    wizard.load_available_vms(vms);
+    wizard.load_available_platforms(vms);
     // If this compiles and runs without panic, the public API is working
 }
 
@@ -181,7 +185,7 @@ fn test_dns_wizard_state_clone() {
 #[test]
 fn test_dns_wizard_empty_vm_list() {
     let mut wizard = DnsWizard::new("test".to_string());
-    wizard.load_available_vms(vec![]);
+    wizard.load_available_platforms(vec![]);
     // Should not panic with empty VM list
 }
 

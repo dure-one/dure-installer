@@ -1032,7 +1032,7 @@ mod tests {
         use std::net::TcpStream;
 
         // Simulate OAuth error response when user denies authorization
-        let request = b"GET /cf_callback?error=access_denied&error_description=User%20denied%20access&state=test123 HTTP/1.1\r\n\r\n";
+        let _request = b"GET /cf_callback?error=access_denied&error_description=User%20denied%20access&state=test123 HTTP/1.1\r\n\r\n";
 
         // Can't easily create TcpStream for test, so we test via mock
         // This test documents the expected behavior
@@ -1096,6 +1096,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore] // Requires network access to Cloudflare API
     fn test_list_oauth_clients_invalid_token() {
         let manager = CloudflareOAuthClientManager::new(
             "invalid_token".to_string(),

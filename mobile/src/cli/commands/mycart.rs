@@ -269,25 +269,32 @@ fn find_ssh_host_for_site(
 mod tests {
     use super::*;
     use crate::calc::profile::ProfileManager;
+    use std::sync::MutexGuard;
     use tempfile::TempDir;
 
-    fn setup_test_env() -> Result<(TempDir, ProfileContext)> {
+    fn setup_test_env() -> Result<(MutexGuard<'static, ()>, TempDir, ProfileContext)> {
+        let lock = crate::calc::profile::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let temp = TempDir::new()?;
+        let profiles_base = temp.path().join(".config").join("dure_installer");
+        std::fs::create_dir_all(&profiles_base)?;
+        std::env::set_var("DURE_TEST_PROFILES_DIR", &profiles_base);
         std::env::set_var("HOME", temp.path());
         let profile = ProfileManager::create_profile("test", "pass")?;
-        Ok((temp, profile))
+        Ok((lock, temp, profile))
     }
 
     #[test]
     fn test_mycart_list_empty() {
-        let (_temp, profile) = setup_test_env().unwrap();
+        let (_lock, _temp, profile) = setup_test_env().unwrap();
         let result = list_mycart_sites(&profile);
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_mycart_delete_nonexistent_errors() {
-        let (_temp, profile) = setup_test_env().unwrap();
+        let (_lock, _temp, profile) = setup_test_env().unwrap();
         let result = delete_mycart_site(&profile, "nonexistent.com".to_string());
         assert!(result.is_err(), "deleting nonexistent site should fail");
     }

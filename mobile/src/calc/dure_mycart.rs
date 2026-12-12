@@ -853,9 +853,9 @@ pub async fn uninstall_dure_mycart(
 
 /// Escape special characters for sed replacement string
 fn escape_sed_replacement(s: &str) -> String {
-    s.replace('/', "\\/")
+    s.replace('\\', "\\\\")
+        .replace('/', "\\/")
         .replace('&', "\\&")
-        .replace('\\', "\\\\")
 }
 
 #[cfg(test)]

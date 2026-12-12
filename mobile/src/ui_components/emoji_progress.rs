@@ -224,6 +224,8 @@ mod tests {
             has_vm: false,
             vm_zone: None,
             oauth_refresh_failed: false,
+            bound_domain: None,
+            needs_reauth: false,
         };
 
         let bar = EmojiProgressBar::from_platform_row(&row);
@@ -265,6 +267,8 @@ mod tests {
             has_vm: false,
             vm_zone: None,
             oauth_refresh_failed: false,
+            bound_domain: None,
+            needs_reauth: false,
         };
 
         let bar = EmojiProgressBar::from_platform_row(&row);

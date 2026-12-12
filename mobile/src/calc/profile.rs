@@ -16,6 +16,11 @@ use std::fs;
 use std::path::PathBuf;
 use thiserror::Error;
 
+/// Shared mutex for all tests that touch DURE_TEST_PROFILES_DIR (global env var).
+/// Must be held by every test in every module that sets/reads that env var.
+#[cfg(test)]
+pub(crate) static PROFILE_TEST_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Profile metadata and paths
 #[derive(Debug, Clone)]
 pub struct ProfileContext {
@@ -382,13 +387,10 @@ impl ProfileManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-
-    static TEST_MUTEX: Mutex<()> = Mutex::new(());
 
     #[test]
     fn test_profile_context_new() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         std::env::set_var("DURE_TEST_PROFILES_DIR", "/tmp/test");
 
         let profile = ProfileContext::new("test-profile").unwrap();
@@ -437,7 +439,7 @@ mod tests {
 
     #[test]
     fn test_list_profiles_empty() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -463,7 +465,7 @@ mod tests {
 
     #[test]
     fn test_create_profile_success() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -481,7 +483,7 @@ mod tests {
         // Create profile
         let profile_name = "test-profile";
         let password = "test-password-123";
-        let ctx = ProfileManager::create_profile(profile_name, password).unwrap();
+        let _ctx = ProfileManager::create_profile(profile_name, password).unwrap();
 
         // Verify profile directory was created
         let profile_dir = test_dir.join(profile_name);
@@ -505,7 +507,7 @@ mod tests {
 
     #[test]
     fn test_create_profile_invalid_name() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         use std::fs;
 
         // Use temporary directory for test
@@ -532,7 +534,7 @@ mod tests {
 
     #[test]
     fn test_verify_password_correct() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -561,7 +563,7 @@ mod tests {
 
     #[test]
     fn test_verify_password_incorrect() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -597,7 +599,7 @@ mod tests {
 
     #[test]
     fn test_delete_profile() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -635,7 +637,7 @@ mod tests {
 
     #[test]
     fn test_delete_profile_not_found() {
-        let _lock = TEST_MUTEX.lock().unwrap();
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         use std::fs;
         use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -669,13 +671,16 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn test_profile_context_data_dir_separation() {
+        let _lock = super::PROFILE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         // Test that database goes to data_dir, config stays in config_dir
         use tempfile::TempDir;
 
         // Create temporary directories to simulate XDG layout
         let temp_config = TempDir::new().unwrap();
-        let temp_data = TempDir::new().unwrap();
+        let _temp_data = TempDir::new().unwrap();
 
+        // Clear test override so HOME-based paths are used
+        std::env::remove_var("DURE_TEST_PROFILES_DIR");
         // Override environment to use temp directories
         std::env::set_var("HOME", temp_config.path().parent().unwrap());
 

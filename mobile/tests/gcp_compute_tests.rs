@@ -10,7 +10,16 @@ fn test_firewall_rule_structure() {
             ip_protocol: "tcp".to_string(),
             ports: Some(vec!["22".to_string()]),
         }],
+        denied: vec![],
         source_ranges: Some(vec!["0.0.0.0/0".to_string()]),
+        destination_ranges: None,
+        network: None,
+        direction: None,
+        priority: None,
+        source_tags: None,
+        source_service_accounts: None,
+        target_tags: None,
+        target_service_accounts: None,
     };
 
     assert_eq!(rule.name, "allow-ssh");

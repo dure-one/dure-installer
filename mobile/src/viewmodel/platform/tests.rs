@@ -11,7 +11,7 @@ mod tests {
             let (cmd_tx, cmd_rx) = smol::channel::unbounded();
             let (event_tx, event_rx) = smol::channel::unbounded();
 
-            let actor = super::super::PlatformActor::new(cmd_rx, event_tx);
+            let actor = super::super::PlatformActor::new(cmd_rx, event_tx, None);
             smol::spawn(actor.run()).detach();
 
             // Send command

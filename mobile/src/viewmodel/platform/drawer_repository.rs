@@ -102,12 +102,13 @@ impl Default for DrawerRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Mutex;
 
-    static TEST_COUNTER: AtomicU32 = AtomicU32::new(0);
+    static TEST_MUTEX: Mutex<()> = Mutex::new(());
 
     #[test]
     fn test_repository_log_operation() {
+        let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         smol::block_on(async {
             // Setup unique test database
             let _temp_dir = tempfile::tempdir().unwrap();
@@ -151,6 +152,7 @@ mod tests {
 
     #[test]
     fn test_repository_mark_failed() {
+        let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         smol::block_on(async {
             // Setup unique test database
             let _temp_dir = tempfile::tempdir().unwrap();
@@ -179,6 +181,7 @@ mod tests {
 
     #[test]
     fn test_repository_multiple_projects() {
+        let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         smol::block_on(async {
             // Setup unique test database
             let _temp_dir = tempfile::tempdir().unwrap();

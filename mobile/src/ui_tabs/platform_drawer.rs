@@ -206,7 +206,7 @@ fn render_status_tab(
                     external_ip
                 );
 
-                let mut menu = ActionMenu::new("SSH");
+                let mut menu = ActionMenu::new(&tr!("platform-drawer-menu-ssh"));
                 menu.add_action(&tr!("platform-drawer-menu-copy-ssh"));
                 menu.add_action(&tr!("platform-drawer-menu-copy-key"));
                 menu.add_action(&tr!("platform-drawer-menu-copy-ip"));

@@ -225,12 +225,13 @@ mod tests {
     use super::*;
     use crate::calc::db;
     use smol::channel::unbounded;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Mutex;
 
-    static TEST_COUNTER: AtomicU32 = AtomicU32::new(0);
+    static TEST_MUTEX: Mutex<()> = Mutex::new(());
 
     #[test]
     fn test_drawer_actor_switch_tab() {
+        let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         smol::block_on(async {
             let _temp_dir = tempfile::tempdir().unwrap();
             let test_db = _temp_dir.path().join("test.db");
@@ -240,7 +241,7 @@ mod tests {
             let (evt_tx, evt_rx) = unbounded();
             let (logs_tx, _logs_rx) = unbounded();
 
-            let actor = DrawerActor::new(cmd_rx, evt_tx, logs_tx);
+            let actor = DrawerActor::new(cmd_rx, evt_tx, logs_tx, None);
 
             // Spawn actor
             smol::spawn(async move {
@@ -269,6 +270,7 @@ mod tests {
 
     #[test]
     fn test_drawer_actor_load_operations() {
+        let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         smol::block_on(async {
             let _temp_dir = tempfile::tempdir().unwrap();
             let test_db = _temp_dir.path().join("test.db");
@@ -278,7 +280,7 @@ mod tests {
             let (evt_tx, evt_rx) = unbounded();
             let (logs_tx, _logs_rx) = unbounded();
 
-            let actor = DrawerActor::new(cmd_rx, evt_tx, logs_tx);
+            let actor = DrawerActor::new(cmd_rx, evt_tx, logs_tx, None);
 
             // Spawn actor
             smol::spawn(async move {

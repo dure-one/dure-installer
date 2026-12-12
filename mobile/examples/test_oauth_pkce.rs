@@ -17,18 +17,17 @@ fn main() {
 
     // Test 2: OAuth handler creation
     println!("\nTest 2: Creating OAuth handler...");
-    let handler =
-        CloudflareOAuthHandler::new("test_client_id".to_string(), "test_secret".to_string());
+    let handler = CloudflareOAuthHandler::new();
     println!("  ✓ client_id: {}", handler.client_id());
-    assert_eq!(handler.client_id(), "test_client_id");
 
     // Test 3: Build auth URL
     println!("\nTest 3: Building OAuth URL...");
+    let (_, code_challenge) = generate_pkce_pair();
     let url = handler
-        .build_auth_url("http://localhost:8080/callback", "test_state")
+        .build_auth_url("http://localhost:8080/callback", "test_state", &code_challenge)
         .unwrap();
-    println!("  ✓ URL: {}...", &url[..80]);
-    assert!(url.contains("client_id=test_client_id"));
+    println!("  ✓ URL: {}...", &url[..80.min(url.len())]);
+    assert!(url.contains("client_id="));
     assert!(url.contains("code_challenge="));
     assert!(url.contains("code_challenge_method=S256"));
     assert!(url.starts_with("https://dash.cloudflare.com/oauth2/auth"));

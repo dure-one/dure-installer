@@ -429,7 +429,7 @@ impl AppConfig {
     /// Uses the profile's config.yml path for loading.
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// use mobile::calc::profile::ProfileContext;
     /// use mobile::config::AppConfig;
     ///
@@ -458,7 +458,7 @@ impl AppConfig {
     /// Uses the profile's config.yml path for saving.
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// use mobile::calc::profile::ProfileContext;
     /// use mobile::config::AppConfig;
     ///

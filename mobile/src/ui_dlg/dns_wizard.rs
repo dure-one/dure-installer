@@ -253,9 +253,10 @@ impl DnsWizard {
         self.domain_name = domain;
     }
 
-    /// Test helper: select domain
+    /// Test helper: select domain (also sets a dummy zone_id as real selection would)
     pub fn select_domain_for_test(&mut self, domain: String) {
         self.selected_domain = Some(domain);
+        self.selected_zone_id = Some("test-zone-id".to_string());
     }
 
     /// Check if can proceed from Step 3
@@ -1637,8 +1638,8 @@ mod tests {
         let mut wizard = DnsWizard::new("test-profile".to_string());
         wizard.set_dns_verified_for_test(Some(true));
         wizard.set_ns_configured_for_test(true);
-        // last_cdn_mode matches cdn_mode — no reset should happen
-        wizard.last_cdn_mode = Some(CdnMode::BareHost);
+        // last_cdn_mode matches cdn_mode (default is BehindCdn) — no reset should happen
+        wizard.last_cdn_mode = Some(CdnMode::BehindCdn);
 
         if wizard.last_cdn_mode != wizard.cdn_mode {
             wizard.last_cdn_mode = wizard.cdn_mode;

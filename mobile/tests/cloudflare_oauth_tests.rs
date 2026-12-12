@@ -4,9 +4,9 @@ use dure::api::cloudflare::oauth::{generate_pkce_pair, CloudflareOAuthHandler, O
 
 #[test]
 fn test_oauth_handler_creation() {
-    let handler = CloudflareOAuthHandler::new("client_id".into(), "client_secret".into());
-    assert_eq!(handler.client_id(), "client_id");
-    assert_eq!(handler.client_secret(), "client_secret");
+    let handler = CloudflareOAuthHandler::new();
+    // client_id comes from compile-time constants
+    let _ = handler.client_id();
 }
 
 #[test]
@@ -45,13 +45,14 @@ fn test_pkce_challenge_uniqueness() {
 
 #[test]
 fn test_build_auth_url() {
-    let handler = CloudflareOAuthHandler::new("test_client_id".into(), "secret".into());
+    let handler = CloudflareOAuthHandler::new();
+    let (_, code_challenge) = generate_pkce_pair();
     let url = handler
-        .build_auth_url("http://localhost:8080/callback", "state123")
+        .build_auth_url("http://localhost:8080/callback", "state123", &code_challenge)
         .unwrap();
 
     // Verify URL contains required OAuth parameters
-    assert!(url.contains("client_id=test_client_id"));
+    assert!(url.contains("client_id="));
     assert!(url.contains("redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fcallback"));
     assert!(url.contains("state=state123"));
     assert!(url.contains("response_type=code"));

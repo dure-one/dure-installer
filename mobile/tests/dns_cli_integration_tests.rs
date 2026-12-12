@@ -2,9 +2,9 @@
 //!
 //! These tests verify the end-to-end flow of DNS commands through the CLI.
 
-use mobile::calc::profile::ProfileContext;
-use mobile::viewmodel::common::ViewModelEvent;
-use mobile::viewmodel::dns::{DnsActor, DnsCommand, DnsEvent, RecordType};
+use dure::calc::profile::ProfileContext;
+use dure::viewmodel::common::ViewModelEvent;
+use dure::viewmodel::dns::{DnsActor, DnsCommand, DnsEvent, RecordType};
 use smol::channel::bounded;
 use std::path::PathBuf;
 
@@ -12,8 +12,14 @@ use std::path::PathBuf;
 fn create_test_profile() -> ProfileContext {
     ProfileContext {
         name: "integration-test-profile".to_string(),
+        config_dir: PathBuf::from("/tmp/test-profile"),
+        data_dir: PathBuf::from("/tmp/test-profile"),
+        config_file: PathBuf::from("/tmp/test-profile/config.yml"),
+        settings_file: PathBuf::from("/tmp/test-profile/settings.yml"),
+        db_path: PathBuf::from("/tmp/test-profile/dure.db"),
         kdbx_path: PathBuf::from("/tmp/test-integration.kdbx"),
         kpkey_path: PathBuf::from("/tmp/test-integration.keyx"),
+        kppubkey_path: PathBuf::from("/tmp/test-integration.pub"),
     }
 }
 

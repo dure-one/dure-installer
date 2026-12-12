@@ -54,19 +54,22 @@ fn test_viewmodel_event_no_wss_variant() {
     use crate::viewmodel::platform::PlatformEvent;
 
     // Create a valid event (not Wss)
-    let event = ViewModelEvent::Platform(PlatformEvent::VmCreated {
-        platform_id: "test".to_string(),
+    let event = ViewModelEvent::Platform(PlatformEvent::VMCreated {
+        platform_name: "test".to_string(),
         vm_name: "test-vm".to_string(),
-        instance_id: "i-123".to_string(),
+        external_ip: "".to_string(),
+        focus_tab: None,
     });
 
     // Verify it's not a Wss variant (which shouldn't exist)
     match event {
         ViewModelEvent::Platform(_) => assert!(true),
         ViewModelEvent::Ssh(_) => assert!(true),
-        ViewModelEvent::Ns(_) => assert!(true),
+        ViewModelEvent::Dns(_) => assert!(true),
         ViewModelEvent::Logs(_) => assert!(true),
         ViewModelEvent::Mycart(_) => assert!(true),
+        ViewModelEvent::Drawer(_) => assert!(true),
+        ViewModelEvent::OpsLog(_) => assert!(true),
         // ViewModelEvent::Wss should not compile after removal
     }
 }

@@ -101,18 +101,25 @@ pub fn execute_profile_logout() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::MutexGuard;
     use tempfile::TempDir;
 
-    /// Helper: Create temp profiles base dir
-    fn setup_test_env() -> Result<TempDir> {
+    /// Helper: Acquire test lock and create temp profiles base dir
+    fn setup_test_env() -> Result<(MutexGuard<'static, ()>, TempDir)> {
+        let lock = crate::calc::profile::PROFILE_TEST_MUTEX
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let temp_dir = TempDir::new()?;
+        let profiles_base = temp_dir.path().join(".config").join("dure_installer");
+        std::fs::create_dir_all(&profiles_base)?;
+        std::env::set_var("DURE_TEST_PROFILES_DIR", &profiles_base);
         std::env::set_var("HOME", temp_dir.path());
-        Ok(temp_dir)
+        Ok((lock, temp_dir))
     }
 
     #[test]
     fn test_profile_list_empty() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         // Should return empty list when no profiles
         let profiles = list_profiles().unwrap();
@@ -121,7 +128,7 @@ mod tests {
 
     #[test]
     fn test_profile_list_with_profiles() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         // Create test profiles
         ProfileManager::create_profile("test1", "pass1").unwrap();
@@ -135,7 +142,7 @@ mod tests {
 
     #[test]
     fn test_profile_create_new() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         // Create profile with valid name
         let result = create_profile("my-profile".to_string(), "password123".to_string());
@@ -149,7 +156,7 @@ mod tests {
 
     #[test]
     fn test_profile_create_invalid_name() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         // Invalid characters
         let result = create_profile("test@profile".to_string(), "pass".to_string());
@@ -171,7 +178,7 @@ mod tests {
 
     #[test]
     fn test_profile_delete_existing() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         // Create then delete
         ProfileManager::create_profile("to-delete", "pass").unwrap();
@@ -185,7 +192,7 @@ mod tests {
 
     #[test]
     fn test_profile_delete_nonexistent() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         let result = delete_profile("nonexistent".to_string());
         assert!(result.is_err());
@@ -194,7 +201,7 @@ mod tests {
 
     #[test]
     fn test_profile_login_valid() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         // Create profile
         ProfileManager::create_profile("test-login", "correct-pass").unwrap();
@@ -209,7 +216,7 @@ mod tests {
 
     #[test]
     fn test_profile_login_invalid() {
-        let _temp = setup_test_env().unwrap();
+        let (_lock, _temp) = setup_test_env().unwrap();
 
         // Create profile
         ProfileManager::create_profile("test-login", "correct-pass").unwrap();

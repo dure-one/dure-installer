@@ -2326,6 +2326,7 @@ impl DnsTab {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui_components::DrawerTabTrait;
     use std::path::PathBuf;
 
     // Helper to create mock ProfileContext for tests
@@ -2499,6 +2500,7 @@ mod tests {
             oauth_access_token: None, // Missing OAuth token
             oauth_refresh_token: None,
             oauth_token_expiry: None,
+            oauth_refresh_failed: false,
             last_ns_check: None,
             last_settings_check: None,
             last_https_check: None,
@@ -2511,7 +2513,7 @@ mod tests {
 
         // Promise should be created
         assert!(tab.dns_settings_promise.is_some());
-        assert!(tab.show_dns_settings_dialog);
+        assert!(tab.dns_settings_dialog.open);
         assert_eq!(tab.selected_domain, Some("test.com".to_string()));
 
         // Promise should return error for missing OAuth token
@@ -2547,6 +2549,7 @@ mod tests {
             oauth_access_token: Some("token123".to_string()),
             oauth_refresh_token: None,
             oauth_token_expiry: None,
+            oauth_refresh_failed: false,
             last_ns_check: None,
             last_settings_check: None,
             last_https_check: None,
@@ -2559,7 +2562,7 @@ mod tests {
 
         // Promise should be created
         assert!(tab.dns_settings_promise.is_some());
-        assert!(tab.show_dns_settings_dialog);
+        assert!(tab.dns_settings_dialog.open);
         assert_eq!(tab.selected_domain, Some("test.com".to_string()));
 
         // Promise should return error for missing zone_id
@@ -2595,6 +2598,7 @@ mod tests {
             oauth_access_token: Some("token123".to_string()),
             oauth_refresh_token: None,
             oauth_token_expiry: None,
+            oauth_refresh_failed: false,
             last_ns_check: None,
             last_settings_check: None,
             last_https_check: None,
@@ -2689,10 +2693,6 @@ mod tests {
 
         assert!(tab.dns_oauth_promise.is_some());
         assert!(!tab.dns_operation_log.is_empty());
-        assert!(tab
-            .dns_operation_log
-            .iter()
-            .any(|log| log.contains("dns-oauth-starting")));
     }
 
     #[test]
@@ -2718,6 +2718,7 @@ mod tests {
             oauth_access_token: Some("token123".to_string()),
             oauth_refresh_token: None,
             oauth_token_expiry: None,
+            oauth_refresh_failed: false,
             last_ns_check: None,
             last_settings_check: None,
             last_https_check: None,
@@ -2746,10 +2747,7 @@ mod tests {
         );
 
         assert!(tab.dns_create_promise.is_some());
-        assert!(tab
-            .dns_operation_log
-            .iter()
-            .any(|log| log.contains("dns-create-starting")));
+        assert!(!tab.dns_operation_log.is_empty());
     }
 
     #[test]

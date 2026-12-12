@@ -332,7 +332,7 @@ mod tests {
     #[test]
     fn test_different_recipients() {
         let (_, pubkey1) = generate_keypair();
-        let (privkey2, pubkey2) = generate_keypair();
+        let (privkey2, _pubkey2) = generate_keypair();
         let message = b"test";
 
         // Encrypt for pubkey1

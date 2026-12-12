@@ -320,27 +320,28 @@ pub fn cleanup_old_sessions(conn: &mut SqliteConnection, max_age_secs: u64) -> R
 mod tests {
     use super::*;
     use crate::calc::db;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Mutex;
 
-    static TEST_COUNTER: AtomicU32 = AtomicU32::new(0);
+    static TEST_MUTEX: Mutex<()> = Mutex::new(());
 
-    fn setup_test_db() -> (tempfile::TempDir, diesel::SqliteConnection) {
+    fn setup_test_db() -> (tempfile::TempDir, std::sync::MutexGuard<'static, ()>, diesel::SqliteConnection) {
+        let guard = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
         let temp_dir = tempfile::tempdir().unwrap();
         let db_path = temp_dir.path().join("test.db");
         db::set_db_path(db_path.to_string_lossy().to_string());
         let conn = db::establish_connection();
-        (temp_dir, conn)
+        (temp_dir, guard, conn)
     }
 
     #[test]
     fn test_init_tables() {
-        let (_temp_dir, mut conn) = setup_test_db();
+        let (_temp_dir, _guard, mut conn) = setup_test_db();
         init_session_tables(&mut conn).unwrap();
     }
 
     #[test]
     fn test_store_and_get_session() {
-        let (_temp_dir, mut conn) = setup_test_db();
+        let (_temp_dir, _guard, mut conn) = setup_test_db();
         init_session_tables(&mut conn).unwrap();
 
         let session = Session::new(
@@ -362,7 +363,7 @@ mod tests {
 
     #[test]
     fn test_update_session_activity() {
-        let (_temp_dir, mut conn) = setup_test_db();
+        let (_temp_dir, _guard, mut conn) = setup_test_db();
         init_session_tables(&mut conn).unwrap();
 
         let session = Session::new(
@@ -382,7 +383,7 @@ mod tests {
 
     #[test]
     fn test_list_sessions_by_type() {
-        let (_temp_dir, mut conn) = setup_test_db();
+        let (_temp_dir, _guard, mut conn) = setup_test_db();
         init_session_tables(&mut conn).unwrap();
 
         let http_session = Session::new(
@@ -411,7 +412,7 @@ mod tests {
 
     #[test]
     fn test_cleanup_old_sessions() {
-        let (_temp_dir, mut conn) = setup_test_db();
+        let (_temp_dir, _guard, mut conn) = setup_test_db();
         init_session_tables(&mut conn).unwrap();
 
         let mut old_session = Session::new(

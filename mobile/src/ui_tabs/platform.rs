@@ -5095,8 +5095,8 @@ mod tests {
     #[test]
     fn test_delete_options_default() {
         let state = PlatformTab::default();
-        assert!(!state.delete_platform_delete_vms);
-        assert!(!state.delete_platform_delete_project);
+        assert!(!state.delete_platform_confirm_dialog.delete_vms);
+        assert!(!state.delete_platform_confirm_dialog.delete_project);
     }
 
     #[test]
@@ -5188,30 +5188,30 @@ mod tests {
         let mut tab = PlatformTab::default();
 
         // Initially not in progress
-        assert!(!tab.firewall_save_in_progress);
-        assert!(tab.firewall_save_error.is_none());
+        assert!(!tab.add_firewall_dialog.save_in_progress);
+        assert!(tab.add_firewall_dialog.save_error.is_none());
 
         // Mark as in progress
-        tab.firewall_save_in_progress = true;
-        assert!(tab.firewall_save_in_progress);
+        tab.add_firewall_dialog.save_in_progress = true;
+        assert!(tab.add_firewall_dialog.save_in_progress);
 
         // Set error
-        tab.firewall_save_error = Some("Test error".to_string());
-        assert_eq!(tab.firewall_save_error.as_deref(), Some("Test error"));
+        tab.add_firewall_dialog.save_error = Some("Test error".to_string());
+        assert_eq!(tab.add_firewall_dialog.save_error.as_deref(), Some("Test error"));
     }
 
     #[test]
     fn test_firewall_error_handling() {
         let mut tab = PlatformTab::default();
-        tab.firewall_save_in_progress = true;
+        tab.add_firewall_dialog.save_in_progress = true;
 
         // Simulate error
-        tab.firewall_save_error = Some("API failed".to_string());
-        tab.firewall_save_in_progress = false;
+        tab.add_firewall_dialog.save_error = Some("API failed".to_string());
+        tab.add_firewall_dialog.save_in_progress = false;
 
         // Dialog should stay open with error
-        assert!(!tab.firewall_save_in_progress);
-        assert!(tab.firewall_save_error.is_some());
+        assert!(!tab.add_firewall_dialog.save_in_progress);
+        assert!(tab.add_firewall_dialog.save_error.is_some());
     }
 
     #[test]
@@ -5219,14 +5219,14 @@ mod tests {
         let mut tab = PlatformTab::default();
 
         // Initially no refresh time
-        assert!(tab.firewall_last_refresh_time.is_none());
+        assert!(tab.firewall_dialog.last_refresh_time.is_none());
 
         // Set refresh time
-        tab.firewall_last_refresh_time = Some(std::time::Instant::now());
-        assert!(tab.firewall_last_refresh_time.is_some());
+        tab.firewall_dialog.last_refresh_time = Some(std::time::Instant::now());
+        assert!(tab.firewall_dialog.last_refresh_time.is_some());
 
         // Check debounce window
-        let last_refresh = tab.firewall_last_refresh_time.unwrap();
+        let last_refresh = tab.firewall_dialog.last_refresh_time.unwrap();
         let elapsed = last_refresh.elapsed();
         assert!(elapsed < std::time::Duration::from_secs(2));
     }
@@ -5236,37 +5236,37 @@ mod tests {
         let mut tab = PlatformTab::default();
 
         // Initially no confirmation shown
-        assert!(!tab.show_delete_firewall_confirm);
-        assert_eq!(tab.delete_firewall_rule_name, "");
-        assert!(tab.delete_firewall_rule_idx.is_none());
+        assert!(!tab.delete_firewall_confirm_dialog.open);
+        assert_eq!(tab.delete_firewall_confirm_dialog.rule_name, "");
+        assert!(tab.delete_firewall_confirm_dialog.rule_idx.is_none());
 
         // Trigger delete confirmation
-        tab.show_delete_firewall_confirm = true;
-        tab.delete_firewall_rule_name = "test-rule".to_string();
-        tab.delete_firewall_rule_idx = Some(5);
+        tab.delete_firewall_confirm_dialog.open = true;
+        tab.delete_firewall_confirm_dialog.rule_name = "test-rule".to_string();
+        tab.delete_firewall_confirm_dialog.rule_idx = Some(5);
 
-        assert!(tab.show_delete_firewall_confirm);
-        assert_eq!(tab.delete_firewall_rule_name, "test-rule");
-        assert_eq!(tab.delete_firewall_rule_idx, Some(5));
+        assert!(tab.delete_firewall_confirm_dialog.open);
+        assert_eq!(tab.delete_firewall_confirm_dialog.rule_name, "test-rule");
+        assert_eq!(tab.delete_firewall_confirm_dialog.rule_idx, Some(5));
 
         // Cancel confirmation
-        tab.show_delete_firewall_confirm = false;
-        tab.delete_firewall_rule_name.clear();
-        tab.delete_firewall_rule_idx = None;
+        tab.delete_firewall_confirm_dialog.open = false;
+        tab.delete_firewall_confirm_dialog.rule_name.clear();
+        tab.delete_firewall_confirm_dialog.rule_idx = None;
 
-        assert!(!tab.show_delete_firewall_confirm);
-        assert_eq!(tab.delete_firewall_rule_name, "");
-        assert!(tab.delete_firewall_rule_idx.is_none());
+        assert!(!tab.delete_firewall_confirm_dialog.open);
+        assert_eq!(tab.delete_firewall_confirm_dialog.rule_name, "");
+        assert!(tab.delete_firewall_confirm_dialog.rule_idx.is_none());
     }
 
     #[test]
     fn test_firewall_refresh_state_cleanup() {
         let mut tab = PlatformTab::default();
-        tab.firewall_last_refresh_time = Some(std::time::Instant::now());
+        tab.firewall_dialog.last_refresh_time = Some(std::time::Instant::now());
 
         // Clear state
-        tab.firewall_last_refresh_time = None;
-        assert!(tab.firewall_last_refresh_time.is_none());
+        tab.firewall_dialog.last_refresh_time = None;
+        assert!(tab.firewall_dialog.last_refresh_time.is_none());
     }
 
     // Wizard tests
@@ -5275,7 +5275,7 @@ mod tests {
         let tab = PlatformTab::default();
         assert!(!tab.wizard_dialog_open);
         assert_eq!(tab.wizard_current_step, 0);
-        assert!(tab.add_platform_connected_email.is_none());
+        assert!(tab.add_platform_dialog.connected_email.is_none());
     }
 
     #[test]
@@ -5287,7 +5287,7 @@ mod tests {
         assert!(!tab.can_proceed_wizard());
 
         // After OAuth connection
-        tab.add_platform_connected_email = Some("test@example.com".to_string());
+        tab.add_platform_dialog.connected_email = Some("test@example.com".to_string());
         assert!(tab.can_proceed_wizard());
     }
 
@@ -5295,14 +5295,14 @@ mod tests {
     fn test_wizard_step_validation_project_existing() {
         let mut tab = PlatformTab::default();
         tab.wizard_current_step = 1;
-        tab.add_platform_create_new = false;
+        tab.add_platform_dialog.create_new = false;
 
         // No project selected
         assert!(!tab.can_proceed_wizard());
 
         // Project selected
-        tab.add_platform_project_list = vec![("project-1".to_string(), "Project 1".to_string())];
-        tab.add_platform_selected_project = Some(0);
+        tab.add_platform_dialog.project_list = vec![("project-1".to_string(), "Project 1".to_string())];
+        tab.add_platform_dialog.selected_project = Some(0);
         assert!(tab.can_proceed_wizard());
     }
 
@@ -5310,13 +5310,13 @@ mod tests {
     fn test_wizard_step_validation_project_new() {
         let mut tab = PlatformTab::default();
         tab.wizard_current_step = 1;
-        tab.add_platform_create_new = true;
+        tab.add_platform_dialog.create_new = true;
 
         // Empty project ID
         assert!(!tab.can_proceed_wizard());
 
         // Project ID entered
-        tab.add_platform_new_project_id = "new-project".to_string();
+        tab.add_platform_dialog.new_project_id = "new-project".to_string();
         assert!(tab.can_proceed_wizard());
     }
 
@@ -5336,8 +5336,8 @@ mod tests {
         // Set wizard state
         tab.wizard_dialog_open = true;
         tab.wizard_current_step = 2;
-        tab.add_platform_connected_email = Some("test@example.com".to_string());
-        tab.add_platform_project_list = vec![("project-1".to_string(), "Project 1".to_string())];
+        tab.add_platform_dialog.connected_email = Some("test@example.com".to_string());
+        tab.add_platform_dialog.project_list = vec![("project-1".to_string(), "Project 1".to_string())];
 
         // Reset
         tab.reset_wizard_state();
@@ -5345,8 +5345,8 @@ mod tests {
         // Verify reset
         assert!(!tab.wizard_dialog_open);
         assert_eq!(tab.wizard_current_step, 0);
-        assert!(tab.add_platform_connected_email.is_none());
-        assert!(tab.add_platform_project_list.is_empty());
+        assert!(tab.add_platform_dialog.connected_email.is_none());
+        assert!(tab.add_platform_dialog.project_list.is_empty());
     }
 
     #[test]
@@ -5357,7 +5357,7 @@ mod tests {
         assert_eq!(tab.wizard_current_step, 0);
 
         // Complete OAuth
-        tab.add_platform_connected_email = Some("test@example.com".to_string());
+        tab.add_platform_dialog.connected_email = Some("test@example.com".to_string());
 
         // Can proceed → simulate Next click
         assert!(tab.can_proceed_wizard());

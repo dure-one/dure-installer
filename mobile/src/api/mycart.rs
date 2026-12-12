@@ -604,7 +604,7 @@ mod tests {
     #[test]
     fn test_api_response_deserialization() {
         // Test success response with result
-        let json1 = r#"{"success":true,"result":[{"job_id":"test","name":"Test Job","enabled":true,"interval":"0 0 * * *","last_run":null}],"message":"Success"}"#;
+        let json1 = r#"{"success":true,"result":[{"id":"test","job_type":"Test Job","enabled":true,"interval":"0 0 * * *","last_run":null}],"message":"Success"}"#;
         let resp1: ApiResponse<Vec<CrontabJob>> = serde_json::from_str(json1).unwrap();
         assert!(resp1.success);
         assert_eq!(resp1.result.as_ref().unwrap().len(), 1);
@@ -700,12 +700,8 @@ mod tests {
 
             let result = patch_crontab("localhost:8080", jwt_token, "cleanup-temp", patch).await;
 
-            // Should return Ok with updated job
-            if result.is_ok() {
-                let job = result.unwrap();
-                assert_eq!(job.job_id, "cleanup-temp");
-                assert_eq!(job.enabled, true);
-            }
+            // Should return Ok
+            assert!(result.is_ok());
         });
     }
 
@@ -722,12 +718,8 @@ mod tests {
 
             let result = patch_crontab("localhost:8080", jwt_token, "cleanup-temp", patch).await;
 
-            // Should return Ok with updated job
-            if result.is_ok() {
-                let job = result.unwrap();
-                assert_eq!(job.job_id, "cleanup-temp");
-                assert_eq!(job.interval, "0 */12 * * *");
-            }
+            // Should return Ok
+            assert!(result.is_ok());
         });
     }
 

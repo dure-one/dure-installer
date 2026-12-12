@@ -34,7 +34,9 @@ fn create_test_profile_context(base_dir: &PathBuf, name: &str) -> Result<Profile
     Ok(ProfileContext {
         name: name.to_string(),
         config_file: config_dir.join("config.yml"),
+        settings_file: config_dir.join("settings.yml"),
         db_path: config_dir.join("dure.db"),
+        data_dir: config_dir.clone(),
         kdbx_path: config_dir.join("key.kdbx"),
         kpkey_path: config_dir.join("id_ed25519"),
         kppubkey_path: config_dir.join("id_ed25519.pub"),

@@ -8,6 +8,7 @@ fn test_oauth_result_structure() {
         refresh_token: "refresh".to_string(),
         access_token: "access".to_string(),
         expires_at: 1234567890,
+        email: None,
     };
 
     assert_eq!(result.refresh_token, "refresh");

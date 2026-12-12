@@ -13,7 +13,7 @@
 //! Each profile has its own isolated database at `~/.local/share/dure_installer/{profile}/dure.db`.
 //! Use `establish_connection_for_profile()` to connect to a profile's database:
 //!
-//! ```no_run
+//! ```ignore
 //! use mobile::calc::profile::ProfileContext;
 //! use mobile::calc::db;
 //!
@@ -71,39 +71,33 @@ static ENCRYPTION_LOGGED: Mutex<bool> = Mutex::new(false);
 /// Set the database path to use for connections
 #[cfg(not(target_family = "wasm"))]
 pub fn set_db_path(path: String) {
-    let mut db_path = DB_PATH.lock().expect("DB_PATH lock poisoned");
+    let mut db_path = DB_PATH.lock().unwrap_or_else(|e| e.into_inner());
     *db_path = Some(path);
     // Reset flags when database path changes
-    let mut migrations_ran = MIGRATIONS_RAN.lock().expect("MIGRATIONS_RAN lock poisoned");
+    let mut migrations_ran = MIGRATIONS_RAN.lock().unwrap_or_else(|e| e.into_inner());
     *migrations_ran = false;
-    let mut encryption_logged = ENCRYPTION_LOGGED
-        .lock()
-        .expect("ENCRYPTION_LOGGED lock poisoned");
+    let mut encryption_logged = ENCRYPTION_LOGGED.lock().unwrap_or_else(|e| e.into_inner());
     *encryption_logged = false;
 }
 
 /// Get the current database path
 #[cfg(not(target_family = "wasm"))]
 pub fn get_db_path() -> String {
-    let db_path = DB_PATH.lock().expect("DB_PATH lock poisoned");
+    let db_path = DB_PATH.lock().unwrap_or_else(|e| e.into_inner());
     db_path.as_deref().unwrap_or("dure.db").to_string()
 }
 
 /// Set the database encryption key
 #[cfg(not(target_family = "wasm"))]
 pub fn set_db_encryption_key(key: String) {
-    let mut db_key = DB_ENCRYPTION_KEY
-        .lock()
-        .expect("DB_ENCRYPTION_KEY lock poisoned");
+    let mut db_key = DB_ENCRYPTION_KEY.lock().unwrap_or_else(|e| e.into_inner());
     *db_key = Some(key);
 }
 
 /// Clear the database encryption key (on logout)
 #[cfg(not(target_family = "wasm"))]
 pub fn clear_db_encryption_key() {
-    let mut db_key = DB_ENCRYPTION_KEY
-        .lock()
-        .expect("DB_ENCRYPTION_KEY lock poisoned");
+    let mut db_key = DB_ENCRYPTION_KEY.lock().unwrap_or_else(|e| e.into_inner());
     *db_key = None;
 }
 
@@ -113,7 +107,7 @@ pub fn clear_db_encryption_key() {
 /// This ensures all database operations use the profile's isolated database.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// use mobile::calc::profile::ProfileContext;
 /// use mobile::calc::db;
 ///
@@ -175,7 +169,7 @@ pub mod sqlite {
         #[cfg(not(target_family = "wasm"))]
         {
             // Get the database path from the static or use default
-            let db_path = DB_PATH.lock().expect("DB_PATH lock poisoned");
+            let db_path = DB_PATH.lock().unwrap_or_else(|e| e.into_inner());
             let url = db_path.as_deref().unwrap_or("dure.db").to_string();
 
             // Ensure parent directory exists before connecting
@@ -203,9 +197,7 @@ pub mod sqlite {
                 .unwrap_or_else(|e| panic!("Error connecting to {}: {}", url, e));
 
             // CRITICAL: Set encryption BEFORE any other operations
-            let db_key = DB_ENCRYPTION_KEY
-                .lock()
-                .expect("DB_ENCRYPTION_KEY lock poisoned");
+            let db_key = DB_ENCRYPTION_KEY.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(key) = db_key.as_ref() {
                 // Set cipher (AES-256-CBC for hardware acceleration)
                 diesel::sql_query("PRAGMA cipher = 'aes256cbc';")
@@ -218,7 +210,8 @@ pub mod sqlite {
                     .expect("Failed to set encryption key");
 
                 // Log encryption only once
-                let mut encryption_logged = ENCRYPTION_LOGGED.lock().unwrap();
+                let mut encryption_logged =
+                    ENCRYPTION_LOGGED.lock().unwrap_or_else(|e| e.into_inner());
                 if !*encryption_logged {
                     dure_info!("SQLite encryption enabled (AES-256-CBC)");
                     *encryption_logged = true;
@@ -248,7 +241,7 @@ pub mod sqlite {
                 .ok();
 
             // Run migrations only once per database
-            let mut migrations_ran = MIGRATIONS_RAN.lock().unwrap();
+            let mut migrations_ran = MIGRATIONS_RAN.lock().unwrap_or_else(|e| e.into_inner());
             if !*migrations_ran {
                 conn.run_pending_migrations(MIGRATIONS)
                     .expect("Failed to run database migrations");
