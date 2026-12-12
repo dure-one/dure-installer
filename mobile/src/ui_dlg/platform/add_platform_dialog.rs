@@ -16,10 +16,12 @@ impl AddPlatformDialog {
         self.existing_project_id.clear();
     }
 
-    pub fn open_reauth(&mut self, existing_project_id: String) {
+    pub fn open_reauth(&mut self, existing_project_id: String, existing_email: Option<String>) {
         self.open = true;
         self.reauth_mode = true;
         self.existing_project_id = existing_project_id;
+        self.existing_email = existing_email;
+        self.oauth_account_mismatch = None;
     }
 
     pub fn close(&mut self) {
@@ -34,6 +36,8 @@ impl AddPlatformDialog {
         self.new_project_id.clear();
         self.reauth_mode = false;
         self.existing_project_id.clear();
+        self.existing_email = None;
+        self.oauth_account_mismatch = None;
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> AddPlatformAction {

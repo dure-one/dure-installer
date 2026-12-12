@@ -13,6 +13,8 @@ pub struct AddPlatformDialog {
     pub new_project_id: String,
     pub reauth_mode: bool,
     pub existing_project_id: String,
+    pub existing_email: Option<String>,
+    pub oauth_account_mismatch: Option<String>,
 }
 
 pub enum AddPlatformAction {

@@ -2148,6 +2148,7 @@ mod tests {
             access_token: "test-token".to_string(),
             refresh_token: "test-refresh".to_string(),
             expires_at: 12345,
+            email: None,
         };
 
         let dialog = AddVmDialog::with_platform_context(
@@ -2173,6 +2174,7 @@ mod tests {
             access_token: "test".to_string(),
             refresh_token: "test".to_string(),
             expires_at: 12345,
+            email: None,
         };
 
         let mut dialog =

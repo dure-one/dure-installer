@@ -973,6 +973,7 @@ platform-wizard-oauth-desc = Google Cloud 계정에 대한 액세스 권한 부�
 platform-wizard-project-title = 프로젝트 선택
 platform-wizard-project-desc = 기존 프로젝트를 선택하거나 새 프로젝트를 생성하세요
 platform-wizard-reauth-project-desc = 프로젝트 재인증 중:
+platform-wizard-wrong-account-hint = "Google 계정 연결"을 다시 클릭하여 올바른 계정으로 로그인하세요.
 platform-add-project-existing = 기존 프로젝트 사용
 platform-add-project-new = 새 프로젝트 생성
 platform-wizard-confirm-title = 세부 정보 확인

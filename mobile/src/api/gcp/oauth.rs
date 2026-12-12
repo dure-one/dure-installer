@@ -75,6 +75,7 @@ pub struct OAuthResult {
     pub refresh_token: String,
     pub access_token: String,
     pub expires_at: u64,
+    pub email: Option<String>,
 }
 
 /// OAuth handler
@@ -221,10 +222,13 @@ impl OAuthHandler {
 
         let expires_at = chrono::Utc::now().timestamp() as u64 + token_response.expires_in;
 
+        let access_token = token_response.access_token;
+        let email = get_user_info(&access_token).ok().and_then(|u| u.email);
         Ok(OAuthResult {
             refresh_token,
-            access_token: token_response.access_token,
+            access_token,
             expires_at,
+            email,
         })
     }
 }
@@ -523,6 +527,7 @@ pub fn refresh_access_token(
         refresh_token: refresh_token.to_string(), // Keep original refresh token
         access_token: token_response.access_token,
         expires_at,
+        email: None,
     })
 }
 

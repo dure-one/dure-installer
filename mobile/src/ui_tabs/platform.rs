@@ -2293,7 +2293,12 @@ impl PlatformTab {
                     "Opening GCP wizard in re-auth mode for project: {}",
                     project_id
                 );
-                self.add_platform_dialog.open_reauth(project_id);
+                let existing_email = self
+                    .rows
+                    .iter()
+                    .find(|r| r.project_id == project_id)
+                    .and_then(|r| r.email.clone());
+                self.add_platform_dialog.open_reauth(project_id, existing_email);
                 self.wizard_dialog_open = true;
 
                 ui.data_mut(|d| d.remove::<String>(egui::Id::new("platform_action_reauth")));
@@ -2522,9 +2527,28 @@ impl PlatformTab {
                 if let Some(result) = promise.ready() {
                     match result {
                         Ok(oauth_result) => {
+                            let real_email = oauth_result
+                                .email
+                                .clone()
+                                .unwrap_or_else(|| "Connected Account".to_string());
+                            self.add_platform_dialog.connected_email = Some(real_email.clone());
+                            self.add_platform_dialog.oauth_account_mismatch = None;
+                            if self.add_platform_dialog.reauth_mode {
+                                if let Some(ref expected) =
+                                    self.add_platform_dialog.existing_email.clone()
+                                {
+                                    if !expected.is_empty()
+                                        && real_email.to_lowercase() != expected.to_lowercase()
+                                    {
+                                        self.add_platform_dialog.oauth_account_mismatch =
+                                            Some(format!(
+                                                "Wrong account: signed in as {}, expected {}",
+                                                real_email, expected
+                                            ));
+                                    }
+                                }
+                            }
                             self.add_platform_dialog.oauth_result = Some(oauth_result.clone());
-                            self.add_platform_dialog.connected_email =
-                                Some("Connected Account".to_string());
                             self.add_platform_dialog.oauth_promise = None;
                         }
                         Err(e) => {
@@ -3242,9 +3266,28 @@ impl PlatformTab {
                 match result {
                     Ok(oauth_result) => {
                         let access_token = oauth_result.access_token.clone();
+                        let real_email = oauth_result
+                            .email
+                            .clone()
+                            .unwrap_or_else(|| "Connected Account".to_string());
+                        self.add_platform_dialog.connected_email = Some(real_email.clone());
+                        self.add_platform_dialog.oauth_account_mismatch = None;
+                        if self.add_platform_dialog.reauth_mode {
+                            if let Some(ref expected) =
+                                self.add_platform_dialog.existing_email.clone()
+                            {
+                                if !expected.is_empty()
+                                    && real_email.to_lowercase() != expected.to_lowercase()
+                                {
+                                    self.add_platform_dialog.oauth_account_mismatch =
+                                        Some(format!(
+                                            "Wrong account: signed in as {}, expected {}",
+                                            real_email, expected
+                                        ));
+                                }
+                            }
+                        }
                         self.add_platform_dialog.oauth_result = Some(oauth_result.clone());
-                        self.add_platform_dialog.connected_email =
-                            Some("Connected Account".to_string());
                         self.add_platform_dialog.oauth_promise = None;
                         if self.add_platform_dialog.project_list.is_empty() {
                             if let Some(ref vm) = vm {
@@ -3268,7 +3311,10 @@ impl PlatformTab {
             ctx.data(|d| d.get_temp(wizard_id.with("step")).unwrap_or(0));
 
         let can_next = match current_step {
-            0 => self.add_platform_dialog.connected_email.is_some(),
+            0 => {
+                self.add_platform_dialog.connected_email.is_some()
+                    && self.add_platform_dialog.oauth_account_mismatch.is_none()
+            }
             1 => {
                 if self.add_platform_dialog.reauth_mode {
                     true
@@ -3284,6 +3330,7 @@ impl PlatformTab {
         let target_h = ctx.viewport_rect().height() * 0.8;
         let connected_email = self.add_platform_dialog.connected_email.clone();
         let oauth_waiting = self.add_platform_dialog.oauth_promise.is_some();
+        let account_mismatch = self.add_platform_dialog.oauth_account_mismatch.clone();
 
         // Snapshots for Confirm step (avoid multi-closure mutable capture of dlg)
         let confirm_email = self.add_platform_dialog.connected_email.clone();
@@ -3349,7 +3396,21 @@ impl PlatformTab {
                             ui.add_space(10.0);
                             ui.label(tr!("platform-wizard-oauth-desc"));
                             ui.add_space(15.0);
-                            if let Some(email) = &connected_email {
+                            if let Some(ref mismatch_msg) = account_mismatch {
+                                ui.colored_label(
+                                    theme.color(ColorRole::Error),
+                                    mismatch_msg,
+                                );
+                                ui.add_space(4.0);
+                                ui.label(tr!("platform-wizard-wrong-account-hint"));
+                                ui.add_space(8.0);
+                                if ui
+                                    .add(MaterialButton::filled(tr!("platform-add-oauth-connect")))
+                                    .clicked()
+                                {
+                                    oauth_requested.set(true);
+                                }
+                            } else if let Some(email) = &connected_email {
                                 ui.colored_label(
                                     egui::Color32::from_rgb(76, 175, 80),
                                     format!(" Connected as: {}", email),
@@ -3462,6 +3523,10 @@ impl PlatformTab {
         self.wizard_dialog_open = open;
 
         if oauth_requested.get() {
+            // Reset OAuth state so user can retry with correct account.
+            self.add_platform_dialog.oauth_account_mismatch = None;
+            self.add_platform_dialog.connected_email = None;
+            self.add_platform_dialog.oauth_result = None;
             self.start_add_platform_oauth();
         }
 
@@ -3755,7 +3820,10 @@ impl PlatformTab {
     /// Check if wizard can proceed to next step
     fn can_proceed_wizard(&self) -> bool {
         match self.wizard_current_step {
-            0 => self.add_platform_dialog.connected_email.is_some(), // OAuth connected
+            0 => {
+                self.add_platform_dialog.connected_email.is_some()
+                    && self.add_platform_dialog.oauth_account_mismatch.is_none()
+            } // OAuth connected, correct account
             1 => {
                 // Project selected
                 if self.add_platform_dialog.create_new {
@@ -3828,6 +3896,7 @@ impl PlatformTab {
                         access_token: access_token.clone(),
                         refresh_token: refresh_token.clone(),
                         expires_at: token_expiry as u64,
+                        email: None,
                     };
 
                     AddVmDialog::with_platform_context(
