@@ -312,6 +312,7 @@ impl GcpWizard {
             selected_project_id: project_id,
             state: WizardState::ConnectAccount,
             re_auth_mode: true,
+            show: true,
             ..Default::default()
         }
     }
