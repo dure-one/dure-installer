@@ -993,6 +993,7 @@ platform-wizard-oauth-title = Connect to Google Cloud
 platform-wizard-oauth-desc = Authorize access to your Google Cloud account
 platform-wizard-project-title = Select Project
 platform-wizard-project-desc = Choose an existing project or create a new one
+platform-wizard-reauth-project-desc = Re-authenticating for project:
 platform-add-project-existing = Use Existing Project
 platform-add-project-new = Create New Project
 platform-wizard-confirm-title = Confirm Details

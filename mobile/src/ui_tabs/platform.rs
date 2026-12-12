@@ -2280,10 +2280,8 @@ impl PlatformTab {
                     "Opening GCP wizard in re-auth mode for project: {}",
                     project_id
                 );
-                self.gcp_wizard = Some(GcpWizard::new_reauth(
-                    current_profile.name.clone(),
-                    project_id,
-                ));
+                self.add_platform_dialog.open_reauth(project_id);
+                self.wizard_dialog_open = true;
 
                 ui.data_mut(|d| d.remove::<String>(egui::Id::new("platform_action_reauth")));
             }
@@ -3259,7 +3257,9 @@ impl PlatformTab {
         let can_next = match current_step {
             0 => self.add_platform_dialog.connected_email.is_some(),
             1 => {
-                if self.add_platform_dialog.create_new {
+                if self.add_platform_dialog.reauth_mode {
+                    true
+                } else if self.add_platform_dialog.create_new {
                     !self.add_platform_dialog.new_project_id.is_empty()
                 } else {
                     self.add_platform_dialog.selected_project.is_some()
@@ -3274,7 +3274,9 @@ impl PlatformTab {
 
         // Snapshots for Confirm step (avoid multi-closure mutable capture of dlg)
         let confirm_email = self.add_platform_dialog.connected_email.clone();
-        let confirm_project_text = if self.add_platform_dialog.create_new {
+        let confirm_project_text = if self.add_platform_dialog.reauth_mode {
+            self.add_platform_dialog.existing_project_id.clone()
+        } else if self.add_platform_dialog.create_new {
             format!(
                 "New - {}",
                 if self.add_platform_dialog.new_project_id.is_empty() {
@@ -3352,37 +3354,43 @@ impl PlatformTab {
                         1 => {
                             ui.heading(tr!("platform-wizard-project-title"));
                             ui.add_space(10.0);
-                            ui.label(tr!("platform-wizard-project-desc"));
-                            ui.add_space(15.0);
-                            ui.radio_value(
-                                &mut dlg.create_new,
-                                false,
-                                tr!("platform-add-project-existing"),
-                            );
-                            if !dlg.create_new {
-                                ui.add_space(5.0);
-                                for (idx, (project_id, project_name)) in
-                                    dlg.project_list.iter().enumerate()
-                                {
-                                    ui.radio_value(
-                                        &mut dlg.selected_project,
-                                        Some(idx),
-                                        format!("{} ({})", project_name, project_id),
-                                    );
+                            if dlg.reauth_mode {
+                                ui.label(tr!("platform-wizard-reauth-project-desc"));
+                                ui.add_space(15.0);
+                                ui.strong(&dlg.existing_project_id);
+                            } else {
+                                ui.label(tr!("platform-wizard-project-desc"));
+                                ui.add_space(15.0);
+                                ui.radio_value(
+                                    &mut dlg.create_new,
+                                    false,
+                                    tr!("platform-add-project-existing"),
+                                );
+                                if !dlg.create_new {
+                                    ui.add_space(5.0);
+                                    for (idx, (project_id, project_name)) in
+                                        dlg.project_list.iter().enumerate()
+                                    {
+                                        ui.radio_value(
+                                            &mut dlg.selected_project,
+                                            Some(idx),
+                                            format!("{} ({})", project_name, project_id),
+                                        );
+                                    }
                                 }
-                            }
-                            ui.add_space(10.0);
-                            ui.radio_value(
-                                &mut dlg.create_new,
-                                true,
-                                tr!("platform-add-project-new"),
-                            );
-                            if dlg.create_new {
-                                ui.add_space(5.0);
-                                ui.horizontal(|ui| {
-                                    ui.label(tr!("platform-add-project-id"));
-                                    ui.text_edit_singleline(&mut dlg.new_project_id);
-                                });
+                                ui.add_space(10.0);
+                                ui.radio_value(
+                                    &mut dlg.create_new,
+                                    true,
+                                    tr!("platform-add-project-new"),
+                                );
+                                if dlg.create_new {
+                                    ui.add_space(5.0);
+                                    ui.horizontal(|ui| {
+                                        ui.label(tr!("platform-add-project-id"));
+                                        ui.text_edit_singleline(&mut dlg.new_project_id);
+                                    });
+                                }
                             }
                         }
                         _ => {
@@ -3446,7 +3454,9 @@ impl PlatformTab {
 
         if finish_requested.get() {
             if let Some(oauth_result) = self.add_platform_dialog.oauth_result.clone() {
-                let project_id = if self.add_platform_dialog.create_new {
+                let project_id = if self.add_platform_dialog.reauth_mode {
+                    self.add_platform_dialog.existing_project_id.clone()
+                } else if self.add_platform_dialog.create_new {
                     self.add_platform_dialog.new_project_id.clone()
                 } else {
                     self.add_platform_dialog
