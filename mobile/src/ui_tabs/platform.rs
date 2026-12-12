@@ -1125,9 +1125,11 @@ impl PlatformTab {
                             self.drawer_state.active_tab = tab;
                         }
 
-                        // Force immediate refresh for save operations, debounce for others
-                        let force_refresh = self.add_firewall_dialog.save_in_progress
-                            && (operation == "create" || operation == "delete");
+                        // Force immediate refresh for save/delete operations, debounce for others
+                        let force_refresh = (self.add_firewall_dialog.save_in_progress
+                            && (operation == "create" || operation == "delete"))
+                            || (self.delete_firewall_confirm_dialog.delete_in_progress
+                                && operation == "delete");
 
                         // Refresh firewall data to show updated state
                         if self.firewall_dialog.open
@@ -1150,10 +1152,10 @@ impl PlatformTab {
                             );
                         }
 
-                        // Close add/edit dialog if save was in progress
-                        if self.add_firewall_dialog.save_in_progress
-                            && (operation == "create" || operation == "delete")
-                        {
+                        // Close add/edit dialog only on "create" — keeping it open through the
+                        // edit's intermediate "delete" step ensures save_in_progress stays true
+                        // so force_refresh=true fires on the final "create" event
+                        if self.add_firewall_dialog.save_in_progress && operation == "create" {
                             dure_info!("Closing Add/Edit Firewall Rule dialog after successful {} and immediate list refresh", operation);
                             self.add_firewall_dialog.open = false;
                             self.add_firewall_dialog.save_in_progress = false;
@@ -1176,6 +1178,13 @@ impl PlatformTab {
                                     String,
                                 )>(state_id)
                             });
+                        }
+
+                        // Close delete confirm dialog on successful delete
+                        if self.delete_firewall_confirm_dialog.delete_in_progress
+                            && operation == "delete"
+                        {
+                            self.delete_firewall_confirm_dialog.close();
                         }
 
                         // Close subdialogs
@@ -1419,12 +1428,18 @@ impl PlatformTab {
                         } else if operation == "update_firewall" {
                             self.error_dialog
                                 .open(format!("Failed to update firewall: {}", error));
-                        } else if operation == "create_firewall_rule"
-                            || operation == "delete_firewall_rule"
-                        {
-                            // Show error in dialog, keep it open
+                        } else if operation == "create_firewall_rule" {
                             self.add_firewall_dialog.save_error = Some(error);
                             self.add_firewall_dialog.save_in_progress = false;
+                        } else if operation == "delete_firewall_rule" {
+                            if self.delete_firewall_confirm_dialog.delete_in_progress {
+                                self.delete_firewall_confirm_dialog.delete_error = Some(error);
+                                self.delete_firewall_confirm_dialog.delete_in_progress = false;
+                            } else {
+                                // delete during edit — route to add dialog
+                                self.add_firewall_dialog.save_error = Some(error);
+                                self.add_firewall_dialog.save_in_progress = false;
+                            }
                         } else if operation == "restart_vm" {
                             self.error_dialog
                                 .open(format!("Failed to restart VM: {}", error));

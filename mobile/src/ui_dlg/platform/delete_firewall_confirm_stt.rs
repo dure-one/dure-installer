@@ -4,6 +4,8 @@ pub struct DeleteFirewallConfirmDialog {
     pub rule_name: String,
     pub platform: String,
     pub rule_idx: Option<usize>,
+    pub delete_in_progress: bool,
+    pub delete_error: Option<String>,
 }
 
 pub enum DeleteFirewallConfirmAction {

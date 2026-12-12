@@ -1,6 +1,6 @@
 pub use super::delete_firewall_confirm_stt::*;
 use eframe::egui;
-use egui_material3::{dialog, MaterialButton};
+use egui_material3::{dialog, linear_progress, MaterialButton};
 use std::cell::Cell;
 
 impl DeleteFirewallConfirmDialog {
@@ -12,6 +12,8 @@ impl DeleteFirewallConfirmDialog {
         self.rule_name = rule_name;
         self.platform = platform;
         self.rule_idx = rule_idx;
+        self.delete_in_progress = false;
+        self.delete_error = None;
         self.open = true;
     }
 
@@ -20,6 +22,8 @@ impl DeleteFirewallConfirmDialog {
         self.rule_name.clear();
         self.platform.clear();
         self.rule_idx = None;
+        self.delete_in_progress = false;
+        self.delete_error = None;
     }
 
     /// Show delete firewall confirm dialog, returns action result
@@ -43,20 +47,35 @@ impl DeleteFirewallConfirmDialog {
                 ui.label(format!("Delete firewall rule '{}'?", self.rule_name));
                 ui.add_space(8.0);
                 ui.label("This action cannot be undone.");
-                ui.add_space(16.0);
+                ui.add_space(8.0);
 
-                // Keep custom styled button in content for now
+                if self.delete_in_progress {
+                    ui.horizontal(|ui| {
+                        ui.add(linear_progress());
+                        ui.label("Deleting firewall rule...");
+                    });
+                    ui.add_space(8.0);
+                }
+
+                if let Some(ref error_msg) = self.delete_error {
+                    ui.label(format!("Error: {}", error_msg));
+                    ui.add_space(8.0);
+                }
+
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .add(
                             MaterialButton::filled("Delete")
-                                .text_color(egui::Color32::from_rgb(255, 82, 82)),
+                                .enabled(!self.delete_in_progress),
                         )
                         .clicked()
                     {
                         confirmed.set(true);
                     }
-                    if ui.add(MaterialButton::outlined("Cancel")).clicked() {
+                    if ui
+                        .add(MaterialButton::outlined("Cancel").enabled(!self.delete_in_progress))
+                        .clicked()
+                    {
                         cancelled.set(true);
                     }
                 });
@@ -64,13 +83,13 @@ impl DeleteFirewallConfirmDialog {
             .show(ctx);
 
         if confirmed.get() {
-            let result = DeleteFirewallConfirmAction::Delete {
+            self.delete_in_progress = true;
+            self.delete_error = None;
+            DeleteFirewallConfirmAction::Delete {
                 rule_name: self.rule_name.clone(),
                 platform: self.platform.clone(),
                 rule_idx: self.rule_idx,
-            };
-            self.close();
-            result
+            }
         } else if cancelled.get() || !self.open {
             self.close();
             DeleteFirewallConfirmAction::Cancel

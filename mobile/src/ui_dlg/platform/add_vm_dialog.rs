@@ -1474,6 +1474,7 @@ impl AddVmDialog {
         let firewall_req = FirewallRequest {
             name: FIREWALL_NAME.to_string(),
             description: Some("Dure VM access - allows all traffic".to_string()),
+            network: "global/networks/default".to_string(),
             direction: "INGRESS".to_string(),
             priority: 1000,
             target_tags: vec![FIREWALL_TAG.to_string()],
@@ -1482,6 +1483,7 @@ impl AddVmDialog {
                 ports: None,
             }],
             source_ranges: vec!["0.0.0.0/0".to_string()],
+            dest_ranges: vec![],
         };
 
         client

@@ -3,7 +3,17 @@ use crate::ui_tabs::platform::FirewallRule;
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{dialog, linear_progress, MaterialButton, MaterialInput};
-use std::cell::Cell;
+
+fn validate_protocol_entries(entries: &[String]) -> bool {
+    entries.iter().all(|entry| {
+        let mut parts = entry.splitn(2, ':');
+        parts.next(); // protocol name
+        match parts.next() {
+            Some(port) => !port.trim().is_empty(),
+            None => true, // no colon = protocol-only (e.g., "icmp") — valid
+        }
+    })
+}
 
 impl AddFirewallDialog {
     pub fn new() -> Self {
@@ -25,6 +35,11 @@ impl AddFirewallDialog {
         self.edit_idx = edit_idx;
         self.save_in_progress = false;
         self.save_error = None;
+        self.name_error = false;
+        self.network_error = false;
+        self.direction_error = false;
+        self.allowed_denied_error = false;
+        self.allowed_format_error = false;
         self.open = true;
     }
 
@@ -35,6 +50,10 @@ impl AddFirewallDialog {
         self.edit_idx = None;
         self.save_in_progress = false;
         self.save_error = None;
+        self.name_error = false;
+        self.network_error = false;
+        self.direction_error = false;
+        self.allowed_denied_error = false;
         self.src_ranges_str.clear();
         self.dest_ranges_str.clear();
         self.allowed_str.clear();
@@ -52,14 +71,8 @@ impl AddFirewallDialog {
         }
 
         let is_edit = self.edit_idx.is_some();
-        let confirmed = Cell::new(false);
-        let cancelled = Cell::new(false);
-
-        // Validation error states
-        let name_error = Cell::new(false);
-        let network_error = Cell::new(false);
-        let direction_error = Cell::new(false);
-        let allowed_denied_error = Cell::new(false);
+        let confirmed = std::cell::Cell::new(false);
+        let cancelled = std::cell::Cell::new(false);
 
         let title = if is_edit {
             "Edit Firewall Rule"
@@ -96,26 +109,44 @@ impl AddFirewallDialog {
                     ui.add_space(8.0);
                 }
 
-                ui.add(
-                    MaterialInput::filled(&mut self.form_data.name)
-                        .label("Name (e.g., allow-ssh-from-office)")
-                        .is_error(name_error.get())
-                        .error_text("Name is required"),
-                );
+                if ui
+                    .add(
+                        MaterialInput::filled(&mut self.form_data.name)
+                            .label("Name *")
+                            .helper_text("e.g., allow-ssh-from-office")
+                            .is_error(self.name_error)
+                            .error_text("Name is required"),
+                    )
+                    .changed()
+                {
+                    self.name_error = false;
+                }
 
-                ui.add(
-                    MaterialInput::filled(&mut self.form_data.network)
-                        .label("Network (e.g., default)")
-                        .is_error(network_error.get())
-                        .error_text("Network is required"),
-                );
+                if ui
+                    .add(
+                        MaterialInput::filled(&mut self.form_data.network)
+                            .label("Network *")
+                            .helper_text("e.g., default")
+                            .is_error(self.network_error)
+                            .error_text("Network is required"),
+                    )
+                    .changed()
+                {
+                    self.network_error = false;
+                }
 
-                ui.add(
-                    MaterialInput::filled(&mut self.form_data.direction)
-                        .label("Direction (INGRESS or EGRESS)")
-                        .is_error(direction_error.get())
-                        .error_text("Must be INGRESS or EGRESS"),
-                );
+                if ui
+                    .add(
+                        MaterialInput::filled(&mut self.form_data.direction)
+                            .label("Direction *")
+                            .helper_text("INGRESS or EGRESS")
+                            .is_error(self.direction_error)
+                            .error_text("Must be INGRESS or EGRESS"),
+                    )
+                    .changed()
+                {
+                    self.direction_error = false;
+                }
 
                 ui.add(
                     MaterialInput::filled(&mut self.priority_str)
@@ -132,18 +163,38 @@ impl AddFirewallDialog {
                         .label("Destination Ranges (e.g., 0.0.0.0/0)"),
                 );
 
-                ui.add(
-                    MaterialInput::filled(&mut self.allowed_str)
-                        .label("Allowed Protocols (e.g., tcp:22, tcp:80, tcp:443, icmp)")
-                        .is_error(allowed_denied_error.get())
-                        .error_text("Either allowed or denied rules required"),
-                );
+                let allowed_has_error = self.allowed_denied_error || self.allowed_format_error;
+                let allowed_error_msg = if self.allowed_format_error {
+                    "Invalid format: use protocol or protocol:port (e.g. tcp:22, icmp)"
+                } else {
+                    "Either allowed or denied rules required"
+                };
+                if ui
+                    .add(
+                        MaterialInput::filled(&mut self.allowed_str)
+                            .label("Allowed Protocols *")
+                            .helper_text("e.g., tcp:22, tcp:80, tcp:443, icmp")
+                            .is_error(allowed_has_error)
+                            .error_text(allowed_error_msg),
+                    )
+                    .changed()
+                {
+                    self.allowed_denied_error = false;
+                    self.allowed_format_error = false;
+                }
 
-                ui.add(
-                    MaterialInput::filled(&mut self.denied_str)
-                        .label("Denied Protocols (e.g., tcp:23 - optional)")
-                        .is_error(allowed_denied_error.get()),
-                );
+                if ui
+                    .add(
+                        MaterialInput::filled(&mut self.denied_str)
+                            .label("Denied Protocols")
+                            .helper_text("e.g., tcp:23 — optional")
+                            .is_error(self.allowed_denied_error || self.allowed_format_error),
+                    )
+                    .changed()
+                {
+                    self.allowed_denied_error = false;
+                    self.allowed_format_error = false;
+                }
 
                 ui.add(
                     MaterialInput::filled(&mut self.src_tags_str)
@@ -228,7 +279,7 @@ impl AddFirewallDialog {
                             .filter(|s| !s.is_empty())
                             .collect();
 
-                        // Validate
+                        // Validate — write to struct so errors persist next frame
                         let name_valid = !self.form_data.name.trim().is_empty();
                         let network_valid = !self.form_data.network.trim().is_empty();
                         let direction_valid = self.form_data.direction == "INGRESS"
@@ -236,12 +287,22 @@ impl AddFirewallDialog {
                         let allowed_denied_valid = !self.form_data.allowed.is_empty()
                             || !self.form_data.denied.is_empty();
 
-                        name_error.set(!name_valid);
-                        network_error.set(!network_valid);
-                        direction_error.set(!direction_valid);
-                        allowed_denied_error.set(!allowed_denied_valid);
+                        let proto_format_valid =
+                            validate_protocol_entries(&self.form_data.allowed)
+                                && validate_protocol_entries(&self.form_data.denied);
 
-                        if name_valid && network_valid && direction_valid && allowed_denied_valid {
+                        self.name_error = !name_valid;
+                        self.network_error = !network_valid;
+                        self.direction_error = !direction_valid;
+                        self.allowed_denied_error = !allowed_denied_valid;
+                        self.allowed_format_error = !proto_format_valid;
+
+                        if name_valid
+                            && network_valid
+                            && direction_valid
+                            && allowed_denied_valid
+                            && proto_format_valid
+                        {
                             confirmed.set(true);
                         }
                     }
@@ -276,6 +337,53 @@ impl AddFirewallDialog {
 mod tests {
     use super::*;
     use crate::ui_tabs::platform::FirewallRule;
+
+    fn strs(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_empty_slice_valid() {
+        assert!(validate_protocol_entries(&[]));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_protocol_only_valid() {
+        assert!(validate_protocol_entries(&strs(&["icmp"])));
+        assert!(validate_protocol_entries(&strs(&["tcp"])));
+        assert!(validate_protocol_entries(&strs(&["udp"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_protocol_port_valid() {
+        assert!(validate_protocol_entries(&strs(&["tcp:22"])));
+        assert!(validate_protocol_entries(&strs(&["udp:53"])));
+        assert!(validate_protocol_entries(&strs(&["tcp:0"])));
+        assert!(validate_protocol_entries(&strs(&["tcp:65535"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_mixed_valid() {
+        assert!(validate_protocol_entries(&strs(&["tcp:22", "udp:53", "icmp"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_empty_port_invalid() {
+        assert!(!validate_protocol_entries(&strs(&["tcp:"])));
+        assert!(!validate_protocol_entries(&strs(&["udp:"])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_whitespace_port_invalid() {
+        assert!(!validate_protocol_entries(&strs(&["tcp: "])));
+        assert!(!validate_protocol_entries(&strs(&["tcp:  "])));
+    }
+
+    #[test]
+    fn test_validate_protocol_entries_one_bad_invalidates_all() {
+        assert!(!validate_protocol_entries(&strs(&["tcp:22", "tcp:"])));
+        assert!(!validate_protocol_entries(&strs(&["icmp", "udp:"])));
+    }
 
     #[test]
     fn test_edit_firewall_fields_populated() {

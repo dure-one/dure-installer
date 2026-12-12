@@ -1598,14 +1598,21 @@ impl PlatformActor {
                     }
                 }
 
+                let network_name = if rule_data.network.is_empty() {
+                    "default".to_string()
+                } else {
+                    rule_data.network.clone()
+                };
                 let firewall_request = crate::api::gcp::compute::FirewallRequest {
                     name: rule_data.name,
-                    description: Some(format!("Created via Dure")),
+                    description: Some("Created via Dure".to_string()),
+                    network: format!("global/networks/{}", network_name),
                     direction: rule_data.direction,
                     priority: rule_data.priority,
                     target_tags: rule_data.target_tags,
                     allowed,
                     source_ranges: rule_data.source_ranges,
+                    dest_ranges: rule_data.dest_ranges,
                 };
 
                 client.create_firewall(&project_id, &firewall_request)?;

@@ -8,6 +8,12 @@ pub struct AddFirewallDialog {
     pub edit_idx: Option<usize>,
     pub save_in_progress: bool,
     pub save_error: Option<String>,
+    // Validation error state — persists across frames so errors show after save attempt
+    pub name_error: bool,
+    pub network_error: bool,
+    pub direction_error: bool,
+    pub allowed_denied_error: bool,
+    pub allowed_format_error: bool,
     // String buffer fields — initialized from form_data on open(), avoids egui persisted state bug
     pub src_ranges_str: String,
     pub dest_ranges_str: String,

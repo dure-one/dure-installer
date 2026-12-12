@@ -138,14 +138,19 @@ pub struct FirewallRequest {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Full or partial network URL, e.g. "global/networks/default"
+    pub network: String,
     #[serde(rename = "direction")]
     pub direction: String, // "INGRESS" or "EGRESS"
     pub priority: u32,
-    #[serde(rename = "targetTags")]
+    #[serde(rename = "targetTags", skip_serializing_if = "Vec::is_empty")]
     pub target_tags: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub allowed: Vec<FirewallAllowed>,
-    #[serde(rename = "sourceRanges")]
+    #[serde(rename = "sourceRanges", skip_serializing_if = "Vec::is_empty")]
     pub source_ranges: Vec<String>,
+    #[serde(rename = "destinationRanges", skip_serializing_if = "Vec::is_empty")]
+    pub dest_ranges: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
