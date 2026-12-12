@@ -1390,6 +1390,19 @@ impl PlatformTab {
                         self.loaded = false;
                         self.error_dialog.close();
                     }
+                    ViewModelEvent::Platform(PlatformEvent::PlatformOAuthUpdated {
+                        platform_name,
+                        connected_email,
+                    }) => {
+                        dure_info!(
+                            " OAuth updated for '{}' ({})",
+                            platform_name,
+                            connected_email
+                        );
+                        // Tokens now saved on disk — safe to reload.
+                        self.loaded = false;
+                        self.error_dialog.close();
+                    }
                     ViewModelEvent::Platform(PlatformEvent::PlatformDeleted {
                         platform_name,
                         vm_count,
@@ -3474,7 +3487,10 @@ impl PlatformTab {
                     vm,
                 );
             }
-            self.loaded = false;
+            // Re-auth: tokens saved async; PlatformOAuthUpdated event drives reload.
+            if !self.add_platform_dialog.reauth_mode {
+                self.loaded = false;
+            }
         }
 
         if !self.wizard_dialog_open {

@@ -2064,6 +2064,7 @@ impl PlatformActor {
                 platform.gcp_oauth_refresh_token = Some(oauth_refresh_token);
                 platform.gcp_oauth_token_expiry = Some(oauth_token_expiry);
                 platform.gcp_connected_email = Some(connected_email);
+                platform.needs_reauth = Some(false);
 
                 // Save config
                 app_config.save(&config_path)?;
