@@ -61,6 +61,7 @@ pub async fn execute_addvm_inner(
             vm_name: vm_name.clone(),
             zone: zone.clone(),
             machine_type: machine_type.clone(),
+            source_image: None,
         })
         .await?;
 
@@ -132,6 +133,7 @@ pub fn execute_addvm_command(
                 vm_name: vm_name.clone(),
                 zone: zone.clone(),
                 machine_type: machine_type.clone(),
+                source_image: None,
             })
             .await?;
 

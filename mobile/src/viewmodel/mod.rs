@@ -398,6 +398,7 @@ impl ViewModel {
         vm_name: String,
         zone: String,
         machine_type: String,
+        source_image: Option<String>,
     ) -> anyhow::Result<()> {
         self.platform_tx
             .send_blocking(platform::PlatformCommand::CreateVM {
@@ -405,6 +406,7 @@ impl ViewModel {
                 vm_name,
                 zone,
                 machine_type,
+                source_image,
             })
             .map_err(|e| anyhow::anyhow!("Send failed: {}", e))
     }

@@ -105,8 +105,9 @@ impl PlatformActor {
                 vm_name,
                 zone,
                 machine_type,
+                source_image,
             } => {
-                self.create_vm(platform_name, vm_name, zone, machine_type)
+                self.create_vm(platform_name, vm_name, zone, machine_type, source_image)
                     .await
             }
             PlatformCommand::DeleteVM {
@@ -662,6 +663,7 @@ impl PlatformActor {
         vm_name: String,
         zone: String,
         _machine_type: String,
+        source_image: Option<String>,
     ) -> anyhow::Result<()> {
         // Start create_vm operation (CUD operation, with history)
         let log_id = self
@@ -704,11 +706,14 @@ impl PlatformActor {
                         crate::api::gcp::serviceusage::COMPUTE_SERVICE,
                     )?;
 
-                    // Create instance request (debian-11 micro instance)
-                    let instance_req = crate::api::gcp::compute::InstanceRequest::debian_micro(
+                    // Create instance request with selected image (default debian-12)
+                    let mut instance_req = crate::api::gcp::compute::InstanceRequest::debian_micro(
                         vm_name_clone.clone(),
                         zone.clone(),
                     );
+                    if let Some(img) = source_image {
+                        instance_req.disks[0].initialize_params.source_image = img;
+                    }
 
                     let operation = client.create_instance(&project_id, &zone, &instance_req)?;
 

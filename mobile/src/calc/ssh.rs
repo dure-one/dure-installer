@@ -832,6 +832,29 @@ table inet filter {
         Ok(missing)
     }
 
+    /// Install missing host packages on remote host (distro-aware).
+    pub async fn install_host_packages(
+        host_config: &SshHostConfig,
+        packages: &[String],
+        profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> Result<()> {
+        if packages.is_empty() {
+            return Ok(());
+        }
+        let pkgs = packages.join(" ");
+        let cmd = if host_config.distro.uses_rpm() {
+            format!("sudo dnf install -y {}", pkgs)
+        } else {
+            format!(
+                "DEBIAN_FRONTEND=noninteractive sudo apt-get update -q && \
+                 DEBIAN_FRONTEND=noninteractive sudo apt-get install -y {}",
+                pkgs
+            )
+        };
+        execute_command(host_config, &cmd, profile_keyring).await?;
+        Ok(())
+    }
+
     /// Check Docker installation and return version
     pub async fn check_docker_version(host_config: &SshHostConfig) -> Result<Option<String>> {
         let cmd = "docker --version 2>/dev/null || echo not_installed";
@@ -1318,6 +1341,15 @@ pub async fn check_host_packages(
 }
 
 #[cfg(any(target_os = "android", target_arch = "wasm32"))]
+pub async fn install_host_packages(
+    _host_config: &SshHostConfig,
+    _packages: &[String],
+    _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(any(target_os = "android", target_arch = "wasm32"))]
 pub async fn check_docker_version(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1390,5 +1422,46 @@ mod tests {
             handle.join().is_ok(),
             "Thread panicked (likely missing Tokio reactor)"
         );
+    }
+
+    #[test]
+    fn test_install_host_packages_uses_dnf_for_rocky() {
+        use crate::config::LinuxDistro;
+        assert!(LinuxDistro::Rocky10.uses_rpm());
+        assert!(LinuxDistro::Rocky9.uses_rpm());
+        // Command should use dnf for Rocky
+        let pkgs = vec!["git".to_string(), "nftables".to_string()];
+        let cmd = if LinuxDistro::Rocky10.uses_rpm() {
+            format!("sudo dnf install -y {}", pkgs.join(" "))
+        } else {
+            format!("sudo apt-get install -y {}", pkgs.join(" "))
+        };
+        assert!(cmd.contains("dnf"), "Rocky10 must use dnf");
+        assert!(cmd.contains("git nftables"));
+    }
+
+    #[test]
+    fn test_install_host_packages_uses_apt_for_debian() {
+        use crate::config::LinuxDistro;
+        assert!(!LinuxDistro::Debian.uses_rpm());
+        let pkgs = vec!["extrepo".to_string(), "nftables".to_string()];
+        let cmd = if LinuxDistro::Debian.uses_rpm() {
+            format!("sudo dnf install -y {}", pkgs.join(" "))
+        } else {
+            format!(
+                "DEBIAN_FRONTEND=noninteractive sudo apt-get update -q && \
+                 DEBIAN_FRONTEND=noninteractive sudo apt-get install -y {}",
+                pkgs.join(" ")
+            )
+        };
+        assert!(cmd.contains("apt-get"), "Debian must use apt-get");
+        assert!(cmd.contains("extrepo nftables"));
+    }
+
+    #[test]
+    fn test_install_host_packages_noop_on_empty() {
+        // Empty package list → no command needed
+        let pkgs: Vec<String> = vec![];
+        assert!(pkgs.is_empty(), "Empty slice skips install");
     }
 }

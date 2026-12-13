@@ -484,17 +484,8 @@ impl SshActor {
             SshCommand::CheckHost { host, profile_kdbx } => {
                 self.handle_check_host(host, profile_kdbx).await
             }
-            SshCommand::InstallHost {
-                host,
-                profile_kdbx: _,
-            } => {
-                self.send_event(SshEvent::HostInstallCompleted {
-                    host: host.clone(),
-                    success: false,
-                    error: Some("Not implemented".to_string()),
-                })
-                .await;
-                Ok(())
+            SshCommand::InstallHost { host, profile_kdbx } => {
+                self.handle_install_host(host, profile_kdbx).await
             }
             SshCommand::CheckDocker { host, profile_kdbx } => {
                 self.handle_check_docker(host, profile_kdbx).await
@@ -2264,6 +2255,143 @@ impl SshActor {
                 Ok(())
             }
         }
+    }
+
+    async fn handle_install_host(
+        &mut self,
+        host: String,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> anyhow::Result<()> {
+        let log_id = self
+            .start_operation("install_host", &host, true)
+            .await
+            .unwrap_or(None);
+        self.log_to_tab(
+            &host,
+            crate::viewmodel::logs::LogLevel::Info,
+            "Installing host packages...",
+        );
+
+        let mut host_config = match self.load_host_config(&host) {
+            Ok(cfg) => cfg,
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("install_host", &host, log_id, &e)
+                    .await;
+                self.send_event(SshEvent::HostInstallCompleted {
+                    host,
+                    success: false,
+                    error: Some(e.to_string()),
+                })
+                .await;
+                return Ok(());
+            }
+        };
+
+        // Auto-detect distro if unknown
+        if host_config.distro == crate::config::LinuxDistro::Unknown {
+            if let Ok(distro) =
+                crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
+            {
+                self.save_host_distro(&host, distro.clone()).await.ok();
+                host_config.distro = distro;
+            }
+        }
+
+        // Find missing packages
+        let missing =
+            match crate::calc::ssh::check_host_packages(&host_config, profile_kdbx.as_ref()).await
+            {
+                Ok(m) => m,
+                Err(e) => {
+                    let _ = self
+                        .end_operation_failed("install_host", &host, log_id, &e)
+                        .await;
+                    self.send_event(SshEvent::HostInstallCompleted {
+                        host,
+                        success: false,
+                        error: Some(e.to_string()),
+                    })
+                    .await;
+                    return Ok(());
+                }
+            };
+
+        if missing.is_empty() {
+            self.log_to_tab(
+                &host,
+                crate::viewmodel::logs::LogLevel::Info,
+                "All packages already installed.",
+            );
+            let _ = self
+                .end_operation_success("install_host", &host, log_id)
+                .await;
+            self.send_event(SshEvent::HostInstallCompleted {
+                host,
+                success: true,
+                error: None,
+            })
+            .await;
+            return Ok(());
+        }
+
+        self.log_to_tab(
+            &host,
+            crate::viewmodel::logs::LogLevel::Info,
+            format!("Installing: {:?}", missing),
+        );
+
+        if let Err(e) = crate::calc::ssh::install_host_packages(
+            &host_config,
+            &missing,
+            profile_kdbx.as_ref(),
+        )
+        .await
+        {
+            let _ = self
+                .end_operation_failed("install_host", &host, log_id, &e)
+                .await;
+            self.send_event(SshEvent::HostInstallCompleted {
+                host,
+                success: false,
+                error: Some(e.to_string()),
+            })
+            .await;
+            return Ok(());
+        }
+
+        // Verify installation
+        let still_missing =
+            crate::calc::ssh::check_host_packages(&host_config, profile_kdbx.as_ref())
+                .await
+                .unwrap_or_default();
+        let success = still_missing.is_empty();
+        let error = if success {
+            None
+        } else {
+            Some(format!("Still missing: {:?}", still_missing))
+        };
+
+        let _ = if success {
+            self.end_operation_success("install_host", &host, log_id)
+                .await
+        } else {
+            self.end_operation_failed(
+                "install_host",
+                &host,
+                log_id,
+                &anyhow::anyhow!("{}", error.as_deref().unwrap_or("")),
+            )
+            .await
+        };
+
+        self.send_event(SshEvent::HostInstallCompleted {
+            host,
+            success,
+            error,
+        })
+        .await;
+        Ok(())
     }
 
     async fn handle_check_docker(
