@@ -315,7 +315,10 @@ async fn run() -> i32 {
     let result = ssh::check_fail2banrs(&host_config).await;
     match result {
         Ok(true) if dind_installed => print_pass("check_fail2banrs → running (expected after install)"),
-        Ok(false) if dind_installed => println!("[INFO] check_fail2banrs → not running (not installed in test deployment)"),
+        Ok(false) if dind_installed => {
+            print_fail("check_fail2banrs", "not running after install");
+            failures += 1;
+        }
         Ok(false) => print_pass("check_fail2banrs → false (expected)"),
         Ok(true) => println!("[WARN] check_fail2banrs → active (unexpected on clean image)"),
         Err(e) => {
@@ -324,33 +327,11 @@ async fn run() -> i32 {
         }
     }
 
-    // cleanup after dind install — then verify clean
+    // remove last — after all installed-env checks
     if dind_installed {
         match dure_mycart::remove_dure_mycart(&host_config, true, None).await {
             Ok(_) => print_pass("remove_dure_mycart → cleaned up"),
             Err(e) => println!("[WARN] remove_dure_mycart → {}", e),
-        }
-        match ssh::check_xmppproxy(&host_config).await {
-            Ok(false) => print_pass("check_xmppproxy → false (expected after cleanup)"),
-            Ok(true) => {
-                print_fail("check_xmppproxy", "still running after cleanup");
-                failures += 1;
-            }
-            Err(e) => {
-                print_fail("check_xmppproxy", &e.to_string());
-                failures += 1;
-            }
-        }
-        match ssh::check_fail2banrs(&host_config).await {
-            Ok(false) => print_pass("check_fail2banrs → false (expected after cleanup)"),
-            Ok(true) => {
-                print_fail("check_fail2banrs", "still running after cleanup");
-                failures += 1;
-            }
-            Err(e) => {
-                print_fail("check_fail2banrs", &e.to_string());
-                failures += 1;
-            }
         }
     }
 

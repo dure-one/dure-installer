@@ -877,17 +877,23 @@ table inet filter {
         Ok((true, all_running, services))
     }
 
-    /// Check if xmppproxy container is running
+    /// Check if xmpp-proxy process is running inside dure-mycart container
     pub async fn check_xmppproxy(host_config: &SshHostConfig) -> Result<bool> {
-        // xmpp-proxy runs as a process inside the dure-mycart container, not as a separate container
-        let cmd = "docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^dure-mycart$' && echo running || echo missing";
+        let cmd = "docker exec dure-mycart /bin/busybox sh -c \
+                   '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q xmpp-proxy' \
+                   2>/dev/null && echo running || echo missing";
         let output = execute_command(host_config, cmd, None).await?;
         Ok(output.trim() == "running")
     }
 
-    /// Check if fail2ban-rs is installed or active
+    /// Check if fail2ban-rs is running (inside dure-mycart container, or as host binary/service)
     pub async fn check_fail2banrs(host_config: &SshHostConfig) -> Result<bool> {
-        let cmd = "command -v fail2ban-rs >/dev/null 2>&1 && echo found || systemctl is-active fail2ban-rs 2>/dev/null || echo missing";
+        let cmd = "docker exec dure-mycart /bin/busybox sh -c \
+                   '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q fail2ban' \
+                   2>/dev/null && echo found \
+                   || command -v fail2ban-rs >/dev/null 2>&1 && echo found \
+                   || systemctl is-active fail2ban-rs 2>/dev/null \
+                   || echo missing";
         let output = execute_command(host_config, cmd, None).await?;
         let t = output.trim();
         Ok(t == "found" || t == "active")

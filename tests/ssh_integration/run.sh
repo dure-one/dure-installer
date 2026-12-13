@@ -8,6 +8,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 KEY_FILE="/tmp/dure_ssh_integration_test_key"
 SKIP_HEAVY="${SKIP_HEAVY_TESTS:-0}"
 DEBUG_LOGS="${DEBUG_LOGS:-0}"
+DISTRO="${DISTRO:-}"  # filter: e.g. DISTRO=dind to run only dind
 OVERALL_PASS=true
 
 for arg in "$@"; do
@@ -69,6 +70,9 @@ run_distro() {
   local distro="$6"     # Debian | Rocky9 | Rocky10
   local privileged="$7" # 1 if root or has sudo
   local test_mode="${8:-os}" # os | dind
+
+  # Skip if DISTRO filter set and doesn't match
+  [ -n "$DISTRO" ] && [ "$DISTRO" != "$name" ] && return
 
   echo ""
   echo "════════════════════════════════════════════════════════"

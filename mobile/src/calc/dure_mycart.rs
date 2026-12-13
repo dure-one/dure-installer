@@ -454,6 +454,32 @@ pub async fn install_dure_with_config(
                     progress.push(output_trimmed.to_string());
                 }
 
+                // Wait for dure-mycart to become healthy (horust finishes launching services)
+                progress.push("Waiting for dure-mycart to be healthy...".to_string());
+                let mut retries = 30u32; // 30 * 2s = 60s
+                let mut became_healthy = false;
+                while retries > 0 {
+                    let check = "docker ps --format '{{.Names}}\t{{.Status}}' 2>/dev/null";
+                    if let Ok(out) = ssh::execute_command(host_config, check, profile_keyring).await {
+                        let healthy = out.lines()
+                            .filter(|l| l.contains("dure-mycart"))
+                            .any(|l| {
+                                let lower = l.to_lowercase();
+                                lower.contains("healthy") && !lower.contains("starting")
+                            });
+                        if healthy {
+                            progress.push(" dure-mycart healthy".to_string());
+                            became_healthy = true;
+                            break;
+                        }
+                    }
+                    smol::Timer::after(std::time::Duration::from_secs(2)).await;
+                    retries -= 1;
+                }
+                if !became_healthy {
+                    progress.push(" dure-mycart not healthy after 60s, continuing anyway".to_string());
+                }
+
                 // Post-install: Initialize dure-mycart and register prosody admins
                 run_post_install_commands(host_config, env_fields, profile_keyring, &mut progress)
                     .await?;
@@ -501,21 +527,25 @@ async fn run_post_install_commands(
     let email = admin_email.unwrap();
     let password = admin_password.unwrap();
 
-    // Wait for containers to be ready (max 30 seconds)
+    // Wait for containers to be healthy (max 60 seconds)
     progress.push("Waiting for containers to be ready...".to_string());
-    let mut retries = 15; // 15 * 2s = 30s
+    let mut retries = 30; // 30 * 2s = 60s
     let mut containers_ready = false;
 
     while retries > 0 {
-        let check_cmd = "cd /srv/dure-mycart/prosody-mycart-stack && docker compose ps --format '{{.State}}' 2>/dev/null";
+        let check_cmd = "cd /srv/dure-mycart/prosody-mycart-stack && docker compose ps --format '{{.Status}}' 2>/dev/null";
         if let Ok(output) = ssh::execute_command(host_config, check_cmd, profile_keyring).await {
-            // Check if all containers are "running"
-            let all_running = output
-                .lines()
-                .filter(|line| !line.trim().is_empty())
-                .all(|line| line.trim().to_lowercase().contains("running"));
+            let trimmed = output.trim();
+            let lower = trimmed.to_lowercase();
+            // All containers up and no health check still in "starting" state
+            let all_up = !trimmed.is_empty()
+                && trimmed.lines().filter(|l| !l.trim().is_empty()).all(|line| {
+                    let l = line.trim().to_lowercase();
+                    l.contains("up") || l.contains("running")
+                })
+                && !lower.contains("starting");
 
-            if all_running && !output.trim().is_empty() {
+            if all_up {
                 containers_ready = true;
                 break;
             }
