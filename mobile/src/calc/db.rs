@@ -40,7 +40,7 @@
 //! Global functions are kept for backward compatibility but should be migrated to
 //! profile-aware versions.
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_info, dure_warn};
 use diesel::prelude::*;
 use std::sync::Mutex;
 
@@ -145,7 +145,7 @@ pub mod postgres {
 #[cfg(not(feature = "postgres"))]
 pub mod sqlite {
     use super::*;
-    use diesel::prelude::*;
+    
 
     pub fn establish_connection() -> SqliteConnection {
         #[cfg(target_family = "wasm")]
@@ -175,8 +175,8 @@ pub mod sqlite {
             // Ensure parent directory exists before connecting
             if let Some(parent) = std::path::Path::new(&url).parent() {
                 // Only create directory if path has a real parent (not empty/current dir)
-                if !parent.as_os_str().is_empty() && parent != std::path::Path::new(".") {
-                    if !parent.exists() {
+                if !parent.as_os_str().is_empty() && parent != std::path::Path::new(".")
+                    && !parent.exists() {
                         dure_warn!(
                             "Database parent directory doesn't exist: {}",
                             parent.display()
@@ -190,7 +190,6 @@ pub mod sqlite {
                             )
                         });
                     }
-                }
             }
 
             let mut conn = SqliteConnection::establish(&url)

@@ -10,12 +10,12 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{
-    radio_list_tile, select, ListItem, MaterialButton, MaterialList, SelectVariant, VisualDensity,
+    radio_list_tile, select, MaterialButton, SelectVariant,
 };
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
 
-use crate::api::cloudflare::oauth::{CloudflareOAuthHandler, OAuthResult};
+use crate::api::cloudflare::oauth::OAuthResult;
 use crate::calc::profile::ProfileContext;
 
 /// DNS setup mode: proxied CDN or bare host with full XMPP suite
@@ -340,7 +340,7 @@ impl DnsWizard {
     }
 
     /// Render wizard UI
-    pub fn ui(&mut self, ui: &mut egui::Ui, profile: &ProfileContext) {
+    pub fn ui(&mut self, ui: &mut egui::Ui, _profile: &ProfileContext) {
         ui.vertical(|ui| {
             ui.add_space(4.0);
             // Progress indicator (always visible at top)
@@ -667,8 +667,7 @@ impl DnsWizard {
             if ui
                 .add(MaterialButton::filled(&tr!("dns-wizard-button-search")).small())
                 .clicked()
-            {
-                if !self.search_query.is_empty() {
+                && !self.search_query.is_empty() {
                     let url = format!(
                         "https://dash.cloudflare.com/{}/domains/registrations/purchase?query={}",
                         self.cloudflare_account_id,
@@ -681,7 +680,6 @@ impl DnsWizard {
                         self.progress_log.push(tr!("dns-wizard-opened-dashboard"));
                     }
                 }
-            }
         });
 
         ui.add_space(8.0);

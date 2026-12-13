@@ -3,7 +3,7 @@
 //! Provides SSL certificate management using acme.sh with SQLite-based storage
 //! for certificate results and renewal tracking.
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_info};
 use anyhow::{Context, Result};
 use chrono::{TimeZone, Utc};
 use serde::{Deserialize, Serialize};

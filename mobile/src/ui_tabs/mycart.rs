@@ -3,11 +3,10 @@
 use crate::storage::models::opslog::{NewOperationLog, OperationStatus};
 use crate::ui_dlg::mycart::AddMycartDialog;
 use crate::ui_dlg::mycart_crontab::{CrontabAction, CrontabDialog};
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_error, dure_info};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{data_table, dialog, MaterialButton};
-use std::cell::Cell;
+use egui_material3::{data_table, MaterialButton};
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::calc::{mycart, profile::ProfileContext};
@@ -22,7 +21,9 @@ const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Default)]
 pub enum OperationState {
+    #[default]
     Idle,
     InProgress {
         operation: String,
@@ -39,11 +40,6 @@ pub enum OperationState {
     },
 }
 
-impl Default for OperationState {
-    fn default() -> Self {
-        Self::Idle
-    }
-}
 
 /// Mycart row for data table
 #[derive(Clone, Debug)]
@@ -252,7 +248,7 @@ fn render_drawer_for_row(
         ui.data_mut(|d| d.get_persisted(drawer_id).unwrap_or(DrawerTab::Status));
 
     let mut tab_switch: Option<DrawerTab> = None;
-    let mut drawer_action: Option<mycart_drawer::DrawerAction> = None;
+    let drawer_action: Option<mycart_drawer::DrawerAction> = None;
 
     mycart_drawer::render_drawer(
         ui,
@@ -317,6 +313,7 @@ fn render_drawer_for_row(
 
 /// Mycart tab state
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[derive(Default)]
 pub struct MycartTab {
     #[cfg_attr(feature = "serde", serde(skip))]
     rows: Vec<MycartRow>,
@@ -336,18 +333,6 @@ pub struct MycartTab {
     crontab_dialog: Option<CrontabDialog>,
 }
 
-impl Default for MycartTab {
-    fn default() -> Self {
-        Self {
-            rows: Vec::new(),
-            loaded: false,
-            load_error: None,
-            config_path: None,
-            add_dialog: None,
-            crontab_dialog: None,
-        }
-    }
-}
 
 impl MycartTab {
     pub fn open_add_for_host(
@@ -428,7 +413,7 @@ impl MycartTab {
             current_profile,
             ui,
             table_height,
-            vm.as_deref_mut(),
+            vm,
             current_profile_kdbx,
         );
 
@@ -675,7 +660,7 @@ impl MycartTab {
                                 let ssh_display = ssh_host
                                     .as_ref()
                                     .map(|h| {
-                                        let host_part = h.host.split('@').last().unwrap_or(&h.host);
+                                        let host_part = h.host.split('@').next_back().unwrap_or(&h.host);
                                         format!("{}:{}", host_part, h.port)
                                     })
                                     .unwrap_or_else(|| "—".to_string());
@@ -1231,7 +1216,7 @@ impl MycartTab {
 
     fn handle_action(
         &mut self,
-        current_profile: &Option<ProfileContext>,
+        _current_profile: &Option<ProfileContext>,
         action: MycartAction,
         vm: Option<&mut crate::viewmodel::ViewModel>,
         current_profile_kdbx: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,

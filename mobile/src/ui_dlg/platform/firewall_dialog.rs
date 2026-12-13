@@ -1,6 +1,5 @@
 pub use super::firewall_dialog_stt::*;
 use crate::ui_tabs::platform::FirewallRule;
-use crate::viewmodel::platform::FullFirewallRule;
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{dialog, list::ListItem, list::MaterialList, MaterialButton};

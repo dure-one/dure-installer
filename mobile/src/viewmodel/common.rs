@@ -1,7 +1,6 @@
 //! Common types shared across ViewModel and actors
 
 use crate::viewmodel::{dns, logs, mycart, platform, ssh};
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
 
 /// Unified event type from all actors
 #[derive(Clone, Debug)]

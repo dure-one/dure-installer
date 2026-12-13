@@ -10,7 +10,7 @@
 //! - key.kdbx - KeePass database (password protected)
 //! - dure.db - SQLite database
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::dure_info;
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::PathBuf;

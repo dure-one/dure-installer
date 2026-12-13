@@ -8,7 +8,7 @@ pub fn log_to_actor(
     level: crate::viewmodel::logs::LogLevel,
     message: String,
 ) {
-    let id_str = host_id.as_ref().map(|s| s.as_str()).unwrap_or("<context>");
+    let id_str = host_id.as_deref().unwrap_or("<context>");
     log::trace!(
         "[LOG_ROUTE] Routing log to actor - host_id='{}', level={:?}, msg='{}'",
         id_str,

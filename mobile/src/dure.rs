@@ -16,7 +16,6 @@ use crate::viewmodel::ViewModel;
 
 // Desktop-only imports
 use eframe::egui;
-use eframe::egui::Color32;
 use egui::pos2;
 use egui_i18n::tr;
 // Theme loading is done in main.rs, not here
@@ -586,7 +585,7 @@ impl DureApp {
 
                     // Add "Delete Profile 'name'" button (only when a profile is selected)
                     if let Some(ref profile) = self.current_profile {
-                        let delete_text = format!("{}", tr!("delete-profile"));
+                        let delete_text = tr!("delete-profile").to_string();
                         if ui
                             .add(egui_material3::MaterialButton::outlined(delete_text).small())
                             .clicked()

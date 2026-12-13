@@ -25,7 +25,7 @@ pub fn execute_key_list(profile: &ProfileContext, password: Option<String>) -> R
 
     println!("Keys ({} total):", keys.len());
     println!();
-    println!("{:<30} {:<30} {}", "Domain", "Username", "Created");
+    println!("{:<30} {:<30} Created", "Domain", "Username");
     println!("{:-<70}", "");
 
     for key in &keys {

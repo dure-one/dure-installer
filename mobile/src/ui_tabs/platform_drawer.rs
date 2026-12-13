@@ -58,7 +58,7 @@ fn render_status_tab(
         let count_display = format_project_count_display(row.total_project_count);
         StatusLine::new(
             &tr!("platform-drawer-status-email"),
-            &format!("{} ({})", email, count_display),
+            format!("{} ({})", email, count_display),
         )
         .show(ui);
     } else {

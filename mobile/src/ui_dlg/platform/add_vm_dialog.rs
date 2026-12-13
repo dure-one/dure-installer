@@ -40,7 +40,7 @@
 //! }
 //! ```
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{
@@ -48,14 +48,13 @@ use egui_material3::{
 };
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
-use std::cell::Cell;
 
 use crate::api::gcp::compute::{Image, InstanceRequest, Metadata, MetadataItem};
 use crate::api::gcp::oauth::OAuthResult;
 use crate::api::gcp::GcpRestClient;
 use crate::calc::gcp::{get_common_machine_types, Instance, MachineType, Region};
 use crate::calc::keyring;
-use crate::config::{AppConfig, CloudPlatformConfig};
+use crate::config::AppConfig;
 
 #[cfg(not(target_arch = "wasm32"))]
 use base64::Engine;
@@ -63,16 +62,13 @@ use base64::Engine;
 /// External IP option for VM creation
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Default)]
 enum IpOption {
+    #[default]
     Ephemeral,
     Reserved(usize), // Index into available_reserved_ips
 }
 
-impl Default for IpOption {
-    fn default() -> Self {
-        IpOption::Ephemeral
-    }
-}
 
 /// Add VM dialog state machine
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -913,9 +909,7 @@ impl AddVmDialog {
 
                         // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
                         let region = self
-                            .selected_zone
-                            .rsplitn(2, '-')
-                            .nth(1)
+                            .selected_zone.rsplit_once('-').map(|x| x.0)
                             .unwrap_or(&self.selected_zone)
                             .to_string();
 

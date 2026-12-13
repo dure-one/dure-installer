@@ -8,8 +8,10 @@ use crate::ui_components::drawer::DrawerTabTrait;
 
 /// Active tab in the Mycart drawer (6 tabs: status + logs + ops + 3 service logs)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default)]
 pub enum DrawerTab {
     /// Status tab - Mycart statistics (orders, products, messages, seller info)
+    #[default]
     Status,
     /// Logs tab - Dure installer stdout logs filtered by site (like platform)
     Logs,
@@ -87,11 +89,6 @@ impl DrawerTabTrait for DrawerTab {
     }
 }
 
-impl Default for DrawerTab {
-    fn default() -> Self {
-        DrawerTab::Status
-    }
-}
 
 /// Drawer state for Mycart tab
 #[derive(Debug, Clone)]

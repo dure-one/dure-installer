@@ -25,7 +25,7 @@
 //! - KPKey: `~/.config/dure/id_ed25519`
 //! - KPPubKey: `~/.config/dure/id_ed25519.pub`
 
-use crate::{dure_debug, dure_error, dure_info};
+use crate::{dure_error, dure_info};
 use anyhow::{Context, Result};
 use keepass::{
     db::{Entry, Group, Value},
@@ -469,9 +469,9 @@ fn get_config_dir() -> Result<PathBuf> {
 ///
 /// Keys live in the profile directory only; falling back to the legacy global
 /// `~/.config/dure_installer/{key.kdbx,id_ed25519}` would silently re-create them.
-pub fn require_profile_keyring<'a>(
-    handle: Option<&'a Arc<DatabaseHandle>>,
-) -> Result<&'a Arc<DatabaseHandle>> {
+pub fn require_profile_keyring(
+    handle: Option<&Arc<DatabaseHandle>>,
+) -> Result<&Arc<DatabaseHandle>> {
     handle.ok_or_else(|| anyhow::anyhow!("No profile keyring is open; open a profile first"))
 }
 

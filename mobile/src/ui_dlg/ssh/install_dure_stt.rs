@@ -9,21 +9,20 @@ use serde::{Deserialize, Serialize};
 
 /// ACME provider selection
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Default)]
 pub enum AcmeProvider {
+    #[default]
     LetsEncrypt,
     GoogleTrustServices,
 }
 
-impl Default for AcmeProvider {
-    fn default() -> Self {
-        Self::LetsEncrypt
-    }
-}
 
 /// Installation step in the wizard flow
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Default)]
 pub enum InstallStep {
     /// Step 1: Select version and load .env.example
+    #[default]
     VersionSelect,
     /// Step 2: Edit configuration (form or editor)
     ConfigEdit,
@@ -35,11 +34,6 @@ pub enum InstallStep {
     Error(String),
 }
 
-impl Default for InstallStep {
-    fn default() -> Self {
-        Self::VersionSelect
-    }
-}
 
 /// Install Dure wizard state
 #[derive(Serialize, Deserialize)]

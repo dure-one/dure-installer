@@ -19,8 +19,8 @@ pub fn execute_ssh_list(profile: &ProfileContext) -> Result<()> {
     }
 
     println!(
-        "{:<30} {:<6} {:<14} {}",
-        "Host", "Port", "Auth", "Initialized"
+        "{:<30} {:<6} {:<14} Initialized",
+        "Host", "Port", "Auth"
     );
     println!("{:-<70}", "");
 

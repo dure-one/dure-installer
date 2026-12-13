@@ -1,7 +1,7 @@
 //! ehttp response cache to avoid re-fetching same URLs
 //! This cache persists responses to disk and survives activity recreations
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_info, dure_warn};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;

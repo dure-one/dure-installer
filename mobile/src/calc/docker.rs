@@ -3,8 +3,8 @@
 //! Provides Docker Hub API integration and container lifecycle management
 
 use crate::calc::ssh;
-use crate::config::{DockerContainerConfig, LinuxDistro, SshHostConfig};
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::config::{DockerContainerConfig, SshHostConfig};
+use crate::dure_info;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 

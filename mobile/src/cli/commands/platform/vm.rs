@@ -6,7 +6,6 @@ use crate::cli::commands::platform::runner::PlatformCliRunner;
 use crate::config::{AppConfig, CloudPlatformConfig};
 use crate::viewmodel::platform::{PlatformCommand, PlatformEvent};
 use anyhow::{anyhow, Result};
-use std::path::PathBuf;
 
 /// Select VM from platform (auto-select if one, error if none)
 pub fn select_vm(

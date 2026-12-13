@@ -583,18 +583,18 @@ impl PlatformActor {
                     let zone = instance
                         .zone
                         .split('/')
-                        .last()
+                        .next_back()
                         .unwrap_or(&instance.zone)
                         .to_string();
 
                     // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
-                    let region = zone.rsplitn(2, '-').nth(1).unwrap_or(&zone).to_string();
+                    let region = zone.rsplit_once('-').map(|x| x.0).unwrap_or(&zone).to_string();
 
                     // Extract machine type from full URL
                     let machine_type = instance
                         .machine_type
                         .split('/')
-                        .last()
+                        .next_back()
                         .unwrap_or(&instance.machine_type)
                         .to_string();
 
@@ -657,7 +657,7 @@ impl PlatformActor {
         platform_name: String,
         vm_name: String,
         zone: String,
-        machine_type: String,
+        _machine_type: String,
     ) -> anyhow::Result<()> {
         // Start create_vm operation (CUD operation, with history)
         let log_id = self
@@ -709,7 +709,7 @@ impl PlatformActor {
                     let operation = client.create_instance(&project_id, &zone, &instance_req)?;
 
                     // Wait for operation to complete
-                    let op_name = operation.name.split('/').last().unwrap_or(&operation.name);
+                    let op_name = operation.name.split('/').next_back().unwrap_or(&operation.name);
                     client.wait_for_operation(&project_id, &zone, op_name, 120)?;
 
                     // Get instance details to fetch external IP
@@ -797,7 +797,7 @@ impl PlatformActor {
                     client.delete_instance(&project_id_clone, &zone, &vm_name_clone, force)?;
 
                 // Wait for deletion to complete
-                let op_name = operation.name.split('/').last().unwrap_or(&operation.name);
+                let op_name = operation.name.split('/').next_back().unwrap_or(&operation.name);
                 client.wait_for_operation(&project_id_clone, &zone, op_name, 120)?;
 
                 // Release static IP AFTER VM deletion is confirmed complete.
@@ -886,7 +886,7 @@ impl PlatformActor {
                 let operation = client.reset_instance(&project_id, &zone, &vm_name_clone)?;
 
                 // Wait for reset to complete
-                let op_name = operation.name.split('/').last().unwrap_or(&operation.name);
+                let op_name = operation.name.split('/').next_back().unwrap_or(&operation.name);
                 client.wait_for_operation(&project_id, &zone, op_name, 120)?;
                 Ok(())
             }
@@ -931,7 +931,7 @@ impl PlatformActor {
             Self::get_valid_access_token_from_config(&platform_name, profile_config_path).await?;
 
         // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
-        let region = zone.rsplitn(2, '-').nth(1).unwrap_or(&zone).to_string();
+        let region = zone.rsplit_once('-').map(|x| x.0).unwrap_or(&zone).to_string();
 
         // Check if IP is static
         let (has_static_ip, ip_address, ip_name) = runtime::unblock({
@@ -1128,7 +1128,7 @@ impl PlatformActor {
     fn extract_network_name(network_url: &Option<String>) -> String {
         network_url
             .as_ref()
-            .and_then(|url| url.split('/').last())
+            .and_then(|url| url.split('/').next_back())
             .unwrap_or("default")
             .to_string()
     }
@@ -1142,7 +1142,7 @@ impl PlatformActor {
             .await;
 
         // Get current IP
-        let current_ip = runtime::unblock(|| crate::api::gcp::get_current_ip()).await?;
+        let current_ip = runtime::unblock(crate::api::gcp::get_current_ip).await?;
 
         self.send_progress("fetch_firewall_rules", 0.5, "Fetching firewall rules...")
             .await;
@@ -1187,7 +1187,7 @@ impl PlatformActor {
                             (proto == "tcp"
                                 && a.ports
                                     .as_ref()
-                                    .map_or(false, |ports| ports.iter().any(|p| p == "22")))
+                                    .is_some_and(|ports| ports.iter().any(|p| p == "22")))
                                 || proto == "all"
                         });
 
@@ -1239,7 +1239,7 @@ impl PlatformActor {
         platform_name: String,
     ) -> anyhow::Result<()> {
         // Get current IP
-        let current_ip = runtime::unblock(|| crate::api::gcp::get_current_ip()).await?;
+        let current_ip = runtime::unblock(crate::api::gcp::get_current_ip).await?;
 
         // Get valid access token from profile config
         let (access_token, _) =
@@ -2613,7 +2613,7 @@ impl PlatformActor {
                         .and_then(|ac| ac.nat_ip.clone());
 
                     // Extract zone from full zone path (e.g., "zones/us-central1-a" -> "us-central1-a")
-                    let zone = vm.zone.split('/').last().map(|s| s.to_string());
+                    let zone = vm.zone.split('/').next_back().map(|s| s.to_string());
 
                     VmStatus {
                         exists: true,
@@ -2731,7 +2731,7 @@ impl PlatformActor {
     async fn test_ssh_connection(
         &self,
         platform: &crate::config::CloudPlatformConfig,
-        profile_config_path: &std::path::Path,
+        _profile_config_path: &std::path::Path,
         profile_kdbx: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) -> super::SshStatus {
         use super::SshStatus;

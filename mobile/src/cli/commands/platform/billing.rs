@@ -6,7 +6,6 @@ use crate::cli::commands::platform::runner::PlatformCliRunner;
 use crate::config::AppConfig;
 use crate::viewmodel::platform::{PlatformCommand, PlatformEvent};
 use anyhow::{anyhow, Result};
-use std::path::PathBuf;
 
 /// Execute billing command (inner function for testing)
 #[cfg(test)]
@@ -92,7 +91,7 @@ pub fn execute_billing_command(profile: &ProfileContext, name: String) -> Result
         if let PlatformEvent::BillingFetched { records, .. } = event {
             println!("\nBilling Summary (Last 3 Months):");
             println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-            println!("{:<12} {}", "Month", "Cost (USD)");
+            println!("{:<12} Cost (USD)", "Month");
             println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
             let mut total = 0.0;

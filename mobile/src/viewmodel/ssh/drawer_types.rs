@@ -7,8 +7,10 @@ use std::collections::HashMap;
 
 /// Active tab in the SSH drawer
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default)]
 pub enum DrawerTab {
     /// Status tab - SSH connection state, Docker/Dure install status
+    #[default]
     Status,
     /// Logs tab - stdout logs filtered by SSH host
     Logs,
@@ -86,11 +88,6 @@ impl DrawerTabTrait for DrawerTab {
     }
 }
 
-impl Default for DrawerTab {
-    fn default() -> Self {
-        DrawerTab::Status
-    }
-}
 
 /// Host system information
 #[derive(Debug, Clone, Default)]
@@ -106,19 +103,12 @@ pub struct HostInfo {
 
 /// Docker status
 #[derive(Debug, Clone)]
+#[derive(Default)]
 pub struct DockerStatus {
     pub installed: bool,
     pub version: Option<String>,
 }
 
-impl Default for DockerStatus {
-    fn default() -> Self {
-        Self {
-            installed: false,
-            version: None,
-        }
-    }
-}
 
 /// Docker container information
 #[derive(Debug, Clone)]
@@ -131,21 +121,13 @@ pub struct ContainerInfo {
 
 /// Dure WSS status
 #[derive(Debug, Clone)]
+#[derive(Default)]
 pub struct DureStatus {
     pub installed: bool,
     pub version: Option<String>,
     pub running: bool,
 }
 
-impl Default for DureStatus {
-    fn default() -> Self {
-        Self {
-            installed: false,
-            version: None,
-            running: false,
-        }
-    }
-}
 
 /// Commands for drawer operations
 #[derive(Debug, Clone)]

@@ -1,6 +1,6 @@
 //! SSH actor implementation
 
-use super::{DockerContainer, SshCommand, SshEvent, SshHostInfo};
+use super::{SshCommand, SshEvent, SshHostInfo};
 #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
 use crate::calc::docker;
 use crate::calc::profile::ProfileContext;
@@ -1804,7 +1804,7 @@ impl SshActor {
                 )
             }
             SshEvent::Drawer(_) => {
-                format!("Drawer(...)")
+                "Drawer(...)".to_string()
             }
             SshEvent::OperationLogsRetrieved { host, logs } => {
                 format!("OperationLogsRetrieved({}, {} logs)", host, logs.len())
@@ -2372,7 +2372,7 @@ impl SshActor {
         self.log_to_tab(
             &host,
             crate::viewmodel::logs::LogLevel::Info,
-            &format!("Installing Dure {} with {} image...", version, image_tag),
+            format!("Installing Dure {} with {} image...", version, image_tag),
         );
 
         let host_config = match self.load_host_config(&host) {
@@ -2567,7 +2567,7 @@ impl SshActor {
                 self.log_to_tab(
                     &host,
                     crate::viewmodel::logs::LogLevel::Error,
-                    &format!(" Failed to load host config: {}", e),
+                    format!(" Failed to load host config: {}", e),
                 );
                 let _ = self
                     .end_operation_failed("remove_docker", &host, log_id, &e)
@@ -2665,7 +2665,7 @@ impl SshActor {
                 self.log_to_tab(
                     &host,
                     crate::viewmodel::logs::LogLevel::Error,
-                    &format!(" Failed to load host config: {}", e),
+                    format!(" Failed to load host config: {}", e),
                 );
                 let _ = self
                     .end_operation_failed("install_docker", &host, log_id, &e)

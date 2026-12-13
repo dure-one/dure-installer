@@ -178,7 +178,7 @@ pub async fn get_seller_info(
 /// Returns a map of log_name -> log_content
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn get_site_logs(
-    site_address: &str,
+    _site_address: &str,
     host_config: &SshHostConfig,
     profile_keyring: Option<&Arc<DatabaseHandle>>,
 ) -> Result<HashMap<String, String>> {
@@ -656,7 +656,7 @@ pub fn resolve_platform_for_site<'a>(
         platform
             .vms
             .iter()
-            .any(|vm| vm.external_ip.as_ref().map_or(false, |ip| ip == site_host))
+            .any(|vm| vm.external_ip.as_ref().is_some_and(|ip| ip == site_host))
     })
 }
 
@@ -690,7 +690,7 @@ pub fn resolve_ssh_host_for_site<'a>(
         let host_part = host_config
             .host
             .split('@')
-            .last()
+            .next_back()
             .unwrap_or(&host_config.host);
         host_part == site_host || site_host.contains(host_part)
     })

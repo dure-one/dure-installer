@@ -287,7 +287,7 @@ pub fn validate_field(value: &str, rule: &ValidateRule) -> Option<String> {
         ValidateRule::Email => {
             let valid = value
                 .find('@')
-                .map_or(false, |pos| value[pos + 1..].contains('.'));
+                .is_some_and(|pos| value[pos + 1..].contains('.'));
             if valid {
                 None
             } else {

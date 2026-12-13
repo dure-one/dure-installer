@@ -4,7 +4,6 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{tabs_primary, tabs_secondary};
 
-use crate::storage::models::opslog::OperationLog;
 use crate::ui_components::drawer::{
     drawer_tab_salt, show_log_body, show_text_body, LogsRenderer, OperationsRenderer, StatusLine,
 };
@@ -78,7 +77,7 @@ fn render_status_tab(
         ),
         None => "Not checked".to_string(),
     };
-    StatusLine::new("IP", &format!("{}, {}", row.host, conn_text)).show(ui);
+    StatusLine::new("IP", format!("{}, {}", row.host, conn_text)).show(ui);
 
     // Check Host
     let host_text = match &row.last_host_check {
@@ -122,7 +121,7 @@ fn render_status_tab(
             tunnel_line = match &row.tunnel_status {
                 crate::viewmodel::ssh::TunnelStatus::Active => tunnel_line,
                 crate::viewmodel::ssh::TunnelStatus::Inactive => tunnel_line.warning(),
-                crate::viewmodel::ssh::TunnelStatus::Error(err) => tunnel_line.error(),
+                crate::viewmodel::ssh::TunnelStatus::Error(_err) => tunnel_line.error(),
             };
             tunnel_line.show(ui);
 

@@ -1,4 +1,4 @@
-use crate::viewmodel::logs::types::{LogBuffer, LogCommand, LogEvent, LogLevel};
+use crate::viewmodel::logs::types::{LogBuffer, LogCommand, LogEvent};
 use crate::viewmodel::ViewModelEvent;
 use smol::channel::{Receiver, Sender};
 use std::collections::HashMap;
@@ -22,7 +22,7 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
                 );
                 let buffer = buffers
                     .entry(host_id.clone())
-                    .or_insert_with(LogBuffer::new);
+                    .or_default();
 
                 // Add timestamp (HH:MM:SS)
                 let now = chrono::Local::now();

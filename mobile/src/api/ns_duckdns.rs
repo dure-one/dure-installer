@@ -6,7 +6,6 @@
 //!
 //! API Documentation: https://www.duckdns.org/spec.jsp
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 

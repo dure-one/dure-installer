@@ -12,7 +12,6 @@ use egui_i18n::tr;
 use egui_material3::datatable::data_table;
 use egui_material3::{badge, dialog, BadgeColor, BadgeSize, MaterialButton};
 use poll_promise::Promise;
-use std::cell::Cell;
 
 use crate::calc::profile::ProfileContext;
 use crate::storage::models::opslog::{NewOperationLog, OperationStatus};
@@ -27,7 +26,9 @@ const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback with timestamps
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Default)]
 pub enum OperationState {
+    #[default]
     Idle,
     InProgress {
         operation: String,
@@ -80,11 +81,6 @@ impl OperationState {
     }
 }
 
-impl Default for OperationState {
-    fn default() -> Self {
-        Self::Idle
-    }
-}
 
 /// DNS tab state
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
@@ -662,8 +658,8 @@ impl DnsTab {
 
                                     ui.horizontal(|ui| {
                                         // Re-Auth button (shown when OAuth refresh fails)
-                                        if row_for_ops.oauth_refresh_failed {
-                                            if ui
+                                        if row_for_ops.oauth_refresh_failed
+                                            && ui
                                                 .add(
                                                     MaterialButton::filled(tr!(
                                                         "platform-button-reauth"
@@ -682,7 +678,6 @@ impl DnsTab {
                                                     )
                                                 });
                                             }
-                                        }
 
                                         // Other operations (disabled when OAuth fails)
                                         ui.add_enabled_ui(
@@ -988,7 +983,7 @@ impl DnsTab {
     fn start_dns_oauth(&mut self, domain: &str) {
         dure_info!(project_id = domain, "Starting DNS OAuth");
 
-        let domain = domain.to_string();
+        let _domain = domain.to_string();
         self.dns_operation_log.push(tr!("dns-oauth-starting"));
 
         let promise = Promise::spawn_thread("dns_oauth", move || {
@@ -1286,7 +1281,7 @@ impl DnsTab {
                     // Attempt token refresh if refresh_token available
                     if let Some(ref refresh_tok) = refresh_token {
                         match refresh_oauth_token_standalone(&domain, refresh_tok, &config_path) {
-                            Ok((new_access, new_expiry, _new_refresh)) => {
+                            Ok((new_access, _new_expiry, _new_refresh)) => {
                                 dure_info!(" Token auto-refreshed, retrying DNS check");
                                 // Update access_token for this check
                                 access_token = Some(new_access);
@@ -1302,7 +1297,7 @@ impl DnsTab {
                                         error: Some(format!("Token refresh failed: {} - please re-authenticate via wizard", e)),
                                         fetched_records: Vec::new(),
                                     },
-                                    vec![format!(" OAuth token expired and refresh failed - please re-add domain via DNS wizard")]
+                                    vec![" OAuth token expired and refresh failed - please re-add domain via DNS wizard".to_string()]
                                 ));
                             }
                         }
@@ -1319,7 +1314,7 @@ impl DnsTab {
                                 error: Some(format!("OAuth token expired {} seconds ago - no refresh token available", expired_ago)),
                                 fetched_records: Vec::new(),
                             },
-                            vec![format!(" OAuth token expired - please re-add domain via DNS wizard to enable auto-refresh")]
+                            vec![" OAuth token expired - please re-add domain via DNS wizard to enable auto-refresh".to_string()]
                         ));
                     }
                 }
@@ -1876,7 +1871,7 @@ impl DnsTab {
                                         )
                                         .map(|log_id| {
                                             crate::storage::models::opslog::set_error_message(
-                                                &mut conn, log_id, &e,
+                                                &mut conn, log_id, e,
                                             )
                                         });
                                 }
@@ -2014,7 +2009,7 @@ impl DnsTab {
                     let platform_name = format!("Platform {} ({})", idx, project_id);
 
                     // Extract zone name from URL if needed (e.g., "zones/us-west1-a" -> "us-west1-a")
-                    let zone = vm.zone.split('/').last().unwrap_or(&vm.zone).to_string();
+                    let zone = vm.zone.split('/').next_back().unwrap_or(&vm.zone).to_string();
 
                     platforms.push(crate::ui_dlg::dns_wizard::PlatformVmInfo {
                         project_id,
@@ -2048,7 +2043,7 @@ impl DnsTab {
         let mut config = AppConfig::load(&config_file.to_path_buf()).unwrap_or_default();
 
         // Check if domain already exists
-        if config.dns_domains.iter().any(|d| &d.domain == domain) {
+        if config.dns_domains.iter().any(|d| d.domain == domain) {
             dure_warn!("Domain {} already in config, skipping", domain);
             return;
         }
@@ -2094,7 +2089,7 @@ impl DnsTab {
         let mut config = AppConfig::load(&profile.config_file).unwrap_or_default();
 
         let original_count = config.dns_domains.len();
-        config.dns_domains.retain(|d| &d.domain != domain);
+        config.dns_domains.retain(|d| d.domain != domain);
 
         if config.dns_domains.len() < original_count {
             if let Err(e) = config.save(&profile.config_file) {
@@ -2244,7 +2239,7 @@ impl DnsTab {
         };
 
         // Update config with check results
-        if let Some(dns_config) = config.dns_domains.iter_mut().find(|d| &d.domain == domain) {
+        if let Some(dns_config) = config.dns_domains.iter_mut().find(|d| d.domain == domain) {
             dns_config.last_ns_check = row.last_ns_check.clone();
             dns_config.last_settings_check = row.last_settings_check.clone();
             dns_config.last_https_check = row.last_https_check.clone();
@@ -2273,7 +2268,7 @@ impl DnsTab {
             row.operation_state = OperationState::start("Rotating OAuth secret");
 
             // Get current access token and account ID
-            let token = match &row.oauth_access_token {
+            let _token = match &row.oauth_access_token {
                 Some(t) => t.clone(),
                 None => {
                     row.operation_state =
@@ -2283,7 +2278,7 @@ impl DnsTab {
                 }
             };
 
-            let account_id = match &row.account_id {
+            let _account_id = match &row.account_id {
                 Some(id) => id.clone(),
                 None => {
                     row.operation_state = row.operation_state.clone().fail("No account ID");
@@ -2293,10 +2288,10 @@ impl DnsTab {
             };
 
             let domain = domain.to_string();
-            let config_path = profile.config_file.clone();
+            let _config_path = profile.config_file.clone();
 
             // Get client ID from environment (same as used in OAuth flow)
-            let client_id = std::env::var("CLOUDFLARE_OAUTH_CLIENT_ID")
+            let _client_id = std::env::var("CLOUDFLARE_OAUTH_CLIENT_ID")
                 .unwrap_or_else(|_| "47d31be581def48e92dbce05745335c3".to_string());
 
             // Note: For PKCE OAuth (no client secret), rotation may not apply

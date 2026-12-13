@@ -187,10 +187,10 @@ impl DeleteVmDialog {
             if let Some(idx) = self.selected {
                 if let Some((name, zone, _)) = self.vm_list.get(idx).cloned() {
                     let release_ip = if self.release_ip {
-                        self.ip_name.as_ref().and_then(|addr_name| {
+                        self.ip_name.as_ref().map(|addr_name| {
                             // Region = zone with trailing "-<letter>" stripped
-                            let region = zone.rsplitn(2, '-').nth(1).unwrap_or(&zone).to_string();
-                            Some((region, addr_name.clone()))
+                            let region = zone.rsplit_once('-').map(|x| x.0).unwrap_or(&zone).to_string();
+                            (region, addr_name.clone())
                         })
                     } else {
                         None

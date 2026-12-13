@@ -314,6 +314,7 @@ pub struct ImageList {
 /// GCP Compute Engine image metadata
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[derive(Default)]
 pub struct Image {
     pub name: String,
     pub description: Option<String>,
@@ -324,19 +325,6 @@ pub struct Image {
     pub deprecated: Option<DeprecatedStatus>,
 }
 
-impl Default for Image {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            description: None,
-            self_link: String::new(),
-            creation_timestamp: String::new(),
-            architecture: None,
-            family: None,
-            deprecated: None,
-        }
-    }
-}
 
 impl Image {
     /// Check if image is deprecated
@@ -768,7 +756,7 @@ impl GcpRestClient {
                 (proto == "tcp"
                     && a.ports
                         .as_ref()
-                        .map_or(false, |ports| ports.iter().any(|p| p == "22")))
+                        .is_some_and(|ports| ports.iter().any(|p| p == "22")))
                     || proto == "all"
             });
 
@@ -835,7 +823,7 @@ impl GcpRestClient {
                 (proto == "tcp"
                     && a.ports
                         .as_ref()
-                        .map_or(false, |ports| ports.iter().any(|p| p == "22")))
+                        .is_some_and(|ports| ports.iter().any(|p| p == "22")))
                     || proto == "all"
             });
 

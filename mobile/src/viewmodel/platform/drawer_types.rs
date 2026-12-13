@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 
 /// Active tab in the platform drawer
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Default)]
 pub enum DrawerTab {
     /// Status tab - current platform state
+    #[default]
     Status,
     /// Logs tab - stdout logs filtered by project
     Logs,
@@ -45,11 +47,6 @@ impl DrawerTab {
     }
 }
 
-impl Default for DrawerTab {
-    fn default() -> Self {
-        DrawerTab::Status
-    }
-}
 
 /// Commands for drawer operations
 #[derive(Debug, Clone)]

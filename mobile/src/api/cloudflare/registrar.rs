@@ -3,7 +3,7 @@
 //! Provides domain registration and nameserver management.
 //! API Documentation: https://developers.cloudflare.com/registrar/registrar-api/
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_error, dure_info};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 

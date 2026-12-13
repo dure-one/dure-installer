@@ -1,8 +1,8 @@
 pub use super::about_stt::*;
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::dure_error;
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, MaterialButton};
+use egui_material3::dialog;
 
 impl DlgAbout {
     pub fn new() -> Self {

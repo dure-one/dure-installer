@@ -276,7 +276,7 @@ pub fn migrate_profile_database(
     if old_wal_path.exists() {
         let new_wal_path = new_db_path.with_extension("db-wal");
         fs::copy(&old_wal_path, &new_wal_path)
-            .with_context(|| format!("Failed to copy WAL file"))?;
+            .with_context(|| "Failed to copy WAL file".to_string())?;
         dure_info!(" Copied WAL file");
     }
 
@@ -284,7 +284,7 @@ pub fn migrate_profile_database(
     if old_shm_path.exists() {
         let new_shm_path = new_db_path.with_extension("db-shm");
         fs::copy(&old_shm_path, &new_shm_path)
-            .with_context(|| format!("Failed to copy SHM file"))?;
+            .with_context(|| "Failed to copy SHM file".to_string())?;
         dure_info!(" Copied SHM file");
     }
 
@@ -306,16 +306,16 @@ pub fn migrate_profile_database(
     }
 
     // Delete old files only after successful verification
-    fs::remove_file(&old_db_path).with_context(|| format!("Failed to remove old database file"))?;
+    fs::remove_file(&old_db_path).with_context(|| "Failed to remove old database file".to_string())?;
     dure_info!(" Removed old database file");
 
     if old_wal_path.exists() {
-        fs::remove_file(&old_wal_path).with_context(|| format!("Failed to remove old WAL file"))?;
+        fs::remove_file(&old_wal_path).with_context(|| "Failed to remove old WAL file".to_string())?;
         dure_info!(" Removed old WAL file");
     }
 
     if old_shm_path.exists() {
-        fs::remove_file(&old_shm_path).with_context(|| format!("Failed to remove old SHM file"))?;
+        fs::remove_file(&old_shm_path).with_context(|| "Failed to remove old SHM file".to_string())?;
         dure_info!(" Removed old SHM file");
     }
 

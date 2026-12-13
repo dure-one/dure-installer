@@ -8,7 +8,6 @@
 //!
 //! Uses google-cloud-compute crate for API calls.
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
@@ -306,7 +305,7 @@ pub mod hosting {
 
     use crate::api::gcp::GcpRestClient;
     use crate::config::{CloudPlatformConfig, VmInstance};
-    use crate::{dure_debug, dure_error, dure_info, dure_warn};
+    use crate::dure_debug;
     use anyhow::{Context, Result};
 
     /// Generate Ed25519 SSH keypair
@@ -386,7 +385,7 @@ pub mod hosting {
         platform.vms.clear();
 
         // Get project ID
-        let project_id = platform
+        let _project_id = platform
             .gcp_selected_project_id
             .as_ref()
             .context("No project selected")?;
@@ -473,9 +472,7 @@ pub mod hosting {
             name: vm_name.clone(),
             instance_id: vm_instance.id,
             zone: zone.to_string(),
-            gcp_region: zone
-                .rsplitn(2, '-')
-                .nth(1)
+            gcp_region: zone.rsplit_once('-').map(|x| x.0)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| zone.to_string()),
             gcp_project_id: project_id.clone(),
@@ -554,12 +551,12 @@ pub mod platform {
     //! project selection, and OAuth management.
 
     use crate::config::CloudPlatformConfig;
-    use crate::{dure_debug, dure_error, dure_info, dure_warn};
-    use anyhow::Result;
+    
+    
 
     /// Compute platform-level status string
     pub fn compute_platform_status(
-        platform: &CloudPlatformConfig,
+        _platform: &CloudPlatformConfig,
         total_projects: usize,
     ) -> String {
         format!("{} Projects", total_projects)

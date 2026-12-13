@@ -13,7 +13,6 @@ use crate::storage::models::audit::{
     clear_all, init_audit_table, list_recent, record, AuditCategory, AuditEvent, AuditOutcome,
     AuditRecord,
 };
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use anyhow::Result;
 
 /// Record a user action originating from any surface (cli / gui / wasm).

@@ -1,7 +1,7 @@
 pub use super::profile_delete_stt::*;
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, MaterialButton};
+use egui_material3::dialog;
 use std::cell::Cell;
 
 impl DlgProfileDelete {

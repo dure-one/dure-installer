@@ -75,7 +75,7 @@ fn env_example_url(version: &str) -> String {
 
 /// Fetch URL with caching using ehttp
 async fn fetch_with_cache(url: &str, ttl_seconds: u64) -> Result<ehttp::Response> {
-    use std::sync::Arc;
+    
 
     let (tx, rx) = smol::channel::bounded(1);
     let url_owned = url.to_string();

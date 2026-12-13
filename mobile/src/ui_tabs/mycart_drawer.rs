@@ -4,7 +4,7 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{tabs_primary, tabs_secondary};
 
-use crate::api::mycart::{CrontabJob, MycartStats, SellerInfo};
+use crate::api::mycart::{MycartStats, SellerInfo};
 use crate::ui_components::drawer::{
     drawer_tab_salt, log_view_key, show_log_body, show_text_body, LogRequest, StatusLine,
 };
@@ -177,9 +177,9 @@ fn render_status_tab(
     ui.add_space(8.0);
 
     if let Some(stats) = stats {
-        StatusLine::new("Orders", &stats.orders_count.to_string()).show(ui);
-        StatusLine::new("Products", &stats.products_count.to_string()).show(ui);
-        StatusLine::new("Messages", &stats.messages_count.to_string()).show(ui);
+        StatusLine::new("Orders", stats.orders_count.to_string()).show(ui);
+        StatusLine::new("Products", stats.products_count.to_string()).show(ui);
+        StatusLine::new("Messages", stats.messages_count.to_string()).show(ui);
     } else {
         StatusLine::new("Stats", "Not loaded").warning().show(ui);
     }

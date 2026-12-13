@@ -15,7 +15,7 @@ mod tests;
 pub use common::*;
 
 use crate::calc::profile::ProfileContext;
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_error, dure_info};
 use smol::channel::{Receiver, Sender};
 use std::collections::{HashMap, VecDeque};
 

@@ -525,7 +525,7 @@ impl MycartActor {
             .ok_or_else(|| anyhow::anyhow!("No SSH host found for site: {}", site_address))?;
 
         // 1. Login check
-        let login_ok = crate::calc::ssh::test_connection(&host_config, profile_kdbx.as_ref())
+        let login_ok = crate::calc::ssh::test_connection(host_config, profile_kdbx.as_ref())
             .await
             .map(|r| r.success)
             .unwrap_or(false);
@@ -539,7 +539,7 @@ impl MycartActor {
         // 2-4. Container + process checks (only if login succeeded)
         if login_ok {
             let mycart_ok = match crate::calc::dure_mycart::check_dure_mycart(
-                &host_config,
+                host_config,
                 profile_kdbx.as_ref(),
             )
             .await
@@ -564,7 +564,7 @@ impl MycartActor {
 
             // Always run process checks when login succeeds — pgrep fails gracefully if container absent
             let (xmpp_ok, fail2ban_ok) = crate::calc::dure_mycart::check_dure_service_processes(
-                &host_config,
+                host_config,
                 profile_kdbx.as_ref(),
             )
             .await

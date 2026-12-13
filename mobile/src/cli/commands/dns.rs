@@ -19,8 +19,8 @@ pub fn execute_dns_list(profile: &ProfileContext) -> Result<()> {
     }
 
     println!(
-        "{:<30} {:<12} {:<20} {}",
-        "Domain", "Provider", "Platform", "Zone ID"
+        "{:<30} {:<12} {:<20} Zone ID",
+        "Domain", "Provider", "Platform"
     );
     println!("{:-<80}", "");
 

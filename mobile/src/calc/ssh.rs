@@ -4,7 +4,6 @@
 //! Uses russh (pure Rust SSH, no OpenSSL dependency)
 //! Desktop-only feature (not available on Android/WASM)
 
-use crate::dure_info;
 use anyhow::Result;
 
 use crate::config::{LinuxDistro, SshHostConfig};
@@ -31,7 +30,7 @@ pub struct LinuxStatus {
 #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
 mod desktop_impl {
     use super::*;
-    use crate::{dure_debug, dure_error, dure_warn};
+    use crate::dure_debug;
     use anyhow::Context;
     use russh::client::{self, Handle};
     use russh_keys::key::PublicKey;
@@ -59,7 +58,7 @@ mod desktop_impl {
         host_ip: &str,
         private_key_pem: &str,
         port: u16,
-        timeout_ms: u64,
+        _timeout_ms: u64,
     ) -> Result<()> {
         let address = format!("{}:{}", host_ip, port);
         let socket_addrs: Vec<_> = address.to_socket_addrs()?.collect();
@@ -1015,7 +1014,7 @@ pub async fn check_host_packages(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> Result<Vec<String>> {
-    let output = execute_command(
+    let _output = execute_command(
         host_config,
         "command -v curl wget git || true",
         profile_keyring,

@@ -5,11 +5,9 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{dialog, MaterialButton};
 use serde::{Deserialize, Serialize};
-use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use crate::config::{AppConfig, SshHostConfig};
-use crate::ui_components::drawer::{LogsRenderer, OperationsRenderer};
 use crate::ui_dlg::ssh::{AddHostDialog, EditHostDialog, RemoveDureDialog, SshErrorDialog};
 use crate::viewmodel::ssh::{DrawerState, DrawerTab};
 
@@ -19,7 +17,9 @@ const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback with timestamps
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Default)]
 pub enum OperationState {
+    #[default]
     Idle,
     InProgress {
         operation: String,
@@ -72,11 +72,6 @@ impl OperationState {
     }
 }
 
-impl Default for OperationState {
-    fn default() -> Self {
-        Self::Idle
-    }
-}
 
 /// SSH connection check result
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -261,15 +256,14 @@ fn render_operations_column(
             }
 
             // Install Host (only when NOT installed)
-            if !row.host_installed {
-                if ui
+            if !row.host_installed
+                && ui
                     .add(MaterialButton::outlined(tr!("ssh-button-install-host")).small())
                     .on_hover_text(tr!("ssh-button-install-host-tooltip"))
                     .clicked()
                 {
                     *action_trigger = Some(SshAction::InstallHost(row.host.clone()));
                 }
-            }
 
             // Check Docker (always)
             if ui
@@ -373,7 +367,7 @@ fn render_host_column(ui: &mut egui::Ui, row: &SshRow) {
 
         // Extract IP for display (username@ip → ip)
         let host_display = if row.host.contains('@') {
-            row.host.split('@').last().unwrap_or(&row.host)
+            row.host.split('@').next_back().unwrap_or(&row.host)
         } else {
             &row.host
         };
@@ -779,7 +773,7 @@ impl SshTab {
         use crate::config::AppConfig;
 
         // Extract IP from host (format: "user@ip" or "ip")
-        let ip = host.split('@').last().unwrap_or(host);
+        let ip = host.split('@').next_back().unwrap_or(host);
 
         // Load config
         let config = AppConfig::load(config_path).ok()?;
@@ -1601,7 +1595,7 @@ impl SshTab {
         // Drain auto-refresh requests from install completions
         if !self.pending_refreshes.is_empty() {
             if let Some(ref vm) = vm {
-                let hosts: Vec<String> = self.pending_refreshes.drain(..).collect();
+                let hosts: Vec<String> = std::mem::take(&mut self.pending_refreshes);
                 for h in hosts {
                     let _ = vm.refresh_ssh_host(h, (*current_profile_kdbx).clone());
                 }
@@ -1610,11 +1604,7 @@ impl SshTab {
 
         // Add host dialog
         use crate::ui_dlg::ssh::AddHostAction;
-        match self
-            .add_dialog
-            .show(ui.ctx(), current_profile_kdbx.as_deref())
-        {
-            AddHostAction::Add {
+        if let AddHostAction::Add {
                 host,
                 port,
                 use_password,
@@ -1622,28 +1612,24 @@ impl SshTab {
                 use_private_key,
                 keyring_domain,
                 su_keyring_domain,
-            } => {
-                self.handle_add_host(
-                    profile,
-                    host,
-                    port,
-                    use_password,
-                    password_keyring_domain,
-                    use_private_key,
-                    keyring_domain,
-                    su_keyring_domain,
-                );
-            }
-            _ => {}
+            } = self
+            .add_dialog
+            .show(ui.ctx(), current_profile_kdbx.as_deref()) {
+            self.handle_add_host(
+                profile,
+                host,
+                port,
+                use_password,
+                password_keyring_domain,
+                use_private_key,
+                keyring_domain,
+                su_keyring_domain,
+            );
         }
 
         // Edit host dialog
         use crate::ui_dlg::ssh::EditHostAction;
-        match self
-            .edit_dialog
-            .show(ui.ctx(), current_profile_kdbx.as_deref())
-        {
-            EditHostAction::Save {
+        if let EditHostAction::Save {
                 original_host,
                 host,
                 port,
@@ -1652,20 +1638,20 @@ impl SshTab {
                 use_private_key,
                 keyring_domain,
                 su_keyring_domain,
-            } => {
-                self.handle_edit_host(
-                    profile,
-                    original_host,
-                    host,
-                    port,
-                    use_password,
-                    password_keyring_domain,
-                    use_private_key,
-                    keyring_domain,
-                    su_keyring_domain,
-                );
-            }
-            _ => {}
+            } = self
+            .edit_dialog
+            .show(ui.ctx(), current_profile_kdbx.as_deref()) {
+            self.handle_edit_host(
+                profile,
+                original_host,
+                host,
+                port,
+                use_password,
+                password_keyring_domain,
+                use_private_key,
+                keyring_domain,
+                su_keyring_domain,
+            );
         }
 
         // Install Dure dialog
@@ -1673,7 +1659,7 @@ impl SshTab {
 
         // Install Dure wizard dialog
         if let Some(dialog) = &mut self.install_dure_dialog {
-            dialog.show(ui.ctx(), vm.as_deref_mut());
+            dialog.show(ui.ctx(), vm);
 
             // Mirror refresh progress bar: show InProgress overlay while install runs
             use crate::ui_dlg::ssh::install_dure_stt::InstallStep;
@@ -1693,11 +1679,8 @@ impl SshTab {
 
         // Remove Dure dialog
         use crate::ui_dlg::ssh::RemoveDureAction;
-        match self.remove_dure_dialog.show(ui.ctx()) {
-            RemoveDureAction::Remove { host, delete_data } => {
-                self.handle_remove_dure(profile, host, delete_data, ui);
-            }
-            _ => {}
+        if let RemoveDureAction::Remove { host, delete_data } = self.remove_dure_dialog.show(ui.ctx()) {
+            self.handle_remove_dure(profile, host, delete_data, ui);
         }
     }
 
@@ -1730,11 +1713,11 @@ impl SshTab {
         for row in self.rows.iter() {
             let row_for_cells = row.clone();
             let row_for_drawer = row.clone();
-            let row_for_actions = row.clone();
+            let _row_for_actions = row.clone();
 
             let row_for_ops = row.clone();
             let kdbx_for_drawer = current_profile_kdbx.clone();
-            let mut action_trigger: Option<SshAction> = None;
+            let _action_trigger: Option<SshAction> = None;
 
             table = table.row(move |r| {
                 r.cell_widget(move |ui| {
@@ -2117,22 +2100,19 @@ impl SshTab {
         }
 
         // Remove Docker confirmation dialog
-        match self.remove_docker_confirm_dialog.show(ui.ctx()) {
-            crate::ui_dlg::ssh::RemoveDockerConfirmAction::Remove { host } => {
-                dure_info!("Remove Docker confirmed for host '{}'", host);
+        if let crate::ui_dlg::ssh::RemoveDockerConfirmAction::Remove { host } = self.remove_docker_confirm_dialog.show(ui.ctx()) {
+            dure_info!("Remove Docker confirmed for host '{}'", host);
 
-                // Set operation state to InProgress
-                if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
-                    row.operation_state = OperationState::start(tr!("ssh-operation-remove-docker"));
-                }
-
-                // Execute docker removal
-                if let Some(ref vm) = vm {
-                    let _ = vm.remove_docker(host.clone(), (*current_profile_kdbx).clone());
-                    dure_info!(project_id = host, "Docker removal triggered for {}", host);
-                }
+            // Set operation state to InProgress
+            if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
+                row.operation_state = OperationState::start(tr!("ssh-operation-remove-docker"));
             }
-            _ => {}
+
+            // Execute docker removal
+            if let Some(ref vm) = vm {
+                let _ = vm.remove_docker(host.clone(), (*current_profile_kdbx).clone());
+                dure_info!(project_id = host, "Docker removal triggered for {}", host);
+            }
         }
 
         // Handle drawer tab switch
@@ -2429,7 +2409,7 @@ impl SshTab {
             use crate::storage::models::opslog::list_by_project;
 
             // Use SSH host as project_id for filtering
-            if let Ok(mut conn) = std::panic::catch_unwind(|| db::establish_connection()) {
+            if let Ok(mut conn) = std::panic::catch_unwind(db::establish_connection) {
                 if let Ok(ops) = list_by_project(&mut conn, host, 50) {
                     if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
                         row.drawer_state.set_operations(ops);
@@ -2471,7 +2451,7 @@ impl SshTab {
     fn render_install_dure_dialog(
         &mut self,
         ui: &mut egui::Ui,
-        profile: &Option<crate::calc::profile::ProfileContext>,
+        _profile: &Option<crate::calc::profile::ProfileContext>,
     ) {
         if !self.show_install_dure_dialog {
             return;

@@ -1,4 +1,5 @@
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[derive(Default)]
 pub struct DlgSettings {
     pub open: bool,
     // Action results
@@ -6,15 +7,6 @@ pub struct DlgSettings {
     pub theme_to_apply: Option<String>,
 }
 
-impl Default for DlgSettings {
-    fn default() -> Self {
-        Self {
-            open: false,
-            save_clicked: false,
-            theme_to_apply: None,
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {
