@@ -476,7 +476,7 @@ mod tests {
         use rand::RngCore;
         let mut kpkey_bytes = [0u8; 32];
         rand::thread_rng().fill_bytes(&mut kpkey_bytes);
-        std::fs::write(&kpkey_path, &kpkey_bytes).unwrap();
+        std::fs::write(&kpkey_path, kpkey_bytes).unwrap();
 
         // Create new KeePass database
         let mut db = keepass::Database::new(Default::default());

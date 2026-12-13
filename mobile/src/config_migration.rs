@@ -133,79 +133,6 @@ pub fn restore_from_backup(config_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_migrate_v1_to_v2() {
-        let v1_platform = CloudPlatformConfigV1 {
-            name: "test-platform".to_string(),
-            platform_type: "gcp".to_string(),
-            gcp_selected_project_id: Some("my-gcp-project".to_string()),
-            gcp_connected_email: Some("test@example.com".to_string()),
-            gcp_oauth_access_token: None,
-            gcp_oauth_refresh_token: None,
-            gcp_oauth_token_expiry: None,
-            firebase_project_id: None,
-            firebase_api_key: None,
-            supabase_project_ref: None,
-            supabase_api_url: None,
-            supabase_anon_key: None,
-            api_token: None,
-            service_account_json: None,
-            vms: vec![],
-        };
-
-        let v1_config = AppConfigV1 {
-            platforms: vec![v1_platform],
-        };
-
-        let v2_config = migrate_config_v1_to_v2(v1_config).unwrap();
-
-        assert_eq!(v2_config.platforms.len(), 1);
-        assert_eq!(v2_config.platforms[0].platform_type, "gcp");
-        assert_eq!(
-            v2_config.platforms[0].gcp_selected_project_id,
-            Some("my-gcp-project".to_string())
-        );
-        assert_eq!(
-            v2_config.platforms[0].gcp_connected_email,
-            Some("test@example.com".to_string())
-        );
-        assert_eq!(v2_config.platforms[0].cached_total_project_count, None);
-    }
-
-    #[test]
-    fn test_skip_invalid_platform() {
-        let v1_platform = CloudPlatformConfigV1 {
-            name: "invalid-platform".to_string(),
-            platform_type: "gcp".to_string(),
-            gcp_selected_project_id: None, // Invalid - no project ID
-            gcp_connected_email: None,
-            gcp_oauth_access_token: None,
-            gcp_oauth_refresh_token: None,
-            gcp_oauth_token_expiry: None,
-            firebase_project_id: None,
-            firebase_api_key: None,
-            supabase_project_ref: None,
-            supabase_api_url: None,
-            supabase_anon_key: None,
-            api_token: None,
-            service_account_json: None,
-            vms: vec![],
-        };
-
-        let v1_config = AppConfigV1 {
-            platforms: vec![v1_platform],
-        };
-
-        let v2_config = migrate_config_v1_to_v2(v1_config).unwrap();
-
-        assert_eq!(v2_config.platforms.len(), 0); // Should skip invalid platform
-    }
-}
-
 /// Migrate profile database from config directory to data directory
 ///
 /// Per XDG Base Directory specification, databases belong in data dir (~/.local/share),
@@ -324,4 +251,77 @@ pub fn migrate_profile_database(
 
     dure_info!(" Database migration completed successfully");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_migrate_v1_to_v2() {
+        let v1_platform = CloudPlatformConfigV1 {
+            name: "test-platform".to_string(),
+            platform_type: "gcp".to_string(),
+            gcp_selected_project_id: Some("my-gcp-project".to_string()),
+            gcp_connected_email: Some("test@example.com".to_string()),
+            gcp_oauth_access_token: None,
+            gcp_oauth_refresh_token: None,
+            gcp_oauth_token_expiry: None,
+            firebase_project_id: None,
+            firebase_api_key: None,
+            supabase_project_ref: None,
+            supabase_api_url: None,
+            supabase_anon_key: None,
+            api_token: None,
+            service_account_json: None,
+            vms: vec![],
+        };
+
+        let v1_config = AppConfigV1 {
+            platforms: vec![v1_platform],
+        };
+
+        let v2_config = migrate_config_v1_to_v2(v1_config).unwrap();
+
+        assert_eq!(v2_config.platforms.len(), 1);
+        assert_eq!(v2_config.platforms[0].platform_type, "gcp");
+        assert_eq!(
+            v2_config.platforms[0].gcp_selected_project_id,
+            Some("my-gcp-project".to_string())
+        );
+        assert_eq!(
+            v2_config.platforms[0].gcp_connected_email,
+            Some("test@example.com".to_string())
+        );
+        assert_eq!(v2_config.platforms[0].cached_total_project_count, None);
+    }
+
+    #[test]
+    fn test_skip_invalid_platform() {
+        let v1_platform = CloudPlatformConfigV1 {
+            name: "invalid-platform".to_string(),
+            platform_type: "gcp".to_string(),
+            gcp_selected_project_id: None, // Invalid - no project ID
+            gcp_connected_email: None,
+            gcp_oauth_access_token: None,
+            gcp_oauth_refresh_token: None,
+            gcp_oauth_token_expiry: None,
+            firebase_project_id: None,
+            firebase_api_key: None,
+            supabase_project_ref: None,
+            supabase_api_url: None,
+            supabase_anon_key: None,
+            api_token: None,
+            service_account_json: None,
+            vms: vec![],
+        };
+
+        let v1_config = AppConfigV1 {
+            platforms: vec![v1_platform],
+        };
+
+        let v2_config = migrate_config_v1_to_v2(v1_config).unwrap();
+
+        assert_eq!(v2_config.platforms.len(), 0); // Should skip invalid platform
+    }
 }

@@ -1028,9 +1028,6 @@ mod tests {
 
     #[test]
     fn test_handle_oauth_error_access_denied() {
-        use std::io::Cursor;
-        use std::net::TcpStream;
-
         // Simulate OAuth error response when user denies authorization
         let _request = b"GET /cf_callback?error=access_denied&error_description=User%20denied%20access&state=test123 HTTP/1.1\r\n\r\n";
 

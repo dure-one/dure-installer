@@ -884,7 +884,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn test_resolve_platform_explicit_id() {
-        use crate::config::{CloudPlatformConfig, VmInstance};
+        use crate::config::CloudPlatformConfig;
 
         let mut config = AppConfig::default();
         config.platforms.push(CloudPlatformConfig {
@@ -1322,7 +1322,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn test_mycart_site_display_fields_with_links() {
-        use crate::config::{CloudPlatformConfig, VmInstance};
+        use crate::config::CloudPlatformConfig;
 
         let mut config = AppConfig::default();
 

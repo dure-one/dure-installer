@@ -34,7 +34,7 @@ pub async fn execute_billing_inner(
     if let PlatformEvent::BillingFetched { records, .. } = event {
         println!("Billing Summary (Last 3 Months):");
         println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        println!("{:<12} {}", "Month", "Cost (USD)");
+        println!("{:<12} Cost (USD)", "Month");
         println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
         let mut total = 0.0;

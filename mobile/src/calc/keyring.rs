@@ -1102,7 +1102,7 @@ mod tests {
         use rand::RngCore;
         let mut key_bytes = [0u8; 32];
         rand::thread_rng().fill_bytes(&mut key_bytes);
-        std::fs::write(&test_kpkey, &key_bytes).unwrap();
+        std::fs::write(&test_kpkey, key_bytes).unwrap();
 
         // Create empty database
         let mut db = Database::new(Default::default());
@@ -1160,7 +1160,7 @@ mod tests {
         let kpkey_path = tmp.path().join("test.kpkey");
 
         // Create test keyfile (32 random bytes)
-        std::fs::write(&kpkey_path, &[0u8; 32]).unwrap();
+        std::fs::write(&kpkey_path, [0u8; 32]).unwrap();
 
         // Create initial database with keyfile + password
         let mut db = Database::new(Default::default());
@@ -1192,7 +1192,7 @@ mod tests {
         let kpkey_path = tmp.path().join("test.kpkey");
 
         // Setup: Create database with one entry
-        std::fs::write(&kpkey_path, &[0u8; 32]).unwrap();
+        std::fs::write(&kpkey_path, [0u8; 32]).unwrap();
         let mut db = Database::new(Default::default());
 
         // Add Dure Keys group with entry
@@ -1238,7 +1238,7 @@ mod tests {
         let kpkey_path = tmp.path().join("test.kpkey");
 
         // Setup: Empty database
-        std::fs::write(&kpkey_path, &[0u8; 32]).unwrap();
+        std::fs::write(&kpkey_path, [0u8; 32]).unwrap();
         let db = Database::new(Default::default());
         let mut kpkey_cursor = std::io::Cursor::new(&[0u8; 32]);
         let key = DatabaseKey::new()

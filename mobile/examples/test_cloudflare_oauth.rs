@@ -42,7 +42,7 @@ fn main() {
             println!("\n✓ OAuth flow completed successfully!");
             println!(
                 "  Access token: {}...",
-                &result.access_token.chars().take(20).collect::<String>()
+                result.access_token.chars().take(20).collect::<String>()
             );
             println!("  Refresh token: {}", result.refresh_token.is_some());
             println!("  Expires at: {}", result.expires_at);

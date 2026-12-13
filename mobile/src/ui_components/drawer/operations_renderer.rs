@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn test_multiple_operations() {
-        let ops = vec![
+        let ops = [
             create_test_op(1, "create_vm", OperationStatus::Success, "gcp"),
             create_test_op(2, "update_firewall", OperationStatus::Running, "gcp"),
             create_test_op(3, "delete_instance", OperationStatus::Failed, "gcp"),

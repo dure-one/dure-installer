@@ -211,13 +211,13 @@ fn test_create_list_delete_multiple_profiles() -> Result<()> {
 
     // Assert 2: Deleted profile should not be in list
     assert!(
-        !updated_list.contains(&profiles[0].0.to_string()),
+        !updated_list.iter().any(|i: &String| i == profiles[0].0),
         "Deleted profile should not be in list"
     );
 
     // Assert 3: Other profiles should still be in list
-    assert!(updated_list.contains(&profiles[1].0.to_string()));
-    assert!(updated_list.contains(&profiles[2].0.to_string()));
+    assert!(updated_list.iter().any(|i: &String| i == profiles[1].0));
+    assert!(updated_list.iter().any(|i: &String| i == profiles[2].0));
 
     // Cleanup remaining profiles
     ProfileManager::delete_profile(profiles[1].0)?;

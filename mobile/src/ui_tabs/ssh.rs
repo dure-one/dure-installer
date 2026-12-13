@@ -2670,8 +2670,8 @@ mod operation_state_tests {
 
         assert!(!result.installed);
         assert_eq!(result.missing_packages.len(), 2);
-        assert!(result.missing_packages.contains(&"curl".to_string()));
-        assert!(result.missing_packages.contains(&"jq".to_string()));
+        assert!(result.missing_packages.iter().any(|i| i == "curl"));
+        assert!(result.missing_packages.iter().any(|i| i == "jq"));
     }
 
     #[test]
@@ -2712,7 +2712,7 @@ mod operation_state_tests {
         assert!(result.installed);
         assert!(result.running);
         assert_eq!(result.services.len(), 2);
-        assert!(result.services.contains(&"api".to_string()));
+        assert!(result.services.iter().any(|i| i == "api"));
     }
 
     #[test]
@@ -2955,7 +2955,7 @@ mod operation_state_tests {
         // Display should show IP only (extracted from "username@ip")
         let host_full = "root@35.212.193.170";
         let host_display = if host_full.contains('@') {
-            host_full.split('@').last().unwrap_or(host_full)
+            host_full.split('@').next_back().unwrap_or(host_full)
         } else {
             host_full
         };
@@ -2965,7 +2965,7 @@ mod operation_state_tests {
         // Test without username
         let host_ip_only = "192.168.1.1";
         let host_display2 = if host_ip_only.contains('@') {
-            host_ip_only.split('@').last().unwrap_or(host_ip_only)
+            host_ip_only.split('@').next_back().unwrap_or(host_ip_only)
         } else {
             host_ip_only
         };
