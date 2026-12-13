@@ -134,6 +134,7 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::viewmodel::logs::types::LogLevel;
 
     #[test]
     fn test_log_actor_append_and_retrieve() {

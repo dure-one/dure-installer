@@ -124,6 +124,7 @@ impl Default for OperationsRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::models::opslog::OperationStatus;
 
     /// Helper to create a test OperationLog
     fn create_test_op(

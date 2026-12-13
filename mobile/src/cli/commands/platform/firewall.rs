@@ -6,6 +6,8 @@ use crate::cli::commands::platform::runner::PlatformCliRunner;
 use crate::config::AppConfig;
 use crate::viewmodel::platform::{PlatformCommand, PlatformEvent};
 use anyhow::{anyhow, Result};
+#[cfg(test)]
+use std::path::PathBuf;
 
 /// Auto-detect current IP address
 async fn get_current_ip(ip_flag: Option<String>) -> Result<String> {

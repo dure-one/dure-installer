@@ -1098,15 +1098,11 @@ mod tests {
         let test_kdbx = temp_dir.join("test_keyring.kdbx");
         let test_kpkey = temp_dir.join("test_keyring.key");
 
-        // Generate test KPKey
-        use go_webauthn::*;
-        use pollster::block_on;
-
-        let gen_req = Ed25519GenerateKeyRequest {};
-        let gen_resp = block_on(crypto_ed25519_generate_key(&gen_req));
-        assert!(gen_resp.success);
-
-        std::fs::write(&test_kpkey, &gen_resp.private_key).unwrap();
+        // Generate test KPKey (32 random bytes as Ed25519 seed)
+        use rand::RngCore;
+        let mut key_bytes = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut key_bytes);
+        std::fs::write(&test_kpkey, &key_bytes).unwrap();
 
         // Create empty database
         let mut db = Database::new(Default::default());
