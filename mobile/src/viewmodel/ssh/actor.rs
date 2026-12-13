@@ -618,6 +618,7 @@ impl SshActor {
                     tunnel_remote_host: None,
                     tunnel_remote_port: None,
                     su_keyring_domain: None,
+                    distro: crate::config::LinuxDistro::Unknown,
                 };
 
                 app_config.ssh_hosts.push(ssh_host);
@@ -2191,7 +2192,7 @@ impl SshActor {
             "Checking host packages...",
         );
 
-        let host_config = match self.load_host_config(&host) {
+        let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
             Err(e) => {
                 let _ = self
@@ -2200,6 +2201,17 @@ impl SshActor {
                 return Err(e);
             }
         };
+
+        // Auto-detect and persist distro if not yet known
+        if host_config.distro == crate::config::LinuxDistro::Unknown {
+            if let Ok(distro) =
+                crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
+            {
+                dure_info!("[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                self.save_host_distro(&host, distro.clone()).await.ok();
+                host_config.distro = distro;
+            }
+        }
 
         let result =
             crate::calc::ssh::check_host_packages(&host_config, profile_kdbx.as_ref()).await;
@@ -2974,6 +2986,28 @@ fn parse_docker_history(output: &str) -> (Vec<u16>, Vec<(String, String)>) {
 }
 
 impl SshActor {
+    /// Persist a detected `LinuxDistro` back into the saved host config.
+    async fn save_host_distro(
+        &self,
+        host_name: &str,
+        distro: crate::config::LinuxDistro,
+    ) -> anyhow::Result<()> {
+        let host_name = host_name.to_string();
+        runtime::unblock(move || {
+            let config_path = Self::get_config_path()?;
+            let mut app_config = crate::config::AppConfig::load_or_default(&config_path);
+            if let Some(h) = app_config
+                .ssh_hosts
+                .iter_mut()
+                .find(|h| h.host == host_name)
+            {
+                h.distro = distro;
+            }
+            app_config.save(&config_path)
+        })
+        .await
+    }
+
     /// Write log to Logs tab (classified by hostname)
     fn log_to_tab(
         &self,

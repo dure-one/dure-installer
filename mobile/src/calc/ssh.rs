@@ -7,7 +7,7 @@
 use crate::dure_info;
 use anyhow::Result;
 
-use crate::config::SshHostConfig;
+use crate::config::{LinuxDistro, SshHostConfig};
 
 /// SSH connection result
 #[derive(Debug, Clone)]
@@ -313,16 +313,23 @@ mod desktop_impl {
             progress_log.push(format!(" Swap already configured: {}MB", swap_mb));
         }
 
-        // Step 3: Install and configure nftables
+        // Step 3: Install and configure nftables (distro-aware)
         progress_log.push("Installing nftables...".to_string());
 
-        let nft_commands = vec![
-            "sudo apt-get update",
-            "sudo apt-get install -y nftables",
-            "sudo systemctl enable nftables",
-        ];
+        let nft_commands: Vec<String> = if host_config.distro.uses_rpm() {
+            vec![
+                "sudo dnf install -y nftables".to_string(),
+                "sudo systemctl enable nftables".to_string(),
+            ]
+        } else {
+            vec![
+                "sudo apt-get update".to_string(),
+                "sudo apt-get install -y nftables".to_string(),
+                "sudo systemctl enable nftables".to_string(),
+            ]
+        };
 
-        for cmd in nft_commands {
+        for cmd in &nft_commands {
             execute_command(host_config, cmd, None)
                 .await
                 .context(format!("Failed to execute: {}", cmd))?;
@@ -552,6 +559,21 @@ table inet filter {
         Ok("unknown".to_string())
     }
 
+    /// Detect the Linux distribution of a remote host by reading `/etc/os-release`.
+    pub async fn detect_distro(
+        host_config: &SshHostConfig,
+        profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> Result<LinuxDistro> {
+        let output = execute_command(
+            host_config,
+            r#"source /etc/os-release 2>/dev/null; printf "%s|%s" "$ID" "$VERSION_ID""#,
+            profile_keyring,
+        )
+        .await?;
+        let (id, ver) = output.trim().split_once('|').unwrap_or(("", ""));
+        Ok(LinuxDistro::detect(id, ver))
+    }
+
     /// Get comprehensive Linux system status via SSH
     pub async fn get_linux_status(host_config: &SshHostConfig) -> Result<LinuxStatus> {
         // Execute multiple commands - use unwrap_or for resilience
@@ -645,17 +667,17 @@ table inet filter {
         Ok(())
     }
 
-    /// Uninstall Docker
+    /// Uninstall Docker (distro-aware)
     pub async fn uninstall_docker(host_config: &SshHostConfig) -> Result<()> {
-        // Stop and disable service
         let _ = execute_command(host_config, "systemctl stop docker", None).await;
         let _ = execute_command(host_config, "systemctl disable docker", None).await;
 
-        // Remove packages (Debian/Ubuntu)
-        execute_command(host_config,
-            "apt-get remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
-            None
-        ).await?;
+        let remove_cmd = if host_config.distro.uses_rpm() {
+            "dnf remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+        } else {
+            "apt-get remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+        };
+        execute_command(host_config, remove_cmd, None).await?;
 
         Ok(())
     }
@@ -723,26 +745,47 @@ table inet filter {
         anyhow::bail!("Port close not yet implemented")
     }
 
-    /// Check which host packages are missing
-    pub async fn check_host_packages(host_config: &SshHostConfig) -> Result<Vec<String>> {
-        let required_packages = [
-            "extrepo",
-            "git",
-            "iptables",
-            "nftables",
-            "bpfcc-tools",
-            "moreutils",
-        ];
+    /// Check which host packages are missing (distro-aware).
+    pub async fn check_host_packages(
+        host_config: &SshHostConfig,
+        profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> Result<Vec<String>> {
+        let distro = &host_config.distro;
+        let packages: &[&str] = if distro.uses_rpm() {
+            // Rocky: dnf-plugins-core replaces extrepo; bcc-tools replaces bpfcc-tools
+            &[
+                "dnf-plugins-core",
+                "git",
+                "iptables",
+                "nftables",
+                "bcc-tools",
+                "moreutils",
+            ]
+        } else {
+            &[
+                "extrepo",
+                "git",
+                "iptables",
+                "nftables",
+                "bpfcc-tools",
+                "moreutils",
+            ]
+        };
 
         let mut missing = Vec::new();
-
-        for pkg in &required_packages {
-            let cmd = format!(
-                "dpkg -l | grep -q '^ii  {}' && echo installed || echo missing",
-                pkg
-            );
-            let output = execute_command(host_config, &cmd, None).await?;
-
+        for pkg in packages {
+            let cmd = if distro.uses_rpm() {
+                format!(
+                    "rpm -q {} >/dev/null 2>&1 && echo installed || echo missing",
+                    pkg
+                )
+            } else {
+                format!(
+                    "dpkg -l | grep -q '^ii  {}' && echo installed || echo missing",
+                    pkg
+                )
+            };
+            let output = execute_command(host_config, &cmd, profile_keyring).await?;
             if output.trim() == "missing" {
                 missing.push(pkg.to_string());
             }

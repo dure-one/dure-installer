@@ -232,6 +232,88 @@ pub struct MycartSiteConfig {
     pub ssh_host: Option<String>,
 }
 
+/// Linux distribution variant for a remote SSH host
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinuxDistro {
+    #[default]
+    Unknown,
+    Debian,
+    Rocky9,
+    Rocky10,
+}
+
+impl LinuxDistro {
+    /// Parse `/etc/os-release` ID and VERSION_ID fields into a distro variant.
+    pub fn detect(id: &str, version_id: &str) -> Self {
+        match id.trim_matches('"') {
+            "debian" => Self::Debian,
+            "rocky" if version_id.starts_with('9') => Self::Rocky9,
+            "rocky" if version_id.starts_with("10") => Self::Rocky10,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Package manager command (`apt` or `dnf`). Unknown falls back to apt.
+    pub fn package_manager(&self) -> &'static str {
+        match self {
+            Self::Rocky9 | Self::Rocky10 => "dnf",
+            _ => "apt",
+        }
+    }
+
+    /// Whether the host uses RPM-based package tooling.
+    pub fn uses_rpm(&self) -> bool {
+        matches!(self, Self::Rocky9 | Self::Rocky10)
+    }
+}
+
+#[cfg(test)]
+mod distro_tests {
+    use super::LinuxDistro;
+
+    #[test]
+    fn detect_rocky9() {
+        assert_eq!(LinuxDistro::detect("rocky", "9.3"), LinuxDistro::Rocky9);
+    }
+
+    #[test]
+    fn detect_rocky10() {
+        assert_eq!(LinuxDistro::detect("rocky", "10.0"), LinuxDistro::Rocky10);
+    }
+
+    #[test]
+    fn detect_debian() {
+        assert_eq!(LinuxDistro::detect("debian", "13"), LinuxDistro::Debian);
+    }
+
+    #[test]
+    fn detect_unknown_falls_back() {
+        assert_eq!(LinuxDistro::detect("arch", ""), LinuxDistro::Unknown);
+        assert_eq!(LinuxDistro::detect("", ""), LinuxDistro::Unknown);
+    }
+
+    #[test]
+    fn rocky_uses_dnf() {
+        assert_eq!(LinuxDistro::Rocky9.package_manager(), "dnf");
+        assert_eq!(LinuxDistro::Rocky10.package_manager(), "dnf");
+    }
+
+    #[test]
+    fn debian_and_unknown_use_apt() {
+        assert_eq!(LinuxDistro::Debian.package_manager(), "apt");
+        assert_eq!(LinuxDistro::Unknown.package_manager(), "apt");
+    }
+
+    #[test]
+    fn rpm_flags() {
+        assert!(LinuxDistro::Rocky9.uses_rpm());
+        assert!(LinuxDistro::Rocky10.uses_rpm());
+        assert!(!LinuxDistro::Debian.uses_rpm());
+        assert!(!LinuxDistro::Unknown.uses_rpm());
+    }
+}
+
 /// SSH host configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SshHostConfig {
@@ -299,6 +381,9 @@ pub struct SshHostConfig {
     /// Remote port to forward to (e.g., 80, 443)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tunnel_remote_port: Option<u16>,
+    /// Detected Linux distribution (auto-populated on first Refresh/CheckHost)
+    #[serde(default)]
+    pub distro: LinuxDistro,
 }
 
 fn default_ssh_port() -> u16 {
@@ -344,6 +429,7 @@ impl Default for SshHostConfig {
             tunnel_remote_host: None,
             tunnel_remote_port: None,
             su_keyring_domain: None,
+            distro: LinuxDistro::Unknown,
         }
     }
 }
