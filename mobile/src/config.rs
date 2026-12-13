@@ -168,7 +168,7 @@ pub struct DomainConfig {
 }
 
 /// DNS domain entry for DNS management table
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DnsDomainConfig {
     /// DNS provider (e.g., "cloudflare")
     pub provider: String,
@@ -198,12 +198,15 @@ pub struct DnsDomainConfig {
 
     // Cached check results (like SSH tab pattern)
     /// Last NS server check result
+    #[cfg(feature = "gui")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_ns_check: Option<crate::ui_tabs::dns::NsCheckResult>,
     /// Last DNS settings check result
+    #[cfg(feature = "gui")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_settings_check: Option<crate::ui_tabs::dns::SettingsCheckResult>,
     /// Last HTTPS connection check result
+    #[cfg(feature = "gui")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_https_check: Option<crate::ui_tabs::dns::HttpsCheckResult>,
 }
@@ -352,9 +355,11 @@ pub struct SshHostConfig {
 
     // Cached check results
     /// Last SSH connection check result
+    #[cfg(feature = "gui")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_ssh_check: Option<crate::ui_tabs::ssh::SshCheckResult>,
     /// Last host packages check result
+    #[cfg(feature = "gui")]
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -362,9 +367,11 @@ pub struct SshHostConfig {
     )]
     pub last_host_check: Option<crate::ui_tabs::ssh::HostCheckResult>,
     /// Last Docker check result
+    #[cfg(feature = "gui")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_docker_check: Option<crate::ui_tabs::ssh::DockerCheckResult>,
     /// Last Dure service check result
+    #[cfg(feature = "gui")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_dure_check: Option<crate::ui_tabs::ssh::DureCheckResult>,
 
@@ -420,9 +427,13 @@ impl Default for SshHostConfig {
             last_status: None,
             platform_id: None,
             docker_containers: Vec::new(),
+            #[cfg(feature = "gui")]
             last_ssh_check: None,
+            #[cfg(feature = "gui")]
             last_host_check: None,
+            #[cfg(feature = "gui")]
             last_docker_check: None,
+            #[cfg(feature = "gui")]
             last_dure_check: None,
             tunnel_enabled: false,
             tunnel_local_port: None,

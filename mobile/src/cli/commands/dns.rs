@@ -89,9 +89,7 @@ pub fn execute_dns_add(
         oauth_access_token: Some(oauth.access_token),
         oauth_refresh_token: oauth.refresh_token,
         oauth_token_expiry: Some(oauth.expires_at),
-        last_ns_check: None,
-        last_settings_check: None,
-        last_https_check: None,
+        ..Default::default()
     };
 
     config.dns_domains.push(entry);

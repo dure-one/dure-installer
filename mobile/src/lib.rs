@@ -64,7 +64,7 @@ pub mod install;
 #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
 pub mod install_stt;
 #[cfg(all(
-    feature = "tray-icon",
+    feature = "gui",
     not(any(target_os = "android", target_arch = "wasm32")),
     not(target_os = "openbsd")
 ))]

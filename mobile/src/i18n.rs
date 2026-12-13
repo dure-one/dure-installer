@@ -4,7 +4,9 @@
 //! Translation files are embedded at compile time from mobile/assets/languages/fluent/
 
 // Logging provided by standard log crate
-use crate::{dure_debug, dure_info};
+use crate::dure_debug;
+#[cfg(feature = "gui")]
+use crate::dure_info;
 use anyhow::Result;
 
 /// Embedded fluent translation files

@@ -12,7 +12,7 @@ pub mod runner;
 #[cfg(feature = "gui")]
 pub mod vm;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "gui"))]
 mod tests;
 
 pub use list::execute_platform_list;

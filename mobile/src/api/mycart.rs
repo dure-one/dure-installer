@@ -679,7 +679,6 @@ mod tests {
             // Should return Ok with list of crontab jobs
             if result.is_ok() {
                 let jobs = result.unwrap();
-                assert!(jobs.len() >= 0);
                 // If jobs exist, verify structure
                 if !jobs.is_empty() {
                     assert!(!jobs[0].job_id.is_empty());

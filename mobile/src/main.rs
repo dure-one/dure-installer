@@ -28,6 +28,8 @@ use anyhow::Result;
 #[cfg(all(not(target_arch = "wasm32"), feature = "gui"))]
 use dure::dure::DureApp;
 use dure::{dure_error, dure_info};
+#[cfg(not(feature = "gui"))]
+use dure::dure_warn;
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::IsTerminal;
 

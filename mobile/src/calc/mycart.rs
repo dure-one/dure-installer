@@ -1274,8 +1274,7 @@ mod tests {
             // Test behavior depends on setup
             if result.is_ok() {
                 let jobs = result.unwrap();
-                // Should return a list of crontab jobs (may be empty)
-                assert!(jobs.len() >= 0);
+                let _ = jobs; // Verify call succeeded (list may be empty)
             }
         });
     }
@@ -1390,6 +1389,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "gui")]
     fn test_drawer_tab_persistence() {
         use crate::viewmodel::mycart::DrawerTab;
 
