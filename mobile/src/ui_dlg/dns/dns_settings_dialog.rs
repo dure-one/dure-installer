@@ -151,9 +151,9 @@ impl DnsSettingsDialog {
                         MaterialButton::filled(tr!("dns-settings-setup-button")),
                     )
                     .clicked()
-                {
-                    setup_clicked.set(true);
-                }
+            {
+                setup_clicked.set(true);
+            }
 
             // Operation log
             if !self.operation_log.is_empty() {

@@ -4,8 +4,7 @@ use crate::storage::models::opslog::OperationLog;
 use serde::{Deserialize, Serialize};
 
 /// Active tab in the platform drawer
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DrawerTab {
     /// Status tab - current platform state
     #[default]
@@ -46,7 +45,6 @@ impl DrawerTab {
         }
     }
 }
-
 
 /// Commands for drawer operations
 #[derive(Debug, Clone)]

@@ -145,7 +145,6 @@ pub mod postgres {
 #[cfg(not(feature = "postgres"))]
 pub mod sqlite {
     use super::*;
-    
 
     pub fn establish_connection() -> SqliteConnection {
         #[cfg(target_family = "wasm")]
@@ -175,21 +174,23 @@ pub mod sqlite {
             // Ensure parent directory exists before connecting
             if let Some(parent) = std::path::Path::new(&url).parent() {
                 // Only create directory if path has a real parent (not empty/current dir)
-                if !parent.as_os_str().is_empty() && parent != std::path::Path::new(".")
-                    && !parent.exists() {
-                        dure_warn!(
-                            "Database parent directory doesn't exist: {}",
-                            parent.display()
-                        );
-                        dure_warn!("This usually means the profile was deleted. Attempting to create directory...");
-                        std::fs::create_dir_all(parent).unwrap_or_else(|e| {
-                            panic!(
-                                "Failed to create database directory {}: {}",
-                                parent.display(),
-                                e
-                            )
-                        });
-                    }
+                if !parent.as_os_str().is_empty()
+                    && parent != std::path::Path::new(".")
+                    && !parent.exists()
+                {
+                    dure_warn!(
+                        "Database parent directory doesn't exist: {}",
+                        parent.display()
+                    );
+                    dure_warn!("This usually means the profile was deleted. Attempting to create directory...");
+                    std::fs::create_dir_all(parent).unwrap_or_else(|e| {
+                        panic!(
+                            "Failed to create database directory {}: {}",
+                            parent.display(),
+                            e
+                        )
+                    });
+                }
             }
 
             let mut conn = SqliteConnection::establish(&url)

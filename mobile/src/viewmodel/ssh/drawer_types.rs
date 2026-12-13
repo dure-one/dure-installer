@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// Active tab in the SSH drawer
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DrawerTab {
     /// Status tab - SSH connection state, Docker/Dure install status
     #[default]
@@ -88,7 +87,6 @@ impl DrawerTabTrait for DrawerTab {
     }
 }
 
-
 /// Host system information
 #[derive(Debug, Clone, Default)]
 pub struct HostInfo {
@@ -102,13 +100,11 @@ pub struct HostInfo {
 }
 
 /// Docker status
-#[derive(Debug, Clone)]
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct DockerStatus {
     pub installed: bool,
     pub version: Option<String>,
 }
-
 
 /// Docker container information
 #[derive(Debug, Clone)]
@@ -120,14 +116,12 @@ pub struct ContainerInfo {
 }
 
 /// Dure WSS status
-#[derive(Debug, Clone)]
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct DureStatus {
     pub installed: bool,
     pub version: Option<String>,
     pub running: bool,
 }
-
 
 /// Commands for drawer operations
 #[derive(Debug, Clone)]

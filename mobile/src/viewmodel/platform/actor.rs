@@ -588,7 +588,11 @@ impl PlatformActor {
                         .to_string();
 
                     // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
-                    let region = zone.rsplit_once('-').map(|x| x.0).unwrap_or(&zone).to_string();
+                    let region = zone
+                        .rsplit_once('-')
+                        .map(|x| x.0)
+                        .unwrap_or(&zone)
+                        .to_string();
 
                     // Extract machine type from full URL
                     let machine_type = instance
@@ -709,7 +713,11 @@ impl PlatformActor {
                     let operation = client.create_instance(&project_id, &zone, &instance_req)?;
 
                     // Wait for operation to complete
-                    let op_name = operation.name.split('/').next_back().unwrap_or(&operation.name);
+                    let op_name = operation
+                        .name
+                        .split('/')
+                        .next_back()
+                        .unwrap_or(&operation.name);
                     client.wait_for_operation(&project_id, &zone, op_name, 120)?;
 
                     // Get instance details to fetch external IP
@@ -797,7 +805,11 @@ impl PlatformActor {
                     client.delete_instance(&project_id_clone, &zone, &vm_name_clone, force)?;
 
                 // Wait for deletion to complete
-                let op_name = operation.name.split('/').next_back().unwrap_or(&operation.name);
+                let op_name = operation
+                    .name
+                    .split('/')
+                    .next_back()
+                    .unwrap_or(&operation.name);
                 client.wait_for_operation(&project_id_clone, &zone, op_name, 120)?;
 
                 // Release static IP AFTER VM deletion is confirmed complete.
@@ -886,7 +898,11 @@ impl PlatformActor {
                 let operation = client.reset_instance(&project_id, &zone, &vm_name_clone)?;
 
                 // Wait for reset to complete
-                let op_name = operation.name.split('/').next_back().unwrap_or(&operation.name);
+                let op_name = operation
+                    .name
+                    .split('/')
+                    .next_back()
+                    .unwrap_or(&operation.name);
                 client.wait_for_operation(&project_id, &zone, op_name, 120)?;
                 Ok(())
             }
@@ -931,7 +947,11 @@ impl PlatformActor {
             Self::get_valid_access_token_from_config(&platform_name, profile_config_path).await?;
 
         // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
-        let region = zone.rsplit_once('-').map(|x| x.0).unwrap_or(&zone).to_string();
+        let region = zone
+            .rsplit_once('-')
+            .map(|x| x.0)
+            .unwrap_or(&zone)
+            .to_string();
 
         // Check if IP is static
         let (has_static_ip, ip_address, ip_name) = runtime::unblock({

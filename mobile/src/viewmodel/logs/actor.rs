@@ -20,9 +20,7 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
                     level,
                     message
                 );
-                let buffer = buffers
-                    .entry(host_id.clone())
-                    .or_default();
+                let buffer = buffers.entry(host_id.clone()).or_default();
 
                 // Add timestamp (HH:MM:SS)
                 let now = chrono::Local::now();

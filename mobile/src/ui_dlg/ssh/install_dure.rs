@@ -355,9 +355,10 @@ impl InstallDure {
                     });
 
                 if ui.add(MaterialButton::filled("Download").small()).clicked()
-                    && self.state.selected_version.is_some() {
-                        self.state.start_download_env();
-                    }
+                    && self.state.selected_version.is_some()
+                {
+                    self.state.start_download_env();
+                }
             } else {
                 ui.spinner();
                 ui.label("Loading versions...");

@@ -3,8 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Active tab in the DNS drawer
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DrawerTab {
     /// Operations tab - DNS zone and record operations
     #[default]
@@ -40,7 +39,6 @@ impl DrawerTab {
         }
     }
 }
-
 
 /// Drawer state for DNS tab
 #[derive(Debug, Clone)]

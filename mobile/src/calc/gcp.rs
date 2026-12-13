@@ -472,7 +472,9 @@ pub mod hosting {
             name: vm_name.clone(),
             instance_id: vm_instance.id,
             zone: zone.to_string(),
-            gcp_region: zone.rsplit_once('-').map(|x| x.0)
+            gcp_region: zone
+                .rsplit_once('-')
+                .map(|x| x.0)
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| zone.to_string()),
             gcp_project_id: project_id.clone(),
@@ -551,8 +553,6 @@ pub mod platform {
     //! project selection, and OAuth management.
 
     use crate::config::CloudPlatformConfig;
-    
-    
 
     /// Compute platform-level status string
     pub fn compute_platform_status(

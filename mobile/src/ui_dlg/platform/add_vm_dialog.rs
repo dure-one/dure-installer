@@ -61,14 +61,12 @@ use base64::Engine;
 
 /// External IP option for VM creation
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 enum IpOption {
     #[default]
     Ephemeral,
     Reserved(usize), // Index into available_reserved_ips
 }
-
 
 /// Add VM dialog state machine
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -909,7 +907,9 @@ impl AddVmDialog {
 
                         // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
                         let region = self
-                            .selected_zone.rsplit_once('-').map(|x| x.0)
+                            .selected_zone
+                            .rsplit_once('-')
+                            .map(|x| x.0)
                             .unwrap_or(&self.selected_zone)
                             .to_string();
 

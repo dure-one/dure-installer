@@ -20,8 +20,7 @@ const BUTTON_VERTICAL_SPACING: f32 = 4.0;
 const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum OperationState {
     #[default]
     Idle,
@@ -39,7 +38,6 @@ pub enum OperationState {
         failed_at: i64,
     },
 }
-
 
 /// Mycart row for data table
 #[derive(Clone, Debug)]
@@ -333,7 +331,6 @@ pub struct MycartTab {
     crontab_dialog: Option<CrontabDialog>,
 }
 
-
 impl MycartTab {
     pub fn open_add_for_host(
         &mut self,
@@ -409,13 +406,7 @@ impl MycartTab {
 
         // Data table
         let table_height = ui.available_height() - 20.0;
-        self.render_table(
-            current_profile,
-            ui,
-            table_height,
-            vm,
-            current_profile_kdbx,
-        );
+        self.render_table(current_profile, ui, table_height, vm, current_profile_kdbx);
 
         // Add Mycart dialog
         #[cfg(not(target_arch = "wasm32"))]
@@ -660,7 +651,8 @@ impl MycartTab {
                                 let ssh_display = ssh_host
                                     .as_ref()
                                     .map(|h| {
-                                        let host_part = h.host.split('@').next_back().unwrap_or(&h.host);
+                                        let host_part =
+                                            h.host.split('@').next_back().unwrap_or(&h.host);
                                         format!("{}:{}", host_part, h.port)
                                     })
                                     .unwrap_or_else(|| "—".to_string());

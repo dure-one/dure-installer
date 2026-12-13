@@ -325,7 +325,6 @@ pub struct Image {
     pub deprecated: Option<DeprecatedStatus>,
 }
 
-
 impl Image {
     /// Check if image is deprecated
     pub fn is_deprecated(&self) -> bool {

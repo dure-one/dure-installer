@@ -25,8 +25,7 @@ const BUTTON_VERTICAL_SPACING: f32 = 4.0;
 const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback with timestamps
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum OperationState {
     #[default]
     Idle,
@@ -80,7 +79,6 @@ impl OperationState {
         *self = Self::Idle;
     }
 }
-
 
 /// DNS tab state
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
@@ -670,14 +668,14 @@ impl DnsTab {
                                                     "platform-button-reauth-tooltip"
                                                 ))
                                                 .clicked()
-                                            {
-                                                ui.data_mut(|d| {
-                                                    d.insert_temp(
-                                                        egui::Id::new("dns_action_reauth"),
-                                                        domain.clone(),
-                                                    )
-                                                });
-                                            }
+                                        {
+                                            ui.data_mut(|d| {
+                                                d.insert_temp(
+                                                    egui::Id::new("dns_action_reauth"),
+                                                    domain.clone(),
+                                                )
+                                            });
+                                        }
 
                                         // Other operations (disabled when OAuth fails)
                                         ui.add_enabled_ui(
@@ -2009,7 +2007,12 @@ impl DnsTab {
                     let platform_name = format!("Platform {} ({})", idx, project_id);
 
                     // Extract zone name from URL if needed (e.g., "zones/us-west1-a" -> "us-west1-a")
-                    let zone = vm.zone.split('/').next_back().unwrap_or(&vm.zone).to_string();
+                    let zone = vm
+                        .zone
+                        .split('/')
+                        .next_back()
+                        .unwrap_or(&vm.zone)
+                        .to_string();
 
                     platforms.push(crate::ui_dlg::dns_wizard::PlatformVmInfo {
                         project_id,

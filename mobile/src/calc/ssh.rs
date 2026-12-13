@@ -418,7 +418,12 @@ table inet filter {
             execute_command(host_config, cmd, None).await?;
         }
         // restart non-fatal (no systemd in containers)
-        let _ = execute_command(host_config, "sudo systemctl restart sshd || sudo systemctl restart ssh", None).await;
+        let _ = execute_command(
+            host_config,
+            "sudo systemctl restart sshd || sudo systemctl restart ssh",
+            None,
+        )
+        .await;
         progress_log.push(" SSH configured".to_string());
 
         // Step 5: Test connection to dure server
@@ -614,7 +619,11 @@ table inet filter {
         // Execute multiple commands - use unwrap_or for resilience
         let nonempty = |s: String| {
             let t = s.trim().to_string();
-            if t.is_empty() { "unknown".to_string() } else { t }
+            if t.is_empty() {
+                "unknown".to_string()
+            } else {
+                t
+            }
         };
 
         let uptime = execute_command(host_config, "uptime -p", None)

@@ -463,7 +463,8 @@ pub async fn install_dure_with_config(
                     let check = "docker exec dure-mycart /bin/busybox sh -c \
                         '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q xmpp-proxy' \
                         2>/dev/null && echo running || echo waiting";
-                    if let Ok(out) = ssh::execute_command(host_config, check, profile_keyring).await {
+                    if let Ok(out) = ssh::execute_command(host_config, check, profile_keyring).await
+                    {
                         if out.trim() == "running" {
                             progress.push(" xmpp-proxy started".to_string());
                             services_started = true;
@@ -474,7 +475,8 @@ pub async fn install_dure_with_config(
                     retries -= 1;
                 }
                 if !services_started {
-                    progress.push(" xmpp-proxy not started after 30s, continuing anyway".to_string());
+                    progress
+                        .push(" xmpp-proxy not started after 30s, continuing anyway".to_string());
                 }
 
                 // Post-install: Initialize dure-mycart and register prosody admins
@@ -536,10 +538,13 @@ async fn run_post_install_commands(
             let lower = trimmed.to_lowercase();
             // All containers up and no health check still in "starting" state
             let all_up = !trimmed.is_empty()
-                && trimmed.lines().filter(|l| !l.trim().is_empty()).all(|line| {
-                    let l = line.trim().to_lowercase();
-                    l.contains("up") || l.contains("running")
-                })
+                && trimmed
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .all(|line| {
+                        let l = line.trim().to_lowercase();
+                        l.contains("up") || l.contains("running")
+                    })
                 && !lower.contains("starting");
 
             if all_up {
@@ -704,7 +709,11 @@ pub async fn install_dure_mycart(
             .trim()
             .to_string();
 
-        let branch = if tag.is_empty() { "main".to_string() } else { tag.clone() };
+        let branch = if tag.is_empty() {
+            "main".to_string()
+        } else {
+            tag.clone()
+        };
         dure_info!("Detected version: {}", branch);
         progress.push(format!("Latest version: {}", branch));
 
@@ -867,9 +876,10 @@ pub async fn install_dure_mycart(
         Err(e) => {
             let error_msg = e.to_string();
             // Diagnose docker daemon access
-            let docker_info = ssh::execute_command(host_config, "docker info 2>&1 | head -5", profile_keyring)
-                .await
-                .unwrap_or_else(|_| "docker info unavailable".to_string());
+            let docker_info =
+                ssh::execute_command(host_config, "docker info 2>&1 | head -5", profile_keyring)
+                    .await
+                    .unwrap_or_else(|_| "docker info unavailable".to_string());
             dure_debug!("[install_dure_mycart] docker info:\n{}", docker_info);
             // Show .env for debugging
             let env_preview = ssh::execute_command(

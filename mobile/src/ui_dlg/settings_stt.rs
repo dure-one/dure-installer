@@ -7,7 +7,6 @@ pub struct DlgSettings {
     pub theme_to_apply: Option<String>,
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

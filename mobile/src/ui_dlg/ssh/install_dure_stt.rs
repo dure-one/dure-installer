@@ -8,18 +8,15 @@ use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
 
 /// ACME provider selection
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub enum AcmeProvider {
     #[default]
     LetsEncrypt,
     GoogleTrustServices,
 }
 
-
 /// Installation step in the wizard flow
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub enum InstallStep {
     /// Step 1: Select version and load .env.example
     #[default]
@@ -33,7 +30,6 @@ pub enum InstallStep {
     /// Error state with message
     Error(String),
 }
-
 
 /// Install Dure wizard state
 #[derive(Serialize, Deserialize)]

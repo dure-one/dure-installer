@@ -1,6 +1,5 @@
 //! DNS actor events
 
-
 #[derive(Debug, Clone)]
 pub struct Zone {
     pub id: String,

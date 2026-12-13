@@ -9,9 +9,7 @@
 use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{
-    radio_list_tile, select, MaterialButton, SelectVariant,
-};
+use egui_material3::{radio_list_tile, select, MaterialButton, SelectVariant};
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
 
@@ -667,19 +665,20 @@ impl DnsWizard {
             if ui
                 .add(MaterialButton::filled(&tr!("dns-wizard-button-search")).small())
                 .clicked()
-                && !self.search_query.is_empty() {
-                    let url = format!(
-                        "https://dash.cloudflare.com/{}/domains/registrations/purchase?query={}",
-                        self.cloudflare_account_id,
-                        urlencoding::encode(&self.search_query)
-                    );
-                    if let Err(e) = webbrowser::open(&url) {
-                        self.progress_log
-                            .push(format!("Error: Failed to open browser: {}", e));
-                    } else {
-                        self.progress_log.push(tr!("dns-wizard-opened-dashboard"));
-                    }
+                && !self.search_query.is_empty()
+            {
+                let url = format!(
+                    "https://dash.cloudflare.com/{}/domains/registrations/purchase?query={}",
+                    self.cloudflare_account_id,
+                    urlencoding::encode(&self.search_query)
+                );
+                if let Err(e) = webbrowser::open(&url) {
+                    self.progress_log
+                        .push(format!("Error: Failed to open browser: {}", e));
+                } else {
+                    self.progress_log.push(tr!("dns-wizard-opened-dashboard"));
                 }
+            }
         });
 
         ui.add_space(8.0);

@@ -1803,9 +1803,7 @@ impl SshActor {
                     logs.len()
                 )
             }
-            SshEvent::Drawer(_) => {
-                "Drawer(...)".to_string()
-            }
+            SshEvent::Drawer(_) => "Drawer(...)".to_string(),
             SshEvent::OperationLogsRetrieved { host, logs } => {
                 format!("OperationLogsRetrieved({}, {} logs)", host, logs.len())
             }

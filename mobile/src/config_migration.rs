@@ -306,16 +306,19 @@ pub fn migrate_profile_database(
     }
 
     // Delete old files only after successful verification
-    fs::remove_file(&old_db_path).with_context(|| "Failed to remove old database file".to_string())?;
+    fs::remove_file(&old_db_path)
+        .with_context(|| "Failed to remove old database file".to_string())?;
     dure_info!(" Removed old database file");
 
     if old_wal_path.exists() {
-        fs::remove_file(&old_wal_path).with_context(|| "Failed to remove old WAL file".to_string())?;
+        fs::remove_file(&old_wal_path)
+            .with_context(|| "Failed to remove old WAL file".to_string())?;
         dure_info!(" Removed old WAL file");
     }
 
     if old_shm_path.exists() {
-        fs::remove_file(&old_shm_path).with_context(|| "Failed to remove old SHM file".to_string())?;
+        fs::remove_file(&old_shm_path)
+            .with_context(|| "Failed to remove old SHM file".to_string())?;
         dure_info!(" Removed old SHM file");
     }
 

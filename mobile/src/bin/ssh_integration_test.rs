@@ -50,7 +50,10 @@ async fn run() -> i32 {
 
     let host_config = build_host_config(&host, port, &user, &auth, &cred, expected_distro.clone());
 
-    println!("\n=== SSH Integration: {}@{}:{} ({}) ===\n", user, host, port, expected_distro_str);
+    println!(
+        "\n=== SSH Integration: {}@{}:{} ({}) ===\n",
+        user, host, port, expected_distro_str
+    );
 
     let mut failures = 0usize;
 
@@ -132,7 +135,10 @@ async fn run() -> i32 {
     if skip_heavy || test_mode == "dind" {
         println!("[SKIP] initialize_host (SKIP_HEAVY_TESTS=1 or dind mode)");
     } else if !ssh_is_privileged {
-        println!("[SKIP] initialize_host (SSH_IS_PRIVILEGED not set for user '{}')", user);
+        println!(
+            "[SKIP] initialize_host (SSH_IS_PRIVILEGED not set for user '{}')",
+            user
+        );
     } else {
         println!("[INFO] initialize_host — this installs nftables and may take a while...");
         let result = ssh::initialize_host(&host_config).await;
@@ -148,7 +154,10 @@ async fn run() -> i32 {
                         swap_ok, bbr_ok, ssh_ok
                     );
                 } else {
-                    print_fail("initialize_host", "nftables configured step not found in log");
+                    print_fail(
+                        "initialize_host",
+                        "nftables configured step not found in log",
+                    );
                     for line in &log {
                         println!("       {}", line);
                     }
@@ -159,7 +168,10 @@ async fn run() -> i32 {
                 let msg = e.to_string();
                 // Swap fallocate failure is a known container limitation
                 if msg.contains("fallocate") || msg.contains("swapfile") || msg.contains("swap") {
-                    println!("[WARN] initialize_host → swap step failed in container (expected): {}", msg);
+                    println!(
+                        "[WARN] initialize_host → swap step failed in container (expected): {}",
+                        msg
+                    );
                 } else {
                     print_fail("initialize_host", &msg);
                     failures += 1;
@@ -199,7 +211,10 @@ async fn run() -> i32 {
                 match check {
                     Ok(true) => print_pass("install_docker → installed"),
                     Ok(false) => {
-                        print_fail("install_docker", "install succeeded but docker not found in PATH");
+                        print_fail(
+                            "install_docker",
+                            "install succeeded but docker not found in PATH",
+                        );
                         failures += 1;
                     }
                     Err(e) => {
@@ -238,7 +253,9 @@ async fn run() -> i32 {
     // 11. check_dure_service_processes (clean image: no dure-mycart container → (false, false))
     let result = dure_mycart::check_dure_service_processes(&host_config, None).await;
     match result {
-        Ok((false, false)) => print_pass("check_dure_service_processes → (false, false) (expected)"),
+        Ok((false, false)) => {
+            print_pass("check_dure_service_processes → (false, false) (expected)")
+        }
         Ok((xmpp, fail2ban)) => println!(
             "[WARN] check_dure_service_processes → xmpp={} fail2ban={} (unexpected on clean image)",
             xmpp, fail2ban
@@ -266,13 +283,20 @@ async fn run() -> i32 {
     } else {
         println!("[INFO] install_dure_mycart — cloning dure-mycart repo...");
         let env_config: HashMap<String, String> = HashMap::new();
-        let install_result = dure_mycart::install_dure_mycart(&host_config, "test.local", &env_config, None).await;
+        let install_result =
+            dure_mycart::install_dure_mycart(&host_config, "test.local", &env_config, None).await;
         match install_result {
             Ok(progress) => {
-                print_pass(&format!("install_dure_mycart → {} steps: last={:?}", progress.len(), progress.last()));
+                print_pass(&format!(
+                    "install_dure_mycart → {} steps: last={:?}",
+                    progress.len(),
+                    progress.last()
+                ));
                 // verify repo installed
                 match dure_mycart::check_dure_mycart(&host_config, None).await {
-                    Ok((true, _)) => print_pass("check_dure_mycart → installed (expected after install)"),
+                    Ok((true, _)) => {
+                        print_pass("check_dure_mycart → installed (expected after install)")
+                    }
                     Ok((false, _)) => {
                         print_fail("check_dure_mycart", "install reported ok but dir missing");
                         failures += 1;
@@ -284,7 +308,10 @@ async fn run() -> i32 {
                 }
                 // verify service processes inside container
                 match dure_mycart::check_dure_service_processes(&host_config, None).await {
-                    Ok((xmpp, fail2ban)) => println!("[INFO] check_dure_service_processes post-install → xmpp={} fail2ban={}", xmpp, fail2ban),
+                    Ok((xmpp, fail2ban)) => println!(
+                        "[INFO] check_dure_service_processes post-install → xmpp={} fail2ban={}",
+                        xmpp, fail2ban
+                    ),
                     Err(e) => println!("[WARN] check_dure_service_processes → {}", e),
                 }
                 dind_installed = true;
@@ -298,7 +325,9 @@ async fn run() -> i32 {
     // 14. check_xmppproxy — installed env if dind_installed, else clean image
     let result = ssh::check_xmppproxy(&host_config).await;
     match result {
-        Ok(true) if dind_installed => print_pass("check_xmppproxy → running (expected after install)"),
+        Ok(true) if dind_installed => {
+            print_pass("check_xmppproxy → running (expected after install)")
+        }
         Ok(false) if dind_installed => {
             print_fail("check_xmppproxy", "not running after install");
             failures += 1;
@@ -314,7 +343,9 @@ async fn run() -> i32 {
     // 15. check_fail2banrs — installed env if dind_installed, else clean image
     let result = ssh::check_fail2banrs(&host_config).await;
     match result {
-        Ok(true) if dind_installed => print_pass("check_fail2banrs → running (expected after install)"),
+        Ok(true) if dind_installed => {
+            print_pass("check_fail2banrs → running (expected after install)")
+        }
         Ok(false) if dind_installed => {
             print_fail("check_fail2banrs", "not running after install");
             failures += 1;
@@ -345,7 +376,14 @@ async fn run() -> i32 {
     }
 }
 
-fn build_host_config(host: &str, port: u16, user: &str, auth: &str, cred: &str, distro: LinuxDistro) -> SshHostConfig {
+fn build_host_config(
+    host: &str,
+    port: u16,
+    user: &str,
+    auth: &str,
+    cred: &str,
+    distro: LinuxDistro,
+) -> SshHostConfig {
     let host_string = format!("{}@{}", user, host);
     match auth {
         "key" => SshHostConfig {

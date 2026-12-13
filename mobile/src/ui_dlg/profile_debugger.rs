@@ -277,8 +277,6 @@ impl DlgDbDebugger {
         &self,
         _conn: &mut SqliteConnection,
     ) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
-        
-        
         // Get all A records as a sample (DNS cache is per-domain and type)
         // ponytail: Just show empty result - DNS cache needs specific domain
         let cols = vec![

@@ -20,7 +20,6 @@ use crate::ui_dlg::platform::{
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ui_dlg::platform::AddVmDialog;
 
-
 // Button spacing matching Platform tab
 const BUTTON_VERTICAL_SPACING: f32 = 4.0;
 const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
@@ -203,8 +202,7 @@ enum PlatformAction {
 }
 
 /// Operation state for visual feedback with timestamps
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum OperationState {
     #[default]
     Idle,
@@ -222,7 +220,6 @@ pub enum OperationState {
         failed_at: i64,
     },
 }
-
 
 /// Platform tab state
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
@@ -1644,10 +1641,7 @@ impl PlatformTab {
             }
 
             // Show recent errors
-            if let Some(error) = vm
-                .recent_errors()
-                .iter().rfind(|e| e.actor == "platform")
-            {
+            if let Some(error) = vm.recent_errors().iter().rfind(|e| e.actor == "platform") {
                 use egui_material3::theme::get_global_color;
                 ui.label(
                     egui::RichText::new(format!("️ Error in {}: {}", error.operation, error.error))
@@ -1934,14 +1928,14 @@ impl PlatformTab {
                                                     "platform-button-reauth-tooltip"
                                                 ))
                                                 .clicked()
-                                            {
-                                                ui.data_mut(|d| {
-                                                    d.insert_temp(
-                                                        egui::Id::new("platform_action_reauth"),
-                                                        row_for_actions.project_id.clone(),
-                                                    )
-                                                });
-                                            }
+                                        {
+                                            ui.data_mut(|d| {
+                                                d.insert_temp(
+                                                    egui::Id::new("platform_action_reauth"),
+                                                    row_for_actions.project_id.clone(),
+                                                )
+                                            });
+                                        }
 
                                         // Billing (disabled when re-auth required)
                                         #[cfg(not(any(
@@ -2589,10 +2583,11 @@ impl PlatformTab {
 
         // Delete Platform dialog
         if let crate::ui_dlg::platform::DeletePlatformConfirmAction::Delete {
-                platform_name,
-                delete_vms,
-                delete_project,
-            } = self.delete_platform_confirm_dialog.show(ui.ctx()) {
+            platform_name,
+            delete_vms,
+            delete_project,
+        } = self.delete_platform_confirm_dialog.show(ui.ctx())
+        {
             self.handle_delete_platform(
                 current_profile,
                 platform_name,
@@ -2605,9 +2600,10 @@ impl PlatformTab {
         // Select Project dialog
         #[cfg(not(target_arch = "wasm32"))]
         if let crate::ui_dlg::platform::SelectProjectAction::Select {
-                platform_name,
-                project_id,
-            } = self.select_project_dialog.show(ui.ctx()) {
+            platform_name,
+            project_id,
+        } = self.select_project_dialog.show(ui.ctx())
+        {
             self.handle_select_project(
                 current_profile,
                 platform_name,
@@ -2618,12 +2614,13 @@ impl PlatformTab {
 
         // Delete VM dialog
         if let crate::ui_dlg::platform::DeleteVmAction::Delete {
-                platform,
-                vm_name,
-                zone,
-                force,
-                release_ip,
-            } = self.delete_vm_dialog.show(ui.ctx()) {
+            platform,
+            vm_name,
+            zone,
+            force,
+            release_ip,
+        } = self.delete_vm_dialog.show(ui.ctx())
+        {
             self.handle_delete_vm(
                 current_profile,
                 platform,
@@ -2636,13 +2633,16 @@ impl PlatformTab {
         }
 
         // Billing dialog
-        if let crate::ui_dlg::platform::BillingAction::Refresh = self.billing_dialog.show(ui.ctx()) {
+        if let crate::ui_dlg::platform::BillingAction::Refresh = self.billing_dialog.show(ui.ctx())
+        {
             self.billing_dialog.open = true;
             self.handle_billing_refresh(current_profile, vm.as_deref_mut());
         }
 
         // Bind VM dialog
-        if let crate::ui_dlg::platform::BindVmAction::Bind { platform } = self.bind_vm_dialog.show(ui.ctx()) {
+        if let crate::ui_dlg::platform::BindVmAction::Bind { platform } =
+            self.bind_vm_dialog.show(ui.ctx())
+        {
             self.handle_bind_vm(current_profile, platform, vm.as_deref_mut());
         }
 
@@ -2685,23 +2685,20 @@ impl PlatformTab {
 
         // Add/Edit Firewall Rule dialog (renders on top when open)
         if let crate::ui_dlg::platform::AddFirewallAction::Save {
-                rule_data,
-                edit_idx,
-            } = self.add_firewall_dialog.show(ui.ctx()) {
-            self.handle_add_firewall_save(
-                current_profile,
-                rule_data,
-                edit_idx,
-                vm.as_deref_mut(),
-            );
+            rule_data,
+            edit_idx,
+        } = self.add_firewall_dialog.show(ui.ctx())
+        {
+            self.handle_add_firewall_save(current_profile, rule_data, edit_idx, vm.as_deref_mut());
         }
 
         // Delete Firewall Rule confirmation dialog
         if let crate::ui_dlg::platform::DeleteFirewallConfirmAction::Delete {
-                rule_name,
-                platform,
-                rule_idx,
-            } = self.delete_firewall_confirm_dialog.show(ui.ctx()) {
+            rule_name,
+            platform,
+            rule_idx,
+        } = self.delete_firewall_confirm_dialog.show(ui.ctx())
+        {
             self.handle_delete_firewall_rule(
                 current_profile,
                 rule_name,
@@ -2712,7 +2709,9 @@ impl PlatformTab {
         }
 
         // Restart VM confirmation dialog
-        if let crate::ui_dlg::platform::RestartVmConfirmAction::Restart { vm_name, platform } = self.restart_vm_confirm_dialog.show(ui.ctx()) {
+        if let crate::ui_dlg::platform::RestartVmConfirmAction::Restart { vm_name, platform } =
+            self.restart_vm_confirm_dialog.show(ui.ctx())
+        {
             dure_info!(
                 "Restart confirmed for VM '{}' on platform '{}'",
                 vm_name,
@@ -2920,7 +2919,8 @@ impl PlatformTab {
 
                         // Compute SSH status from cached results only (no blocking)
                         let project_id_key = platform
-                            .gcp_selected_project_id.as_deref()
+                            .gcp_selected_project_id
+                            .as_deref()
                             .unwrap_or("unknown");
 
                         // Load cached SSH result from config if no live test result (Task 6)
@@ -3062,8 +3062,11 @@ impl PlatformTab {
                                 // Check if SSH host already exists with this IP
                                 let exists = app_config.ssh_hosts.iter().any(|ssh_host| {
                                     // Parse host to extract IP (format: "root@IP" or "user@IP" or just "IP")
-                                    let host_ip =
-                                        ssh_host.host.split('@').next_back().unwrap_or(&ssh_host.host);
+                                    let host_ip = ssh_host
+                                        .host
+                                        .split('@')
+                                        .next_back()
+                                        .unwrap_or(&ssh_host.host);
                                     host_ip == external_ip
                                 });
 
@@ -3736,9 +3739,10 @@ impl PlatformTab {
             if ui
                 .add(MaterialButton::outlined(tr!("previous")).enabled(can_go_back))
                 .clicked()
-                && self.wizard_current_step > 0 {
-                    self.wizard_current_step -= 1;
-                }
+                && self.wizard_current_step > 0
+            {
+                self.wizard_current_step -= 1;
+            }
 
             ui.add_space(10.0);
 

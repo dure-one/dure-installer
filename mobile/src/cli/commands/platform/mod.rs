@@ -290,7 +290,9 @@ pub async fn execute_platform_addvm(
         name: instance_name.clone(),
         instance_id: vm_detail.id,
         zone: zone.clone(),
-        gcp_region: zone.rsplit_once('-').map(|x| x.0)
+        gcp_region: zone
+            .rsplit_once('-')
+            .map(|x| x.0)
             .map(|s| s.to_string())
             .unwrap_or_else(|| zone.clone()),
         gcp_project_id: project_id,
@@ -387,7 +389,9 @@ pub async fn execute_platform_bindvm(
         name: instance_name.clone(),
         instance_id: inst.id,
         zone: zone.clone(),
-        gcp_region: zone.rsplit_once('-').map(|x| x.0)
+        gcp_region: zone
+            .rsplit_once('-')
+            .map(|x| x.0)
             .map(|s| s.to_string())
             .unwrap_or_else(|| zone.clone()),
         gcp_project_id: project_id,

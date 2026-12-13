@@ -16,8 +16,7 @@ const BUTTON_VERTICAL_SPACING: f32 = 4.0;
 const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback with timestamps
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum OperationState {
     #[default]
     Idle,
@@ -71,7 +70,6 @@ impl OperationState {
         *self = Self::Idle;
     }
 }
-
 
 /// SSH connection check result
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -261,9 +259,9 @@ fn render_operations_column(
                     .add(MaterialButton::outlined(tr!("ssh-button-install-host")).small())
                     .on_hover_text(tr!("ssh-button-install-host-tooltip"))
                     .clicked()
-                {
-                    *action_trigger = Some(SshAction::InstallHost(row.host.clone()));
-                }
+            {
+                *action_trigger = Some(SshAction::InstallHost(row.host.clone()));
+            }
 
             // Check Docker (always)
             if ui
@@ -1605,16 +1603,17 @@ impl SshTab {
         // Add host dialog
         use crate::ui_dlg::ssh::AddHostAction;
         if let AddHostAction::Add {
-                host,
-                port,
-                use_password,
-                password_keyring_domain,
-                use_private_key,
-                keyring_domain,
-                su_keyring_domain,
-            } = self
+            host,
+            port,
+            use_password,
+            password_keyring_domain,
+            use_private_key,
+            keyring_domain,
+            su_keyring_domain,
+        } = self
             .add_dialog
-            .show(ui.ctx(), current_profile_kdbx.as_deref()) {
+            .show(ui.ctx(), current_profile_kdbx.as_deref())
+        {
             self.handle_add_host(
                 profile,
                 host,
@@ -1630,17 +1629,18 @@ impl SshTab {
         // Edit host dialog
         use crate::ui_dlg::ssh::EditHostAction;
         if let EditHostAction::Save {
-                original_host,
-                host,
-                port,
-                use_password,
-                password_keyring_domain,
-                use_private_key,
-                keyring_domain,
-                su_keyring_domain,
-            } = self
+            original_host,
+            host,
+            port,
+            use_password,
+            password_keyring_domain,
+            use_private_key,
+            keyring_domain,
+            su_keyring_domain,
+        } = self
             .edit_dialog
-            .show(ui.ctx(), current_profile_kdbx.as_deref()) {
+            .show(ui.ctx(), current_profile_kdbx.as_deref())
+        {
             self.handle_edit_host(
                 profile,
                 original_host,
@@ -1679,7 +1679,9 @@ impl SshTab {
 
         // Remove Dure dialog
         use crate::ui_dlg::ssh::RemoveDureAction;
-        if let RemoveDureAction::Remove { host, delete_data } = self.remove_dure_dialog.show(ui.ctx()) {
+        if let RemoveDureAction::Remove { host, delete_data } =
+            self.remove_dure_dialog.show(ui.ctx())
+        {
             self.handle_remove_dure(profile, host, delete_data, ui);
         }
     }
@@ -2100,7 +2102,9 @@ impl SshTab {
         }
 
         // Remove Docker confirmation dialog
-        if let crate::ui_dlg::ssh::RemoveDockerConfirmAction::Remove { host } = self.remove_docker_confirm_dialog.show(ui.ctx()) {
+        if let crate::ui_dlg::ssh::RemoveDockerConfirmAction::Remove { host } =
+            self.remove_docker_confirm_dialog.show(ui.ctx())
+        {
             dure_info!("Remove Docker confirmed for host '{}'", host);
 
             // Set operation state to InProgress
