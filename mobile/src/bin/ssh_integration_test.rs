@@ -269,7 +269,7 @@ async fn run() -> i32 {
         let install_result = dure_mycart::install_dure_mycart(&host_config, "test.local", &env_config, None).await;
         match install_result {
             Ok(progress) => {
-                print_pass(&format!("install_dure_mycart → {} steps", progress.len()));
+                print_pass(&format!("install_dure_mycart → {} steps: last={:?}", progress.len(), progress.last()));
                 // verify repo installed
                 match dure_mycart::check_dure_mycart(&host_config, None).await {
                     Ok((true, _)) => print_pass("check_dure_mycart → installed (expected after install)"),

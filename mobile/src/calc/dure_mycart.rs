@@ -454,30 +454,27 @@ pub async fn install_dure_with_config(
                     progress.push(output_trimmed.to_string());
                 }
 
-                // Wait for dure-mycart to become healthy (horust finishes launching services)
-                progress.push("Waiting for dure-mycart to be healthy...".to_string());
-                let mut retries = 30u32; // 30 * 2s = 60s
-                let mut became_healthy = false;
+                // Wait for horust to launch xmpp-proxy inside dure-mycart (health check
+                // only tells us horust itself is up, not that it has started services yet)
+                progress.push("Waiting for xmpp-proxy to start inside dure-mycart...".to_string());
+                let mut retries = 15u32; // 15 * 2s = 30s (debug: reduce for faster iteration)
+                let mut services_started = false;
                 while retries > 0 {
-                    let check = "docker ps --format '{{.Names}}\t{{.Status}}' 2>/dev/null";
+                    let check = "docker exec dure-mycart /bin/busybox sh -c \
+                        '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q xmpp-proxy' \
+                        2>/dev/null && echo running || echo waiting";
                     if let Ok(out) = ssh::execute_command(host_config, check, profile_keyring).await {
-                        let healthy = out.lines()
-                            .filter(|l| l.contains("dure-mycart"))
-                            .any(|l| {
-                                let lower = l.to_lowercase();
-                                lower.contains("healthy") && !lower.contains("starting")
-                            });
-                        if healthy {
-                            progress.push(" dure-mycart healthy".to_string());
-                            became_healthy = true;
+                        if out.trim() == "running" {
+                            progress.push(" xmpp-proxy started".to_string());
+                            services_started = true;
                             break;
                         }
                     }
                     smol::Timer::after(std::time::Duration::from_secs(2)).await;
                     retries -= 1;
                 }
-                if !became_healthy {
-                    progress.push(" dure-mycart not healthy after 60s, continuing anyway".to_string());
+                if !services_started {
+                    progress.push(" xmpp-proxy not started after 30s, continuing anyway".to_string());
                 }
 
                 // Post-install: Initialize dure-mycart and register prosody admins
@@ -834,7 +831,8 @@ pub async fn install_dure_mycart(
     let compose_up = if use_dev {
         "cd /srv/dure-mycart/prosody-mycart-stack && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d"
     } else {
-        "cd /srv/dure-mycart/prosody-mycart-stack && docker compose -f docker-compose.yml up -d"
+        // No explicit -f: compose auto-reads docker-compose.yml + docker-compose.override.yml if present
+        "cd /srv/dure-mycart/prosody-mycart-stack && docker compose up -d"
     };
 
     match ssh::execute_command(host_config, compose_up, profile_keyring).await {
@@ -844,6 +842,27 @@ pub async fn install_dure_mycart(
                 progress.push(format!("  {}", line));
             }
             progress.push("Dure-mycart installed and started".to_string());
+            // Wait for horust to launch fail2ban-rs inside dure-mycart (reliable service)
+            progress.push("Waiting for fail2ban-rs to start inside dure-mycart...".to_string());
+            let mut retries = 60u32; // 60 * 2s = 120s
+            let mut services_started = false;
+            while retries > 0 {
+                let check = "docker exec dure-mycart /bin/busybox sh -c \
+                    '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q fail2ban' \
+                    2>/dev/null && echo running || echo waiting";
+                if let Ok(out) = ssh::execute_command(host_config, check, profile_keyring).await {
+                    if out.trim() == "running" {
+                        progress.push(" fail2ban-rs started".to_string());
+                        services_started = true;
+                        break;
+                    }
+                }
+                smol::Timer::after(std::time::Duration::from_secs(2)).await;
+                retries -= 1;
+            }
+            if !services_started {
+                progress.push(" fail2ban-rs not started after 120s".to_string());
+            }
         }
         Err(e) => {
             let error_msg = e.to_string();

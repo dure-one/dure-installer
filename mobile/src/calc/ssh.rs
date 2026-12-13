@@ -888,15 +888,16 @@ table inet filter {
 
     /// Check if fail2ban-rs is running (inside dure-mycart container, or as host binary/service)
     pub async fn check_fail2banrs(host_config: &SshHostConfig) -> Result<bool> {
-        let cmd = "docker exec dure-mycart /bin/busybox sh -c \
-                   '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q fail2ban' \
-                   2>/dev/null && echo found \
-                   || command -v fail2ban-rs >/dev/null 2>&1 && echo found \
-                   || systemctl is-active fail2ban-rs 2>/dev/null \
-                   || echo missing";
+        let cmd = "if docker exec dure-mycart /bin/busybox sh -c \
+                     '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q fail2ban' \
+                     2>/dev/null; \
+                   then echo found; \
+                   elif systemctl is-active fail2ban-rs >/dev/null 2>&1; \
+                   then echo found; \
+                   else echo missing; \
+                   fi";
         let output = execute_command(host_config, cmd, None).await?;
-        let t = output.trim();
-        Ok(t == "found" || t == "active")
+        Ok(output.trim() == "found")
     }
 }
 

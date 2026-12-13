@@ -24,6 +24,19 @@ RUN echo 'root:changeme' | chpasswd && \
 # Pre-clone repo so install_dure_mycart only does git pull (much faster than full clone)
 RUN mkdir -p /srv && git clone --depth 1 https://github.com/dure-one/dure-mycart.git /srv/dure-mycart
 
+# Generate self-signed TLS cert for test.local so xmpp-proxy can start
+RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /opt/dure-certs \
+    && openssl req -x509 -newkey rsa:2048 \
+        -keyout /opt/dure-certs/privkey.pem \
+        -out /opt/dure-certs/fullchain.pem \
+        -days 3650 -nodes -subj "/CN=test.local"
+
+# Override: bind-mount test certs and add NET_ADMIN so fail2ban-rs nftables works
+RUN printf 'services:\n  dure-mycart:\n    cap_add:\n      - NET_ADMIN\n      - NET_RAW\n    volumes:\n      - /opt/dure-certs:/certs\n' \
+    > /srv/dure-mycart/prosody-mycart-stack/docker-compose.override.yml
+
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
