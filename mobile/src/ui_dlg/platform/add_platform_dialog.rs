@@ -1,7 +1,7 @@
 pub use super::add_platform_dialog_stt::*;
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{wizard::WizardDialog, MaterialButton};
+use egui_material3::{dialog::DialogType, MaterialButton, MaterialDialog};
 use std::cell::Cell;
 
 impl AddPlatformDialog {
@@ -78,101 +78,132 @@ impl AddPlatformDialog {
         let existing_project_id = self.existing_project_id.clone();
         let project_count = self.project_list.len();
 
-        let wizard = WizardDialog::new(wizard_id, title, &mut self.open)
-            .can_next(can_next)
-            .on_finish(|| finish_clicked.set(true));
+        let step_count = if self.reauth_mode { 2usize } else { 3usize };
+        let is_last_step = current_step + 1 >= step_count;
+        let step_key = wizard_id.with("step");
+        let ctx_back = ctx.clone();
+        let ctx_next = ctx.clone();
 
-        let wizard = if self.reauth_mode {
-            wizard
-                .step("Connect", |ui| {
-                    render_connect_step(
-                        ui,
-                        &connected_email,
-                        oauth_waiting,
-                        &oauth_url,
-                        &connect_clicked,
-                    );
-                })
-                .step("Confirm", |ui| {
-                    if let Some(email) = &connected_email {
-                        ui.colored_label(
-                            egui::Color32::from_rgb(76, 175, 80),
-                            format!("Connected as: {}", email),
-                        );
-                        ui.add_space(8.0);
-                    }
-                    ui.label(format!("Project: {}", existing_project_id));
-                })
-        } else {
-            wizard
-                .step("Platform", |ui| {
-                    ui.label(tr!("platform-add-configure"));
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        ui.label(tr!("platform-add-type"));
-                        egui::ComboBox::from_id_salt("platform_type_combo")
-                            .selected_text(&self.platform_type)
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.platform_type,
-                                    "gcp".to_string(),
-                                    "GCP (Google Cloud Platform)",
+        let mut open = self.open;
+
+        let mut dialog = MaterialDialog::new(wizard_id, title, &mut open)
+            .dialog_type(DialogType::Form)
+            .content(|ui, _open| {
+                if self.reauth_mode {
+                    match current_step {
+                        0 => render_connect_step(
+                            ui,
+                            &connected_email,
+                            oauth_waiting,
+                            &oauth_url,
+                            &connect_clicked,
+                        ),
+                        _ => {
+                            if let Some(email) = &connected_email {
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(76, 175, 80),
+                                    format!("Connected as: {}", email),
                                 );
-                            });
-                    });
-                })
-                .step("Connect", |ui| {
-                    render_connect_step(
-                        ui,
-                        &connected_email,
-                        oauth_waiting,
-                        &oauth_url,
-                        &connect_clicked,
-                    );
-                })
-                .step("Project", |ui| {
-                    ui.label(tr!("platform-add-project"));
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        ui.radio_value(&mut self.create_new, false, "Select Existing");
-                        ui.radio_value(&mut self.create_new, true, "Create New");
-                    });
-                    ui.add_space(8.0);
-                    if self.create_new {
-                        ui.label(tr!("platform-add-project-id"));
-                        ui.add_space(4.0);
-                        ui.text_edit_singleline(&mut self.new_project_id);
-                        ui.add_space(4.0);
-                        ui.colored_label(
-                            egui_material3::theme::get_global_color("onSurfaceVariant"),
-                            "Project ID must be 6-30 characters, lowercase letters, digits, hyphens",
-                        );
-                    } else {
-                        ui.label(format!("Select Project ({} available):", project_count));
-                        ui.add_space(4.0);
-                        egui::ScrollArea::vertical()
-                            .max_height(200.0)
-                            .show(ui, |ui| {
-                                for (idx, (project_id, project_name)) in
-                                    self.project_list.iter().enumerate()
-                                {
-                                    let is_selected = self.selected_project == Some(idx);
-                                    if ui
-                                        .selectable_label(
-                                            is_selected,
-                                            format!("{} ({})", project_name, project_id),
-                                        )
-                                        .clicked()
-                                    {
-                                        self.selected_project = Some(idx);
-                                    }
-                                }
-                            });
+                                ui.add_space(8.0);
+                            }
+                            ui.label(format!("Project: {}", existing_project_id));
+                        }
                     }
-                })
-        };
+                } else {
+                    match current_step {
+                        0 => {
+                            ui.label(tr!("platform-add-configure"));
+                            ui.add_space(8.0);
+                            ui.horizontal(|ui| {
+                                ui.label(tr!("platform-add-type"));
+                                egui::ComboBox::from_id_salt("platform_type_combo")
+                                    .selected_text(&self.platform_type)
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(
+                                            &mut self.platform_type,
+                                            "gcp".to_string(),
+                                            "GCP (Google Cloud Platform)",
+                                        );
+                                    });
+                            });
+                        }
+                        1 => render_connect_step(
+                            ui,
+                            &connected_email,
+                            oauth_waiting,
+                            &oauth_url,
+                            &connect_clicked,
+                        ),
+                        _ => {
+                            ui.label(tr!("platform-add-project"));
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                ui.radio_value(&mut self.create_new, false, "Select Existing");
+                                ui.radio_value(&mut self.create_new, true, "Create New");
+                            });
+                            ui.add_space(8.0);
+                            if self.create_new {
+                                ui.label(tr!("platform-add-project-id"));
+                                ui.add_space(4.0);
+                                ui.text_edit_singleline(&mut self.new_project_id);
+                                ui.add_space(4.0);
+                                ui.colored_label(
+                                    egui_material3::theme::get_global_color("onSurfaceVariant"),
+                                    "Project ID must be 6-30 characters, lowercase letters, digits, hyphens",
+                                );
+                            } else {
+                                ui.label(format!("Select Project ({} available):", project_count));
+                                ui.add_space(4.0);
+                                egui::ScrollArea::vertical()
+                                    .max_height(200.0)
+                                    .show(ui, |ui| {
+                                        for (idx, (project_id, project_name)) in
+                                            self.project_list.iter().enumerate()
+                                        {
+                                            let is_selected = self.selected_project == Some(idx);
+                                            if ui
+                                                .selectable_label(
+                                                    is_selected,
+                                                    format!("{} ({})", project_name, project_id),
+                                                )
+                                                .clicked()
+                                            {
+                                                self.selected_project = Some(idx);
+                                            }
+                                        }
+                                    });
+                            }
+                        }
+                    }
+                }
+            });
 
-        wizard.show(ctx);
+        if current_step > 0 {
+            dialog = dialog.text_action("Back", move || {
+                ctx_back.data_mut(|d| {
+                    let s: usize = d.get_temp(step_key).unwrap_or(0);
+                    if s > 0 {
+                        d.insert_temp(step_key, s - 1);
+                    }
+                });
+            });
+        }
+
+        if is_last_step {
+            dialog = dialog.filled_action("Finish", || finish_clicked.set(true));
+        } else if can_next {
+            dialog = dialog.filled_action("Next", move || {
+                ctx_next.data_mut(|d| {
+                    let s: usize = d.get_temp(step_key).unwrap_or(0);
+                    d.insert_temp(step_key, s + 1);
+                });
+            });
+        } else {
+            dialog = dialog.filled_tonal_action("Next", || {});
+        }
+
+        dialog.show(ctx);
+        self.open = open;
 
         if connect_clicked.get() {
             return AddPlatformAction::Connect;

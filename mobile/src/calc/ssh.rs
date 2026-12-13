@@ -330,9 +330,15 @@ mod desktop_impl {
         };
 
         for cmd in &nft_commands {
-            execute_command(host_config, cmd, None)
-                .await
-                .context(format!("Failed to execute: {}", cmd))?;
+            let result = execute_command(host_config, cmd, None).await;
+            if let Err(e) = result {
+                if cmd.contains("systemctl") {
+                    // systemd may not be running (containers, alternative init); non-fatal
+                    progress_log.push(format!(" systemctl warning (non-fatal): {}", e));
+                } else {
+                    return Err(e).context(format!("Failed to execute: {}", cmd));
+                }
+            }
         }
 
         progress_log.push("Configuring nftables firewall...".to_string());
@@ -375,16 +381,46 @@ table inet filter {
 
         progress_log.push(" nftables configured".to_string());
 
-        // Step 4: Install dure server (placeholder - actual implementation needed)
-        progress_log.push("Installing dure server...".to_string());
+        // Step 4: Enable BBR congestion control (best-effort; fails silently in containers)
+        progress_log.push("Enabling BBR congestion control...".to_string());
+        let bbr_append = r#"grep -q 'default_qdisc=fq' /etc/sysctl.conf 2>/dev/null || printf '\n# Added by Dure\nnet.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' >> /etc/sysctl.conf"#;
+        let _ = execute_command(host_config, bbr_append, None).await;
+        let _ = execute_command(host_config, "sysctl -p 2>/dev/null || true", None).await;
+        progress_log.push(" BBR configured (best-effort)".to_string());
 
-        // TODO: Implement actual dure server installation
-        // This would typically involve:
-        // - Uploading the binary
-        // - Creating systemd service
-        // - Starting the service
-
-        progress_log.push(" Dure server installation not yet implemented".to_string());
+        // Step 5: Configure SSH for root key authentication
+        progress_log.push("Configuring SSH...".to_string());
+        for cmd in &[
+            "sudo mkdir -p /root/.ssh && sudo chmod 700 /root/.ssh",
+            "sudo touch /root/.ssh/authorized_keys && sudo chmod 600 /root/.ssh/authorized_keys",
+        ] {
+            execute_command(host_config, cmd, None).await?;
+        }
+        // Append user's SSH public key if available (derives from private_key_path.pub)
+        if let Some(key_path) = &host_config.private_key_path {
+            let pub_key_path = format!("{}.pub", key_path);
+            if let Ok(pub_key) = std::fs::read_to_string(&pub_key_path) {
+                let pub_key = pub_key.trim().to_string();
+                if !pub_key.is_empty() {
+                    let add_key_cmd = format!(
+                        "sudo grep -qxF '{}' /root/.ssh/authorized_keys 2>/dev/null || echo '{}' | sudo tee -a /root/.ssh/authorized_keys > /dev/null",
+                        pub_key, pub_key
+                    );
+                    execute_command(host_config, &add_key_cmd, None).await?;
+                    progress_log.push(" SSH public key added to authorized_keys".to_string());
+                }
+            }
+        }
+        for cmd in &[
+            "sudo sed -i 's/#*PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config",
+            "sudo sed -i 's/#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config",
+            "sudo sed -i 's/#*PubkeyAuthentication.*/PubkeyAuthentication yes/' /etc/ssh/sshd_config",
+        ] {
+            execute_command(host_config, cmd, None).await?;
+        }
+        // restart non-fatal (no systemd in containers)
+        let _ = execute_command(host_config, "sudo systemctl restart sshd || sudo systemctl restart ssh", None).await;
+        progress_log.push(" SSH configured".to_string());
 
         // Step 5: Test connection to dure server
         progress_log.push("Testing dure server connection...".to_string());
@@ -577,17 +613,20 @@ table inet filter {
     /// Get comprehensive Linux system status via SSH
     pub async fn get_linux_status(host_config: &SshHostConfig) -> Result<LinuxStatus> {
         // Execute multiple commands - use unwrap_or for resilience
+        let nonempty = |s: String| {
+            let t = s.trim().to_string();
+            if t.is_empty() { "unknown".to_string() } else { t }
+        };
+
         let uptime = execute_command(host_config, "uptime -p", None)
             .await
-            .unwrap_or_else(|_| "unknown".to_string())
-            .trim()
-            .to_string();
+            .map(nonempty)
+            .unwrap_or_else(|_| "unknown".to_string());
 
         let external_ip = execute_command(host_config, "curl -s ifconfig.me", None)
             .await
-            .unwrap_or_else(|_| "unknown".to_string())
-            .trim()
-            .to_string();
+            .map(nonempty)
+            .unwrap_or_else(|_| "unknown".to_string());
 
         let load = execute_command(
             host_config,
@@ -595,9 +634,8 @@ table inet filter {
             None,
         )
         .await
-        .unwrap_or_else(|_| "unknown".to_string())
-        .trim()
-        .to_string();
+        .map(nonempty)
+        .unwrap_or_else(|_| "unknown".to_string());
 
         let memory = execute_command(
             host_config,
@@ -605,9 +643,8 @@ table inet filter {
             None,
         )
         .await
-        .unwrap_or_else(|_| "unknown".to_string())
-        .trim()
-        .to_string();
+        .map(nonempty)
+        .unwrap_or_else(|_| "unknown".to_string());
 
         let disk = execute_command(
             host_config,
@@ -615,9 +652,8 @@ table inet filter {
             None,
         )
         .await
-        .unwrap_or_else(|_| "unknown".to_string())
-        .trim()
-        .to_string();
+        .map(nonempty)
+        .unwrap_or_else(|_| "unknown".to_string());
 
         let processes_output = execute_command(
             host_config,
@@ -657,13 +693,39 @@ table inet filter {
 
     /// Install Docker via convenience script
     pub async fn install_docker(host_config: &SshHostConfig) -> Result<()> {
-        // Download and execute Docker install script
+        // ensure curl exists (slim images may lack it)
+        // Rocky ships curl-minimal which conflicts with curl; swap it out first
+        let curl_cmd = if host_config.distro.uses_rpm() {
+            "sudo dnf install -y curl --allowerasing 2>/dev/null || true"
+        } else {
+            "which curl 2>/dev/null || sudo apt-get install -y -q curl"
+        };
+        execute_command(host_config, curl_cmd, None).await?;
+        // skip reinstall if docker binary already present (e.g. pre-installed in image)
+        let already = execute_command(host_config, "command -v docker", None).await;
+        if already.is_ok() {
+            // Restart to rebuild iptables/nftables chains (may have been flushed by firewall setup)
+            let _ = execute_command(
+                host_config,
+                "sudo systemctl restart docker 2>/dev/null || \
+                 (sudo pkill dockerd 2>/dev/null; sleep 1; \
+                  sudo sh -c 'nohup dockerd >>/var/log/dockerd.log 2>&1 & disown')",
+                None,
+            )
+            .await;
+            // Wait for daemon
+            let _ = execute_command(
+                host_config,
+                "timeout 15 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'",
+                None,
+            )
+            .await;
+            return Ok(());
+        }
         execute_command(host_config, "curl -fsSL https://get.docker.com | sh", None).await?;
-
-        // Enable and start Docker service
-        execute_command(host_config, "systemctl enable docker", None).await?;
-        execute_command(host_config, "systemctl start docker", None).await?;
-
+        // systemctl may fail in containers without systemd; non-fatal
+        let _ = execute_command(host_config, "systemctl enable docker", None).await;
+        let _ = execute_command(host_config, "systemctl start docker", None).await;
         Ok(())
     }
 
@@ -680,38 +742,6 @@ table inet filter {
         execute_command(host_config, remove_cmd, None).await?;
 
         Ok(())
-    }
-
-    /// Check if Ansible is installed
-    pub async fn check_ansible_installed(host_config: &SshHostConfig) -> Result<bool> {
-        let result = execute_command(host_config, "command -v ansible", None).await;
-        Ok(result.is_ok() && !result.unwrap().trim().is_empty())
-    }
-
-    /// Install Ansible (placeholder)
-    pub async fn install_ansible(_host_config: &SshHostConfig) -> Result<()> {
-        anyhow::bail!("Ansible installation not yet implemented")
-    }
-
-    /// Uninstall Ansible (placeholder)
-    pub async fn uninstall_ansible(_host_config: &SshHostConfig) -> Result<()> {
-        anyhow::bail!("Ansible uninstallation not yet implemented")
-    }
-
-    /// Check if Dure-WSS is installed
-    pub async fn check_dure_wss_installed(host_config: &SshHostConfig) -> Result<bool> {
-        let result = execute_command(host_config, "command -v dure", None).await;
-        Ok(result.is_ok() && !result.unwrap().trim().is_empty())
-    }
-
-    /// Install Dure-WSS (placeholder)
-    pub async fn install_dure_wss(_host_config: &SshHostConfig) -> Result<()> {
-        anyhow::bail!("Dure-WSS installation not yet implemented")
-    }
-
-    /// Uninstall Dure-WSS (placeholder)
-    pub async fn uninstall_dure_wss(_host_config: &SshHostConfig) -> Result<()> {
-        anyhow::bail!("Dure-WSS uninstallation not yet implemented")
     }
 
     /// Docker pull (stub implementation)
@@ -846,6 +876,22 @@ table inet filter {
 
         Ok((true, all_running, services))
     }
+
+    /// Check if xmppproxy container is running
+    pub async fn check_xmppproxy(host_config: &SshHostConfig) -> Result<bool> {
+        // xmpp-proxy runs as a process inside the dure-mycart container, not as a separate container
+        let cmd = "docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^dure-mycart$' && echo running || echo missing";
+        let output = execute_command(host_config, cmd, None).await?;
+        Ok(output.trim() == "running")
+    }
+
+    /// Check if fail2ban-rs is installed or active
+    pub async fn check_fail2banrs(host_config: &SshHostConfig) -> Result<bool> {
+        let cmd = "command -v fail2ban-rs >/dev/null 2>&1 && echo found || systemctl is-active fail2ban-rs 2>/dev/null || echo missing";
+        let output = execute_command(host_config, cmd, None).await?;
+        let t = output.trim();
+        Ok(t == "found" || t == "active")
+    }
 }
 
 // Re-export desktop implementation
@@ -926,36 +972,6 @@ pub async fn uninstall_docker(_host_config: &SshHostConfig) -> Result<()> {
 }
 
 #[cfg(any(target_os = "android", target_arch = "wasm32"))]
-pub async fn check_ansible_installed(_host_config: &SshHostConfig) -> Result<bool> {
-    Ok(false)
-}
-
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
-pub async fn install_ansible(_host_config: &SshHostConfig) -> Result<()> {
-    anyhow::bail!("Ansible installation not supported on this platform")
-}
-
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
-pub async fn uninstall_ansible(_host_config: &SshHostConfig) -> Result<()> {
-    anyhow::bail!("Ansible uninstallation not supported on this platform")
-}
-
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
-pub async fn check_dure_wss_installed(_host_config: &SshHostConfig) -> Result<bool> {
-    Ok(false)
-}
-
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
-pub async fn install_dure_wss(_host_config: &SshHostConfig) -> Result<()> {
-    anyhow::bail!("Dure-WSS installation not supported on this platform")
-}
-
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
-pub async fn uninstall_dure_wss(_host_config: &SshHostConfig) -> Result<()> {
-    anyhow::bail!("Dure-WSS uninstallation not supported on this platform")
-}
-
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
 pub fn docker_pull(_host_config: &SshHostConfig, _image: &str) -> Result<()> {
     anyhow::bail!("Docker pull not supported on this platform")
 }
@@ -1027,16 +1043,34 @@ pub async fn check_dure_mycart(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> Result<(bool, bool, Vec<String>)> {
-    let output = execute_command(
+    let repo_output = execute_command(
         host_config,
-        "systemctl is-active dure-mycart 2>/dev/null || echo inactive",
+        "test -d /srv/dure-mycart && echo exists || echo missing",
         profile_keyring,
     )
     .await?;
-    let installed = !output.contains("not found");
-    let running = output.trim() == "active";
-    let services = vec![];
-    Ok((installed, running, services))
+    if repo_output.trim() == "missing" {
+        return Ok((false, false, vec![]));
+    }
+    let compose_output = execute_command(
+        host_config,
+        "cd /srv/dure-mycart/prosody-mycart-stack && docker compose ps --format '{{.Service}}:{{.State}}' 2>/dev/null || echo error",
+        profile_keyring,
+    )
+    .await?;
+    if compose_output.trim() == "error" {
+        return Ok((true, false, vec![]));
+    }
+    let mut services = Vec::new();
+    for line in compose_output.lines() {
+        if let Some((service, state)) = line.split_once(':') {
+            if state.contains("running") || state.contains("up") {
+                services.push(service.to_string());
+            }
+        }
+    }
+    let all_running = !services.is_empty();
+    Ok((true, all_running, services))
 }
 
 /// Get comprehensive system status using full monitoring script
@@ -1283,6 +1317,17 @@ pub async fn check_dure_mycart(
 ) -> Result<(bool, bool, Vec<String>)> {
     Ok((false, false, vec![]))
 }
+
+#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+pub async fn check_xmppproxy(_host_config: &SshHostConfig) -> Result<bool> {
+    Ok(false)
+}
+
+#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+pub async fn check_fail2banrs(_host_config: &SshHostConfig) -> Result<bool> {
+    Ok(false)
+}
+
 /// Load SSH private key content from file path
 ///
 /// Returns None if file doesn't exist or can't be read

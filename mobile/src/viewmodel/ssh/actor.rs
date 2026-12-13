@@ -1124,17 +1124,6 @@ impl SshActor {
         ))
     }
 
-    async fn deploy_dure_wss(
-        &mut self,
-        _host_name: String,
-        _domain: String,
-        _acme_email: String,
-    ) -> anyhow::Result<()> {
-        Err(anyhow::anyhow!(
-            "Dure WSS deployment not yet implemented in ViewModel"
-        ))
-    }
-
     async fn get_linux_status(&mut self, name: String) -> anyhow::Result<()> {
         dure_debug!(" SSH Actor: get_linux_status called for '{}'", name);
         self.send_progress("get_linux_status", 0.1, "Loading host configuration...")

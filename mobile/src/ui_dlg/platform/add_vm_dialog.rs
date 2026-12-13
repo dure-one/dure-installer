@@ -354,7 +354,6 @@ impl AddVmDialog {
 
         MaterialDialog::new(egui::Id::new("add_vm_dialog"), "Add VM", &mut open)
             .max_height(h)
-            .min_height(h)
             .scrollable(true)
             .dialog_type(DialogType::Form)
             .content(|ui, _open| {

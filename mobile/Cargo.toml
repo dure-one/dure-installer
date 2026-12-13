@@ -38,6 +38,10 @@ crate-type = ["cdylib", "rlib"]
 name = "dure-installer"
 path = "src/main.rs"
 
+[[bin]]
+name = "ssh-integration-test"
+path = "src/bin/ssh_integration_test.rs"
+
 [dependencies]
 # Core dependencies
 log = { version = "0.4", default-features = false }

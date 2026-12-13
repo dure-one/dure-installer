@@ -3378,7 +3378,6 @@ impl PlatformTab {
 
             MaterialDialog::new(wizard_id, tr!("platform-wizard-title"), &mut open)
                 .max_height(target_h)
-                .min_height(target_h)
                 .scrollable(true)
                 .dialog_type(dialog::DialogType::Form)
                 .content(|ui, open_flag| {

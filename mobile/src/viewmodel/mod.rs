@@ -1022,17 +1022,6 @@ impl ViewModel {
             .send_blocking(ssh::SshCommand::ListDockerContainers { host_name: host });
     }
 
-    // Legacy compatibility stubs for old UI code (will be removed in Tasks 5-7)
-    #[deprecated(note = "Use install_dure_wss with full parameters")]
-    pub fn install_dure_wss_legacy(&self, _host: String) -> anyhow::Result<()> {
-        Ok(())
-    }
-
-    #[deprecated(note = "Use start_dure_wss/stop_dure_wss methods instead")]
-    pub fn get_dure_wss_status(&self, _host: String) -> anyhow::Result<()> {
-        Ok(())
-    }
-
     // SSH Operation Commands
 
     /// Refresh SSH host status (SSH, Base, Docker, Dure)

@@ -341,7 +341,7 @@ pub fn install_acme() -> Result<()> {
 /// # Ok(())
 /// # }
 /// ```
-pub fn issue_certificate(_domains: &[&str]) -> Result<Certificate> {
+pub fn issue_certificate(domains: &[&str]) -> Result<Certificate> {
     #[cfg(not(target_os = "linux"))]
     {
         anyhow::bail!("ACME certificate issuance is only supported on Linux");
