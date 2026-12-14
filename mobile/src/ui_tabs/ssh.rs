@@ -1628,6 +1628,11 @@ impl SshTab {
             }
         }
 
+        if profile.is_none() {
+            ui.label(tr!("no-profile-selected"));
+            return;
+        }
+
         // Load rows on first render
         if !self.loaded {
             self.load_rows(profile);

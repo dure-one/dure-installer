@@ -1013,14 +1013,14 @@ dns-status-settings-check = 설정 확인
 dns-status-https-check = HTTPS 확인
 dns-status-not-bound = 바인딩되지 않음
 dns-status-not-checked = 확인되지 않음
-dns-status-using-cloudflare = ✓ Cloudflare 사용 중 - { $nameservers }
-dns-status-not-using-cloudflare = ✗ Cloudflare 미사용
-dns-status-all-records-configured = ✓ 모든 레코드 구성됨
-dns-status-missing-records = ✗ { $count }개 레코드 누락 - { $list }
-dns-status-resolves-to-vm = ✓ { $ip }(VM IP)로 해석됨
-dns-status-resolves-correctly = ✓ 올바르게 해석됨
-dns-status-resolves-mismatch = ✗ { $resolved }로 해석됨 (예상: { $expected })
-dns-status-not-resolve-to-vm = ✗ VM으로 해석되지 않음
+dns-status-using-cloudflare = Cloudflare 사용 중 - { $nameservers }
+dns-status-not-using-cloudflare = Cloudflare 미사용
+dns-status-all-records-configured = 모든 레코드 구성됨
+dns-status-missing-records = { $count }개 레코드 누락 - { $list }
+dns-status-resolves-to-vm = { $ip }(VM IP)로 해석됨
+dns-status-resolves-correctly = 올바르게 해석됨
+dns-status-resolves-mismatch = { $resolved }로 해석됨 (예상: { $expected })
+dns-status-not-resolve-to-vm = VM으로 해석되지 않음
 dns-logs-heading = DNS 작업 로그
 
 ## DNS Operations Column - Refresh Button

@@ -697,6 +697,8 @@ impl DureApp {
             Tab::Dns => {
                 if let Some(profile) = &self.current_profile {
                     self.tab_dns.ui(ui, profile, self.viewmodel.as_mut())
+                } else {
+                    ui.label(tr!("no-profile-selected"));
                 }
             }
             Tab::Mycart => self.tab_mycart.ui(

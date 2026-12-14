@@ -1035,14 +1035,14 @@ dns-status-settings-check = Settings Check
 dns-status-https-check = HTTPS Check
 dns-status-not-bound = Not bound
 dns-status-not-checked = Not checked
-dns-status-using-cloudflare = ✓ Using Cloudflare - { $nameservers }
-dns-status-not-using-cloudflare = ✗ Not using Cloudflare
-dns-status-all-records-configured = ✓ All records configured
-dns-status-missing-records = ✗ { $count } missing records - { $list }
-dns-status-resolves-to-vm = ✓ Resolves to { $ip } (VM IP)
-dns-status-resolves-correctly = ✓ Resolves correctly
-dns-status-resolves-mismatch = ✗ Resolves to { $resolved } (expected { $expected })
-dns-status-not-resolve-to-vm = ✗ Does not resolve to VM
+dns-status-using-cloudflare = Using Cloudflare - { $nameservers }
+dns-status-not-using-cloudflare = Not using Cloudflare
+dns-status-all-records-configured = All records configured
+dns-status-missing-records = { $count } missing records - { $list }
+dns-status-resolves-to-vm = Resolves to { $ip } (VM IP)
+dns-status-resolves-correctly = Resolves correctly
+dns-status-resolves-mismatch = Resolves to { $resolved } (expected { $expected })
+dns-status-not-resolve-to-vm = Does not resolve to VM
 dns-logs-heading = DNS Operation Logs
 
 ## DNS Operations Column - Refresh Button

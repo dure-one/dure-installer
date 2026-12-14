@@ -81,7 +81,6 @@ impl AddPlatformDialog {
         let step_count = if self.reauth_mode { 2usize } else { 3usize };
         let is_last_step = current_step + 1 >= step_count;
         let step_key = wizard_id.with("step");
-        let ctx_back = ctx.clone();
         let ctx_next = ctx.clone();
 
         let mut open = self.open;
@@ -178,7 +177,11 @@ impl AddPlatformDialog {
                 }
             });
 
-        if current_step > 0 {
+        let close_clicked = Cell::new(false);
+        if current_step == 0 {
+            dialog = dialog.text_action(&tr!("close"), || close_clicked.set(true));
+        } else {
+            let ctx_back = ctx.clone();
             dialog = dialog.text_action("Back", move || {
                 ctx_back.data_mut(|d| {
                     let s: usize = d.get_temp(step_key).unwrap_or(0);
@@ -204,6 +207,11 @@ impl AddPlatformDialog {
 
         dialog.show(ctx);
         self.open = open;
+
+        if close_clicked.get() {
+            self.close();
+            return AddPlatformAction::Cancel;
+        }
 
         if connect_clicked.get() {
             return AddPlatformAction::Connect;
