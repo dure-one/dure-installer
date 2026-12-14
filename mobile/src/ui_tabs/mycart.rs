@@ -345,6 +345,36 @@ impl MycartTab {
         self.add_dialog = Some(dialog);
     }
 
+    /// Store mycart site directly after dure install — no dialog, no login check.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn add_site_for_host(
+        &mut self,
+        config_path: &std::path::Path,
+        host: String,
+        platform_id: Option<String>,
+        site_address: Option<String>,
+        email: Option<String>,
+        password: Option<String>,
+    ) {
+        let site_addr = site_address.unwrap_or_default();
+        if site_addr.is_empty() {
+            return;
+        }
+        let em = email.unwrap_or_default();
+        let pw = password.unwrap_or_default();
+        let pid = platform_id.as_deref();
+        let host_ref = if host.is_empty() { None } else { Some(host.as_str()) };
+        match mycart::store_mycart_site(config_path, &site_addr, &em, &pw, pid, host_ref) {
+            Ok(_) => {
+                dure_info!("Mycart site added for host {}: {}", host, site_addr);
+                self.loaded = false;
+            }
+            Err(e) => {
+                dure_error!("Failed to store mycart site for {}: {}", host, e);
+            }
+        }
+    }
+
     pub fn ui(
         &mut self,
         current_profile: &Option<ProfileContext>,

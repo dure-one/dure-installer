@@ -707,18 +707,21 @@ impl DureApp {
             ),
         }
 
-        // Wire cross-tab: DureInstall success → switch to Mycart tab and open pre-filled Add dialog
+        // Wire cross-tab: DureInstall success → store mycart entry directly (no dialog)
         if let Some((host, platform_id, site_address, admin_email, admin_password)) =
             self.tab_ssh.take_mycart_pending()
         {
-            self.tab_mycart.open_add_for_host(
-                host,
-                platform_id,
-                site_address,
-                admin_email,
-                admin_password,
-            );
-            self.scrolling_selected = 3; // Tab::Mycart
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(ref profile) = self.current_profile {
+                self.tab_mycart.add_site_for_host(
+                    &profile.config_file,
+                    host,
+                    platform_id,
+                    site_address,
+                    admin_email,
+                    admin_password,
+                );
+            }
         }
     }
 

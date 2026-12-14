@@ -100,6 +100,55 @@ pub async fn add_mycart_site(
     Ok(())
 }
 
+/// Store mycart site config without credential verification.
+/// Used after dure install when admin credentials are already known.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn store_mycart_site(
+    config_path: &std::path::Path,
+    site_address: &str,
+    email: &str,
+    password: &str,
+    platform_id: Option<&str>,
+    ssh_host: Option<&str>,
+) -> Result<()> {
+    let site_address = crate::calc::site_address::normalize_site_address(site_address)
+        .context("Invalid site address")?;
+    let site_address = site_address.as_str();
+
+    let encrypted_password = crypt::encode_base64(password.as_bytes());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or(std::time::Duration::from_secs(0))
+        .as_secs();
+
+    let site_config = MycartSiteConfig {
+        site_address: site_address.to_string(),
+        email: email.to_string(),
+        encrypted_password,
+        jwt_token: None,
+        created_at: now,
+        updated_at: now,
+        platform_id: platform_id.filter(|s| !s.is_empty()).map(String::from),
+        ssh_host: ssh_host.filter(|s| !s.is_empty()).map(String::from),
+    };
+
+    let mut config = AppConfig::load_or_default(&config_path.to_path_buf());
+    if config
+        .mycart_sites
+        .iter()
+        .any(|s| s.site_address == site_config.site_address)
+    {
+        return Ok(());
+    }
+    config.mycart_sites.push(site_config);
+    config
+        .save(&config_path.to_path_buf())
+        .context("Failed to save config")?;
+
+    dure_info!("Mycart site stored: {}", site_address);
+    Ok(())
+}
+
 /// List all mycart sites from config
 #[cfg(not(target_arch = "wasm32"))]
 pub fn list_mycart_sites(config_path: &std::path::Path) -> Result<Vec<MycartSiteConfig>> {
