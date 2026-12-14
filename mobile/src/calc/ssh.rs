@@ -201,9 +201,9 @@ mod desktop_impl {
         };
 
         let effective_command = if sudo_password.is_some() {
-            // Escape single quotes for sh -c '...' wrapper
+            // Escape single quotes for su -c '...' wrapper
             let escaped = command.replace('\'', "'\\''");
-            format!("sudo -S -p '' sh -c '{}'", escaped)
+            format!("su -c '{}'", escaped)
         } else {
             command.to_string()
         };
