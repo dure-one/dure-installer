@@ -5,7 +5,6 @@
 //! - Android: Mobile-specific UI integrations
 //! - WASM: Browser-based integrations
 
-use std::process::Command;
 
 /// Detect the desktop environment (Linux only)
 #[cfg(target_os = "linux")]

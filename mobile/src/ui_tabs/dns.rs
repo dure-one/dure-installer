@@ -636,7 +636,7 @@ impl DnsTab {
                     })
                     .cell_widget(move |ui| {
                         // Operations column: buttons
-                        use egui_material3::linear_progress;
+                        
 
                         ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
                         ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;

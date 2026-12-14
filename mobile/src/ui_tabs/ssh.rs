@@ -175,7 +175,7 @@ fn render_operations_column(
     row: &SshRow,
     action_trigger: &mut Option<SshAction>,
 ) {
-    use egui_material3::linear_progress;
+    
 
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
@@ -640,19 +640,19 @@ impl SshTab {
                             ssh_connected: host_config
                                 .last_ssh_check
                                 .as_ref()
-                                .map_or(false, |c| c.connected),
+                                .is_some_and(|c| c.connected),
                             host_installed: host_config
                                 .last_host_check
                                 .as_ref()
-                                .map_or(false, |c| c.installed),
+                                .is_some_and(|c| c.installed),
                             docker_installed: host_config
                                 .last_docker_check
                                 .as_ref()
-                                .map_or(false, |c| c.installed),
+                                .is_some_and(|c| c.installed),
                             dure_installed: host_config
                                 .last_dure_check
                                 .as_ref()
-                                .map_or(false, |c| c.installed),
+                                .is_some_and(|c| c.installed),
                             ssh_private_key: host_config.private_key_path.clone(),
                             drawer_open,
                             drawer_state,
