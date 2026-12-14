@@ -28,6 +28,7 @@ fn test_viewmodel_create_vm_command() {
         "test-vm".to_string(),
         "us-central1-a".to_string(),
         "e2-micro".to_string(),
+        None,
     );
 
     assert!(result.is_ok());
