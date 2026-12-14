@@ -2293,6 +2293,7 @@ impl SshActor {
             if let Ok(distro) =
                 crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
             {
+                dure_info!("[SSH::Actor] Detected distro {:?} for {}", distro, host);
                 self.save_host_distro(&host, distro.clone()).await.ok();
                 host_config.distro = distro;
             }
@@ -2321,7 +2322,7 @@ impl SshActor {
             self.log_to_tab(
                 &host,
                 crate::viewmodel::logs::LogLevel::Info,
-                "All packages already installed.",
+                "All packages already installed",
             );
             let _ = self
                 .end_operation_success("install_host", &host, log_id)
@@ -2338,59 +2339,43 @@ impl SshActor {
         self.log_to_tab(
             &host,
             crate::viewmodel::logs::LogLevel::Info,
-            format!("Installing: {:?}", missing),
+            &format!("Installing: {:?}", missing),
         );
 
-        if let Err(e) = crate::calc::ssh::install_host_packages(
+        match crate::calc::ssh::install_host_packages(
             &host_config,
             &missing,
             profile_kdbx.as_ref(),
         )
         .await
         {
-            let _ = self
-                .end_operation_failed("install_host", &host, log_id, &e)
+            Ok(progress) => {
+                for msg in &progress {
+                    self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Info, msg);
+                }
+                let _ = self
+                    .end_operation_success("install_host", &host, log_id)
+                    .await;
+                self.send_event(SshEvent::HostInstallCompleted {
+                    host,
+                    success: true,
+                    error: None,
+                })
                 .await;
-            self.send_event(SshEvent::HostInstallCompleted {
-                host,
-                success: false,
-                error: Some(e.to_string()),
-            })
-            .await;
-            return Ok(());
+            }
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("install_host", &host, log_id, &e)
+                    .await;
+                self.send_event(SshEvent::HostInstallCompleted {
+                    host,
+                    success: false,
+                    error: Some(e.to_string()),
+                })
+                .await;
+            }
         }
 
-        // Verify installation
-        let still_missing =
-            crate::calc::ssh::check_host_packages(&host_config, profile_kdbx.as_ref())
-                .await
-                .unwrap_or_default();
-        let success = still_missing.is_empty();
-        let error = if success {
-            None
-        } else {
-            Some(format!("Still missing: {:?}", still_missing))
-        };
-
-        let _ = if success {
-            self.end_operation_success("install_host", &host, log_id)
-                .await
-        } else {
-            self.end_operation_failed(
-                "install_host",
-                &host,
-                log_id,
-                &anyhow::anyhow!("{}", error.as_deref().unwrap_or("")),
-            )
-            .await
-        };
-
-        self.send_event(SshEvent::HostInstallCompleted {
-            host,
-            success,
-            error,
-        })
-        .await;
         Ok(())
     }
 
@@ -2776,7 +2761,7 @@ impl SshActor {
             " Starting Docker installation process...",
         );
 
-        let host_config = match self.load_host_config(&host) {
+        let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => {
                 dure_info!("[SSH::Actor] Host config loaded for {}", host);
                 self.log_to_tab(
@@ -2806,6 +2791,17 @@ impl SshActor {
                 return Ok(());
             }
         };
+
+        // Auto-detect distro so the correct package steps are used
+        if host_config.distro == crate::config::LinuxDistro::Unknown {
+            if let Ok(distro) =
+                crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
+            {
+                dure_info!("[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                self.save_host_distro(&host, distro.clone()).await.ok();
+                host_config.distro = distro;
+            }
+        }
 
         dure_info!("[SSH::Actor] Calling install_docker_daemon for {}", host);
         match crate::calc::docker::install_docker_daemon(&host_config, profile_kdbx.as_ref()).await

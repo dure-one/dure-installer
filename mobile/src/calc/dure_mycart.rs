@@ -249,9 +249,10 @@ pub async fn install_dure_with_config(
         match git_result {
             Ok(output) => {
                 if output.contains("not installed") {
-                    let err_msg =
-                        " Git is not installed on remote host. Install with: apt install git"
-                            .to_string();
+                    let err_msg = format!(
+                        " Git is not installed on remote host. Install with: {} install git",
+                        host_config.distro.package_manager()
+                    );
                     progress.push(err_msg.clone());
                     dure_error!("{}", err_msg);
                     return Err(anyhow::anyhow!(err_msg));

@@ -832,27 +832,33 @@ table inet filter {
         Ok(missing)
     }
 
-    /// Install missing host packages on remote host (distro-aware).
+    /// Install missing host packages (distro-aware).
     pub async fn install_host_packages(
         host_config: &SshHostConfig,
-        packages: &[String],
+        missing: &[String],
         profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
-    ) -> Result<()> {
-        if packages.is_empty() {
-            return Ok(());
+    ) -> Result<Vec<String>> {
+        let pm = host_config.distro.package_manager();
+        let mut log = Vec::new();
+
+        // Rocky: moreutils lives in EPEL; enable it once before the package loop
+        if host_config.distro.uses_rpm() && missing.iter().any(|p| p == "moreutils") {
+            let cmd = "sudo dnf install -y epel-release";
+            execute_command(host_config, cmd, profile_keyring)
+                .await
+                .context("Failed to enable EPEL repository")?;
+            log.push("EPEL repository enabled".to_string());
         }
-        let pkgs = packages.join(" ");
-        let cmd = if host_config.distro.uses_rpm() {
-            format!("sudo dnf install -y {}", pkgs)
-        } else {
-            format!(
-                "DEBIAN_FRONTEND=noninteractive sudo apt-get update -q && \
-                 DEBIAN_FRONTEND=noninteractive sudo apt-get install -y {}",
-                pkgs
-            )
-        };
-        execute_command(host_config, &cmd, profile_keyring).await?;
-        Ok(())
+
+        for pkg in missing {
+            let cmd = format!("sudo {} install -y {}", pm, pkg);
+            execute_command(host_config, &cmd, profile_keyring)
+                .await
+                .context(format!("Failed to install {}", pkg))?;
+            log.push(format!("Installed: {}", pkg));
+        }
+
+        Ok(log)
     }
 
     /// Check Docker installation and return version
