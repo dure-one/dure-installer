@@ -2827,8 +2827,7 @@ impl SshActor {
             Ok((inst, cont)) => {
                 let run = cont.iter().any(|c| c.status.contains("Up"));
                 let services: Vec<String> = cont.iter().map(|c| c.name.clone()).collect();
-                dure_info!(
-                    depth = 1,
+                dure_debug!(
                     "[CheckDure] {} containers: {:?}, installed={}, running={}",
                     cont.len(),
                     cont.iter()
@@ -2881,8 +2880,7 @@ impl SshActor {
 
             let mut container_logs = std::collections::HashMap::new();
             for container in &containers {
-                dure_info!(
-                    depth = 2,
+                dure_debug!(
                     "[CheckDure] fetching logs for container: {}",
                     container.name
                 );
@@ -2895,8 +2893,7 @@ impl SshActor {
                 .await
                 {
                     Ok(logs) => {
-                        dure_info!(
-                            depth = 2,
+                        dure_debug!(
                             "[CheckDure] got {} log lines for {}",
                             logs.len(),
                             container.name
