@@ -1277,6 +1277,12 @@ impl MycartTab {
                             self.load_error = Some(format!("Failed to delete site: {}", e));
                         } else {
                             dure_info!(project_id = site, "Deleted mycart site");
+                            if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
+                                let _ = crate::storage::models::opslog::create_log(
+                                    &mut conn,
+                                    NewOperationLog::mycart(&site, "delete_site", "config"),
+                                );
+                            }
                             self.loaded = false; // Trigger reload
                         }
                     }
@@ -1367,6 +1373,13 @@ impl MycartTab {
                         )) {
                             Ok(()) => {
                                 dure_info!(project_id = site_address, "ToggleCronjob success");
+                                if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
+                                    let _ = crate::storage::models::opslog::create_log(
+                                        &mut conn,
+                                        NewOperationLog::mycart(&site_address, "toggle_cronjob", "config")
+                                            .details(format!("job_id={},enabled={}", job_id, enabled)),
+                                    );
+                                }
                                 row.drawer_state.crontab_error = None;
                                 // Job list will be reloaded by OpenCrontabDialog action
                             }
@@ -1398,6 +1411,13 @@ impl MycartTab {
                         )) {
                             Ok(()) => {
                                 dure_info!(project_id = site_address, "SetCronjobInterval success");
+                                if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
+                                    let _ = crate::storage::models::opslog::create_log(
+                                        &mut conn,
+                                        NewOperationLog::mycart(&site_address, "set_interval", "config")
+                                            .details(format!("job_id={},interval={}", job_id, interval)),
+                                    );
+                                }
                                 row.drawer_state.crontab_error = None;
                                 // Job list will be reloaded by OpenCrontabDialog action
                             }

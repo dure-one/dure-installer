@@ -93,15 +93,15 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
                 );
 
                 // Aggregate logs from all hosts matching the project_id prefix or pattern
-                let mut all_lines = Vec::new();
+                let mut all_entries: Vec<(i64, String)> = Vec::new();
                 for (host_id, buffer) in &buffers {
                     if host_id.starts_with(&project_id) || host_id.contains(&project_id) {
-                        all_lines.extend(buffer.get_lines());
+                        all_entries.extend(buffer.get_lines_with_epoch());
                     }
                 }
 
-                // Sort by timestamp (already in HH:MM:SS format at start of each line)
-                all_lines.sort();
+                all_entries.sort_by_key(|(epoch, _)| *epoch);
+                let all_lines: Vec<String> = all_entries.into_iter().map(|(_, l)| l).collect();
 
                 log::trace!(
                     "[LOG_ACTOR] Returning {} lines for project '{}'",

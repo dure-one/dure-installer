@@ -4,7 +4,7 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{
-    badge, data_table, dialog, linear_progress, notification, tokens::ColorRole, BadgeColor,
+    badge, data_table, dialog, notification, tokens::ColorRole, BadgeColor,
     BadgeSize, MaterialButton, MaterialDialog, MaterialTheme, NotificationAlign,
 };
 use std::cell::Cell;
@@ -2145,52 +2145,20 @@ impl PlatformTab {
                                         );
                                     });
 
-                                    // Render progress indicator on foreground layer (overlay)
+                                    // Render progress indicator (same layer as buttons —
+                                    // won't float above modal dialogs)
                                     if operation_in_progress {
-                                        let current_area_id = ui.layer_id().id;
-                                        let foreground_layer = egui::LayerId::new(
-                                            egui::Order::Foreground,
-                                            current_area_id,
-                                        );
-
-                                        ui.with_layer_id(foreground_layer, |ui| {
-                                            // Position at stored overlay position
-                                            let progress_rect = egui::Rect::from_min_size(
+                                        if let OperationState::InProgress {
+                                            operation, ..
+                                        } = &row_for_actions.operation_state
+                                        {
+                                            crate::ui_components::progress_overlay::operation_overlay(
+                                                ui,
                                                 overlay_pos,
-                                                egui::vec2(column_width, 30.0),
+                                                column_width,
+                                                operation,
                                             );
-
-                                            // Semi-transparent background
-                                            use egui_material3::theme::get_global_color;
-                                            let overlay_color =
-                                                get_global_color("surfaceContainer");
-                                            ui.painter().rect_filled(
-                                                progress_rect,
-                                                egui::Rounding::same(4),
-                                                overlay_color,
-                                            );
-
-                                            // Draw progress label and bar
-                                            ui.allocate_ui_at_rect(progress_rect, |ui| {
-                                                ui.add_space(2.0);
-
-                                                if let OperationState::InProgress {
-                                                    operation,
-                                                    ..
-                                                } = &row_for_actions.operation_state
-                                                {
-                                                    ui.label(operation);
-                                                }
-
-                                                ui.add(
-                                                    linear_progress()
-                                                        .indeterminate(true)
-                                                        .width(column_width - 20.0)
-                                                        .height(4.0)
-                                                        .four_color_enabled(true),
-                                                );
-                                            });
-                                        });
+                                        }
                                     }
                                 });
                             },
@@ -2865,6 +2833,19 @@ impl PlatformTab {
         current_profile: &Option<crate::calc::profile::ProfileContext>,
         current_profile_kdbx: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) {
+        // Snapshot in-progress states so config reload doesn't wipe the spinner
+        let in_progress_states: std::collections::HashMap<String, OperationState> = self
+            .rows
+            .iter()
+            .filter_map(|r| {
+                if matches!(r.operation_state, OperationState::InProgress { .. }) {
+                    Some((r.project_id.clone(), r.operation_state.clone()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
         self.rows.clear();
         self.error_dialog.close();
 
@@ -3004,8 +2985,16 @@ impl PlatformTab {
                             // NEW: Cache metadata
                             last_refresh_time: platform.last_status_refresh,
 
-                            // Operation state tracking
-                            operation_state: OperationState::Idle,
+                            // Operation state tracking — preserve if reload happens mid-operation
+                            operation_state: in_progress_states
+                                .get(
+                                    platform
+                                        .gcp_selected_project_id
+                                        .as_deref()
+                                        .unwrap_or("unknown"),
+                                )
+                                .cloned()
+                                .unwrap_or(OperationState::Idle),
 
                             // Action button state
                             has_vm: !platform.vms.is_empty(),
@@ -4589,9 +4578,19 @@ impl PlatformTab {
                 delete_vms,
                 delete_project,
             };
-            match vm.delete_platform(config_path, platform_name, delete_options) {
+            match vm.delete_platform(config_path, platform_name.clone(), delete_options) {
                 Ok(_) => {
                     dure_info!(" Platform delete command sent");
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        use crate::storage::models::opslog::{create_log, NewOperationLog};
+                        if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
+                            let _ = create_log(
+                                &mut conn,
+                                NewOperationLog::new(&platform_name, "delete_platform", "gcp"),
+                            );
+                        }
+                    }
                 }
                 Err(e) => {
                     self.error_dialog

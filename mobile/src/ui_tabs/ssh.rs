@@ -350,33 +350,18 @@ fn render_operations_column(
             }
         });
 
-        // Overlay progress on foreground layer
         if operation_in_progress {
-            let current_area_id = ui.layer_id().id;
-            let foreground_layer = egui::LayerId::new(egui::Order::Foreground, current_area_id);
-
-            ui.with_layer_id(foreground_layer, |ui| {
-                use egui_material3::theme::get_global_color;
-                let progress_rect =
-                    egui::Rect::from_min_size(overlay_pos, egui::vec2(column_width, 30.0));
-                let overlay_color = get_global_color("surfaceContainer");
-                ui.painter()
-                    .rect_filled(progress_rect, egui::Rounding::same(4), overlay_color);
-
-                ui.allocate_ui_at_rect(progress_rect, |ui| {
-                    ui.add_space(2.0);
-                    if let OperationState::InProgress { operation, .. } = &row.operation_state {
-                        ui.label(operation);
-                    }
-                    ui.add(
-                        linear_progress()
-                            .indeterminate(true)
-                            .width(column_width - 20.0)
-                            .height(4.0)
-                            .four_color_enabled(true),
-                    );
-                });
-            });
+            let label = if let OperationState::InProgress { operation, .. } = &row.operation_state {
+                operation.as_str()
+            } else {
+                ""
+            };
+            crate::ui_components::progress_overlay::operation_overlay(
+                ui,
+                overlay_pos,
+                column_width,
+                label,
+            );
         }
     });
 }
@@ -561,17 +546,30 @@ fn load_config(
 impl SshTab {
     /// Load SSH hosts from config and build row data
     fn load_rows(&mut self, profile: &Option<crate::calc::profile::ProfileContext>) {
-        // Preserve existing drawer states and open status before clearing rows
-        let mut existing_drawer_states: std::collections::HashMap<String, (DrawerState, bool)> =
-            self.rows
-                .iter()
-                .map(|row| {
+        // Preserve transient row state across config reloads
+        let mut existing_row_states: std::collections::HashMap<
+            String,
+            (DrawerState, bool, OperationState, bool),
+        > = self
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row.host.clone(),
                     (
-                        row.host.clone(),
-                        (row.drawer_state.clone(), row.drawer_open),
-                    )
-                })
-                .collect();
+                        row.drawer_state.clone(),
+                        row.drawer_open,
+                        // Only keep InProgress state; completed/failed states are stale after reload
+                        if matches!(row.operation_state, OperationState::InProgress { .. }) {
+                            row.operation_state.clone()
+                        } else {
+                            OperationState::Idle
+                        },
+                        row.is_refreshing,
+                    ),
+                )
+            })
+            .collect();
 
         self.rows.clear();
         self.error_dialog.close();
@@ -603,14 +601,15 @@ impl SshTab {
                     }
 
                     for host_config in &app_config.ssh_hosts {
-                        // Reuse existing drawer_state and drawer_open if available
-                        let (drawer_state, drawer_open) = existing_drawer_states
-                            .remove(&host_config.host)
-                            .unwrap_or_else(|| {
-                                let mut state = DrawerState::new();
-                                state.set_ssh_host(host_config.host.clone());
-                                (state, false)
-                            });
+                        // Reuse existing transient state if available
+                        let (drawer_state, drawer_open, operation_state, is_refreshing) =
+                            existing_row_states
+                                .remove(&host_config.host)
+                                .unwrap_or_else(|| {
+                                    let mut state = DrawerState::new();
+                                    state.set_ssh_host(host_config.host.clone());
+                                    (state, false, OperationState::Idle, false)
+                                });
 
                         // Extract username and domain/IP from host config
                         let (username, domain) = if host_config.host.contains('@') {
@@ -645,8 +644,8 @@ impl SshTab {
                             ssh_private_key: host_config.private_key_path.clone(),
                             drawer_open,
                             drawer_state,
-                            operation_state: OperationState::Idle,
-                            is_refreshing: false,
+                            operation_state,
+                            is_refreshing,
                             last_ssh_check: None,
                             last_host_check: None,
                             last_docker_check: None,

@@ -792,46 +792,23 @@ impl DnsTab {
                                         );
                                     });
 
-                                    // Overlay progress on foreground layer
                                     if operation_in_progress {
-                                        let current_area_id = ui.layer_id().id;
-                                        let foreground_layer = egui::LayerId::new(
-                                            egui::Order::Foreground,
-                                            current_area_id,
+                                        let label = if let OperationState::InProgress {
+                                            operation,
+                                            ..
+                                        } =
+                                            &row_for_ops.operation_state
+                                        {
+                                            operation.as_str()
+                                        } else {
+                                            ""
+                                        };
+                                        crate::ui_components::progress_overlay::operation_overlay(
+                                            ui,
+                                            overlay_pos,
+                                            column_width,
+                                            label,
                                         );
-
-                                        ui.with_layer_id(foreground_layer, |ui| {
-                                            use egui_material3::theme::get_global_color;
-                                            let progress_rect = egui::Rect::from_min_size(
-                                                overlay_pos,
-                                                egui::vec2(column_width, 30.0),
-                                            );
-                                            let overlay_color =
-                                                get_global_color("surfaceContainer");
-                                            ui.painter().rect_filled(
-                                                progress_rect,
-                                                egui::Rounding::same(4),
-                                                overlay_color,
-                                            );
-
-                                            ui.allocate_ui_at_rect(progress_rect, |ui| {
-                                                ui.add_space(2.0);
-                                                if let OperationState::InProgress {
-                                                    operation,
-                                                    ..
-                                                } = &row_for_ops.operation_state
-                                                {
-                                                    ui.label(operation);
-                                                }
-                                                ui.add(
-                                                    linear_progress()
-                                                        .indeterminate(true)
-                                                        .width(column_width - 20.0)
-                                                        .height(4.0)
-                                                        .four_color_enabled(true),
-                                                );
-                                            });
-                                        });
                                     }
                                 }); // Close ui.vertical
                             },
