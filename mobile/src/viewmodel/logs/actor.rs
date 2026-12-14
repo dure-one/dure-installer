@@ -22,9 +22,8 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
                 );
                 let buffer = buffers.entry(host_id.clone()).or_default();
 
-                // Add timestamp (HH:MM:SS)
                 let now = chrono::Local::now();
-                let timestamp = now.format("%H:%M:%S");
+                let timestamp = now.format("%m/%d %H:%M:%S"); // date prevents midnight inversion
                 let formatted_line = format!("{} [{}] {}", timestamp, level.as_str(), message);
 
                 buffer.push(formatted_line.clone());
