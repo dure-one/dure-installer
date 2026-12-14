@@ -168,33 +168,33 @@ pub async fn remove_docker_daemon(
 
     progress.push("Stopping Docker service...".to_string());
     let _ = ssh::execute_command(host_config, "sudo systemctl stop docker", profile_keyring).await;
+    let _ = ssh::execute_command(host_config, "sudo systemctl stop docker.socket", profile_keyring).await;
 
     progress.push("Disabling Docker service...".to_string());
     let _ = ssh::execute_command(
         host_config,
-        "sudo systemctl disable docker",
+        "sudo systemctl disable docker docker.socket",
         profile_keyring,
     )
     .await;
 
-    // Detect Docker package type (Debian 13 always has apt)
-    progress.push("Detecting Docker package...".to_string());
-    let docker_pkg = detect_docker_package(host_config, profile_keyring).await?;
-    progress.push(format!("Found Docker package: {}", docker_pkg));
-
-    // Build package list based on detected Docker type
-    let packages = match docker_pkg.as_str() {
-        "docker-ce" => "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras",
-        "docker.io" => "docker.io containerd runc",
-        _ => "docker docker-engine docker.io containerd runc",
+    let remove_cmd = if host_config.distro.uses_rpm() {
+        // RPM: package list is fixed — same set installed by docker_steps
+        "sudo dnf remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras".to_string()
+    } else {
+        // dpkg: detect which variant is installed
+        progress.push("Detecting Docker package...".to_string());
+        let docker_pkg = detect_docker_package(host_config, profile_keyring).await?;
+        progress.push(format!("Found Docker package: {}", docker_pkg));
+        let pkgs = match docker_pkg.as_str() {
+            "docker-ce" => "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras",
+            "docker.io" => "docker.io containerd runc",
+            _ => "docker docker-engine docker.io containerd runc",
+        };
+        format!("sudo apt-get purge -y {}", pkgs)
     };
 
     progress.push("Removing Docker packages...".to_string());
-    let remove_cmd = if host_config.distro.uses_rpm() {
-        format!("sudo dnf remove -y {}", packages)
-    } else {
-        format!("sudo apt-get purge -y {}", packages)
-    };
     progress.push(format!("Running: {}", remove_cmd));
 
     match ssh::execute_command(host_config, &remove_cmd, profile_keyring).await {
