@@ -185,8 +185,9 @@ fn render_operations_column(
             matches!(row.operation_state, OperationState::InProgress { .. });
         let overlay_pos = ui.cursor().min;
         let column_width = ui.available_width();
+        let ssh_ok = row.ssh_connected;
 
-        // Row 1: Basic operations
+        // Row 1: Basic operations (always enabled — needed to reconnect)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
 
@@ -242,88 +243,110 @@ fn render_operations_column(
             }
         });
 
-        // Row 2: Host and Docker
+        // Row 2: Host and Docker (disabled when SSH not connected)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
 
-            // Check Host (always)
             if ui
-                .add(MaterialButton::outlined(tr!("ssh-button-check-host")).small())
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-check-host")).small(),
+                )
                 .on_hover_text(tr!("ssh-button-check-host-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::CheckHost(row.host.clone()));
             }
 
-            // Install Host (only when NOT installed)
             if !row.host_installed
                 && ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-install-host")).small())
+                    .add_enabled(
+                        ssh_ok,
+                        MaterialButton::outlined(tr!("ssh-button-install-host")).small(),
+                    )
                     .on_hover_text(tr!("ssh-button-install-host-tooltip"))
+                    .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                     .clicked()
             {
                 *action_trigger = Some(SshAction::InstallHost(row.host.clone()));
             }
 
-            // Check Docker (always)
             if ui
-                .add(MaterialButton::outlined(tr!("ssh-button-check-docker")).small())
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-check-docker")).small(),
+                )
                 .on_hover_text(tr!("ssh-button-check-docker-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::CheckDocker(row.host.clone()));
             }
 
-            // Install/Remove Docker (conditional)
             if !row.docker_installed {
                 if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-install-docker")).small())
+                    .add_enabled(
+                        ssh_ok,
+                        MaterialButton::outlined(tr!("ssh-button-install-docker")).small(),
+                    )
                     .on_hover_text(tr!("ssh-button-install-docker-tooltip"))
+                    .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                     .clicked()
                 {
                     *action_trigger = Some(SshAction::InstallDocker(row.host.clone()));
                 }
-            } else {
-                if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-remove-docker")).small())
-                    .on_hover_text(tr!("ssh-button-remove-docker-tooltip"))
-                    .clicked()
-                {
-                    *action_trigger = Some(SshAction::RemoveDocker(row.host.clone()));
-                }
+            } else if ui
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-remove-docker")).small(),
+                )
+                .on_hover_text(tr!("ssh-button-remove-docker-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
+                .clicked()
+            {
+                *action_trigger = Some(SshAction::RemoveDocker(row.host.clone()));
             }
         });
 
-        // Row 3: Dure operations
+        // Row 3: Dure operations (disabled when SSH not connected)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
 
-            // Check Dure (always)
             if ui
-                .add(MaterialButton::outlined(tr!("ssh-button-check-dure")).small())
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-check-dure")).small(),
+                )
                 .on_hover_text(tr!("ssh-button-check-dure-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::CheckDure(row.host.clone()));
             }
 
-            // Install/Remove Dure (conditional)
             if !row.dure_installed {
                 if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-install-dure")).small())
+                    .add_enabled(
+                        ssh_ok,
+                        MaterialButton::outlined(tr!("ssh-button-install-dure")).small(),
+                    )
                     .on_hover_text(tr!("ssh-button-install-dure-tooltip"))
+                    .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                     .clicked()
                 {
                     *action_trigger = Some(SshAction::InstallDure(row.host.clone()));
                 }
-            } else {
-                if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-remove-dure")).small())
-                    .on_hover_text(tr!("ssh-button-remove-dure-tooltip"))
-                    .clicked()
-                {
-                    *action_trigger = Some(SshAction::RemoveDure(row.host.clone()));
-                }
+            } else if ui
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-remove-dure")).small(),
+                )
+                .on_hover_text(tr!("ssh-button-remove-dure-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
+                .clicked()
+            {
+                *action_trigger = Some(SshAction::RemoveDure(row.host.clone()));
             }
         });
 

@@ -2813,20 +2813,28 @@ impl SshActor {
             }
         }
 
-        dure_info!("[SSH::Actor] Calling install_docker_daemon for {}", host);
-        match crate::calc::docker::install_docker_daemon(&host_config, profile_kdbx.as_ref()).await
-        {
-            Ok(progress) => {
-                dure_info!(
-                    "[SSH::Actor] install_docker_daemon succeeded with {} progress messages",
-                    progress.len()
-                );
-                // Log each progress message
-                for msg in &progress {
-                    dure_info!("[SSH::Actor] Progress: {}", msg);
-                    self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Info, msg);
-                }
+        dure_info!("[SSH::Actor] Starting Docker install steps for {}", host);
+        let steps = crate::calc::docker_steps::docker_install_steps(&host_config.distro);
+        let mut install_error: Option<anyhow::Error> = None;
+        for (msg, cmd) in steps {
+            self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Info, *msg);
+            if let Err(e) =
+                crate::calc::docker::run_docker_step(&host_config, cmd, profile_kdbx.as_ref())
+                    .await
+            {
+                dure_error!("[SSH::Actor] Docker step failed: {}", e);
+                install_error = Some(e);
+                break;
+            }
+        }
 
+        match install_error {
+            None => {
+                self.log_to_tab(
+                    &host,
+                    crate::viewmodel::logs::LogLevel::Info,
+                    " Docker installed successfully",
+                );
                 let _ = self
                     .end_operation_success("install_docker", &host, log_id)
                     .await;
@@ -2838,12 +2846,9 @@ impl SshActor {
                 })
                 .await;
             }
-            Err(e) => {
-                dure_error!("[SSH::Actor] install_docker_daemon failed: {}", e);
-                // Log the detailed error
+            Some(e) => {
                 let error_msg = format!(" Docker installation failed: {}", e);
                 self.log_to_tab(&host, crate::viewmodel::logs::LogLevel::Error, &error_msg);
-
                 let _ = self
                     .end_operation_failed("install_docker", &host, log_id, &e)
                     .await;

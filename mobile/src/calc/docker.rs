@@ -94,21 +94,27 @@ pub async fn fetch_docker_image_metadata(image: &str) -> Result<DockerImageMetad
     })
 }
 
-/// Install Docker daemon on remote host (distro-aware).
+/// Install Docker daemon — runs all distro steps sequentially.
+/// Prefer the actor's inline loop for real-time progress; use this for call sites
+/// that cannot stream step messages.
 pub async fn install_docker_daemon(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
-) -> Result<Vec<String>> {
-    let mut progress = Vec::new();
-
-    for (message, command) in super::docker_steps::docker_install_steps(&host_config.distro) {
-        progress.push((*message).to_string());
-        ssh::execute_command(host_config, command, profile_keyring).await?;
+) -> Result<()> {
+    for (_, cmd) in super::docker_steps::docker_install_steps(&host_config.distro) {
+        run_docker_step(host_config, cmd, profile_keyring).await?;
     }
+    Ok(())
+}
 
-    progress.push("Docker installed successfully".to_string());
-
-    Ok(progress)
+/// Execute a single Docker installation step on the remote host.
+pub async fn run_docker_step(
+    host_config: &SshHostConfig,
+    command: &str,
+    profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+) -> Result<()> {
+    ssh::execute_command(host_config, command, profile_keyring).await?;
+    Ok(())
 }
 
 /// Detect package manager from host distro field.

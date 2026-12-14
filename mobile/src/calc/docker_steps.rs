@@ -29,7 +29,7 @@ static ROCKY_STEPS: &[(&str, &str)] = &[
     ),
     (
         "Installing docker-ce...",
-        "dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
+        "dnf install -y --setopt=max_parallel_downloads=10 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
     ),
     (
         "Enabling Docker units...",

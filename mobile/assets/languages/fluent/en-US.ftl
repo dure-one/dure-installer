@@ -531,6 +531,7 @@ ssh-button-install-dure = Install Dure
 ssh-button-install-dure-tooltip = Install Dure service
 ssh-button-remove-dure = Remove Dure
 ssh-button-remove-dure-tooltip = Uninstall Dure service
+ssh-button-disabled-no-connection = SSH not connected
 
 # SSH Add Host Dialog
 ssh-dialog-add-title = Add SSH Host
