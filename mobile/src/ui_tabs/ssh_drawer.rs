@@ -70,38 +70,35 @@ fn render_status_tab(
 
     // IP + connection status
     let conn_text = match &row.last_ssh_check {
-        Some(r) if r.connected => "Connected".to_string(),
-        Some(r) => format!(
-            "Can't connect ({})",
-            r.error.as_deref().unwrap_or("unknown")
-        ),
-        None => "Not checked".to_string(),
+        Some(r) if r.connected => tr!("ssh-drawer-status-connected"),
+        Some(r) => tr!("ssh-drawer-status-cant-connect", {error: r.error.as_deref().unwrap_or("unknown")}),
+        None => tr!("ssh-drawer-status-not-checked"),
     };
-    StatusLine::new("IP", format!("{}, {}", row.host, conn_text)).show(ui);
+    StatusLine::new(&tr!("ssh-drawer-status-ip"), format!("{}, {}", row.host, conn_text)).show(ui);
 
     // Check Host
     let host_text = match &row.last_host_check {
-        Some(_) if row.host_installed => "Succeed",
-        Some(_) => "Failed",
-        None => "Not checked",
+        Some(_) if row.host_installed => tr!("ssh-drawer-status-succeed"),
+        Some(_) => tr!("ssh-drawer-status-failed-simple"),
+        None => tr!("ssh-drawer-status-not-checked"),
     };
-    StatusLine::new("Check Host", host_text).show(ui);
+    StatusLine::new(&tr!("ssh-drawer-check-host"), host_text).show(ui);
 
     // Check Docker
     let docker_text = match &row.last_docker_check {
-        Some(_) if row.docker_installed => "Succeed",
-        Some(_) => "Failed",
-        None => "Not checked",
+        Some(_) if row.docker_installed => tr!("ssh-drawer-status-succeed"),
+        Some(_) => tr!("ssh-drawer-status-failed-simple"),
+        None => tr!("ssh-drawer-status-not-checked"),
     };
-    StatusLine::new("Check Docker", docker_text).show(ui);
+    StatusLine::new(&tr!("ssh-drawer-check-docker"), docker_text).show(ui);
 
     // Check Dure
     let dure_text = match &row.last_dure_check {
-        Some(_) if row.dure_installed => "Succeed",
-        Some(_) => "Failed",
-        None => "Not checked",
+        Some(_) if row.dure_installed => tr!("ssh-drawer-status-succeed"),
+        Some(_) => tr!("ssh-drawer-status-failed-simple"),
+        None => tr!("ssh-drawer-status-not-checked"),
     };
-    StatusLine::new("Check Dure", dure_text).show(ui);
+    StatusLine::new(&tr!("ssh-drawer-check-dure"), dure_text).show(ui);
 
     // SSH Tunnel Status
     if row.tunnel_enabled {
@@ -112,12 +109,12 @@ fn render_status_tab(
         ) {
             format!("localhost:{} → {}:{}", local_port, remote_host, remote_port)
         } else {
-            "Enabled (config incomplete)".to_string()
+            tr!("ssh-drawer-tunnel-incomplete")
         };
 
         // Show tunnel status and SSH button inline
         ui.horizontal(|ui| {
-            let mut tunnel_line = StatusLine::new("Tunnel", &tunnel_info);
+            let mut tunnel_line = StatusLine::new(&tr!("ssh-drawer-tunnel"), &tunnel_info);
             tunnel_line = match &row.tunnel_status {
                 crate::viewmodel::ssh::TunnelStatus::Active => tunnel_line,
                 crate::viewmodel::ssh::TunnelStatus::Inactive => tunnel_line.warning(),

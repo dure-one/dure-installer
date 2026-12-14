@@ -33,22 +33,22 @@ impl RemoveDureDialog {
         let window_width = ctx.viewport_rect().width();
         let window_height = ctx.viewport_rect().height();
 
-        dialog("remove_dure_dialog", "Remove Dure", &mut self.open)
+        dialog("remove_dure_dialog", &tr!("ssh-remove-dure-title"), &mut self.open)
             .min_width(350.0)
             .max_width(window_width - 120.0)
             .max_height(window_height - 120.0)
             .scrollable(true)
             .content(|ui, _open| {
-                ui.label(format!("Remove Dure from host: {}", self.host));
+                ui.label(tr!("ssh-remove-dure-question", {host: &self.host}));
                 ui.add_space(12.0);
 
                 ui.checkbox(
                     &mut self.delete_data,
-                    "Delete data directories (/srv/dure-mycart and /srv/data)",
+                    tr!("ssh-remove-dure-delete-data"),
                 );
                 ui.add_space(4.0);
                 ui.label(
-                    egui::RichText::new("Warning: Deleting data cannot be undone!")
+                    egui::RichText::new(tr!("ssh-remove-dure-warning"))
                         .color(egui::Color32::from_rgb(211, 47, 47)),
                 );
             })

@@ -224,19 +224,19 @@ fn render_operations_column(
             }
 
             // Tunnel toggle
-            let tunnel_label = if row.tunnel_enabled {
-                "Tunnel: ON"
+            let tunnel_label: String = if row.tunnel_enabled {
+                tr!("ssh-tunnel-on")
             } else {
-                "Tunnel: OFF"
+                tr!("ssh-tunnel-off")
             };
             let tunnel_button = if row.tunnel_enabled {
-                MaterialButton::filled(tunnel_label).small()
+                MaterialButton::filled(&tunnel_label).small()
             } else {
-                MaterialButton::outlined(tunnel_label).small()
+                MaterialButton::outlined(&tunnel_label).small()
             };
             if ui
                 .add(tunnel_button)
-                .on_hover_text("Toggle SSH tunnel")
+                .on_hover_text(tr!("ssh-tunnel-toggle-tooltip"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::ToggleTunnel(row.host.clone()));

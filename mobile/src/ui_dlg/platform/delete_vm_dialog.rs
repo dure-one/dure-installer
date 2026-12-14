@@ -55,7 +55,7 @@ impl DeleteVmDialog {
         let window_width = ctx.viewport_rect().width();
         let window_height = ctx.viewport_rect().height();
 
-        dialog("delete_vm_dialog", "Delete VM", &mut self.open)
+        dialog("delete_vm_dialog", &tr!("platform-delete-vm-dialog-title"), &mut self.open)
             .min_width(350.0)
             .max_width(window_width - 120.0)
             .max_height(window_height - 120.0)
@@ -72,7 +72,7 @@ impl DeleteVmDialog {
                             ui.add_space(4.0);
                             ui.colored_label(
                                 egui_material3::theme::get_global_color("error"),
-                                "This action cannot be undone!",
+                                tr!("action-cannot-be-undone"),
                             );
                             ui.add_space(4.0);
                             ui.label(tr!("platform-delete-vm-zone", {zone: zone.clone()}));
@@ -80,11 +80,11 @@ impl DeleteVmDialog {
                             ui.add_space(8.0);
 
                             // No graceful shutdown checkbox
-                            ui.checkbox(&mut self.hard_delete, "Skip graceful shutdown");
+                            ui.checkbox(&mut self.hard_delete, tr!("platform-delete-vm-hard-delete"));
                             ui.add_space(4.0);
                             ui.colored_label(
                                 egui_material3::theme::get_global_color("onSurfaceVariant"),
-                                "VM will be terminated immediately without graceful shutdown",
+                                tr!("platform-delete-vm-hard-delete-desc"),
                             );
 
                             // Static IP section

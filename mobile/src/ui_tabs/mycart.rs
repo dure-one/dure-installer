@@ -989,7 +989,7 @@ impl MycartTab {
 
                         if running.is_some() {
                             row.operation_state = OperationState::Completed {
-                                operation: "Checking DureMycart".to_string(),
+                                operation: tr!("mycart-checking-mycart"),
                                 completed_at: chrono::Utc::now().timestamp(),
                             };
                         }

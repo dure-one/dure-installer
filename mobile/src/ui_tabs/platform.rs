@@ -464,14 +464,14 @@ fn compute_firewall_status(access_token: Option<&str>, project_id: Option<&str>)
             // Check ONLY direct IP access (ignore IAP - this app uses direct SSH)
             match get_current_ip() {
                 Ok(current_ip) => match client.check_ip_whitelisted(project, &current_ip) {
-                    Ok(true) => format!(" Whitelisted ({})", current_ip),
-                    Ok(false) => format!(" Not whitelisted ({})", current_ip),
-                    Err(_) => "? Status unknown".to_string(),
+                    Ok(true) => tr!("platform-firewall-whitelisted", {ip: current_ip}),
+                    Ok(false) => tr!("platform-firewall-not-whitelisted", {ip: current_ip}),
+                    Err(_) => tr!("platform-firewall-status-unknown"),
                 },
-                Err(_) => "? Failed to get IP".to_string(),
+                Err(_) => tr!("platform-firewall-ip-failed"),
             }
         } else {
-            "Not connected".to_string()
+            tr!("platform-firewall-not-connected")
         }
     } else {
         "No project".to_string()
@@ -1054,7 +1054,7 @@ impl PlatformTab {
                             self.drawer_state.active_tab = tab;
                         }
 
-                        let firewall_status = format!(" Whitelisted ({})", whitelisted_ip);
+                        let firewall_status = tr!("platform-firewall-whitelisted", {ip: &whitelisted_ip});
 
                         // Incremental update: Find and update specific row
                         if let Some(row) =
@@ -1494,14 +1494,14 @@ impl PlatformTab {
                                         " Setting row.firewall_status = ' Whitelisted ({})'",
                                         current_ip
                                     );
-                                    row.firewall_status = format!(" Whitelisted ({})", current_ip);
+                                    row.firewall_status = tr!("platform-firewall-whitelisted", {ip: &current_ip});
                                 } else {
                                     dure_debug!(
                                         " Setting row.firewall_status = ' Not whitelisted ({})'",
                                         current_ip
                                     );
                                     row.firewall_status =
-                                        format!(" Not whitelisted ({})", current_ip);
+                                        tr!("platform-firewall-not-whitelisted", {ip: &current_ip});
                                 }
                             } else {
                                 dure_debug!(" Setting row.firewall_status = '? Status unknown'");
@@ -1542,9 +1542,9 @@ impl PlatformTab {
                         {
                             row.firewall_updated = whitelisted;
                             row.firewall_status = if whitelisted {
-                                format!(" Whitelisted ({})", current_ip)
+                                tr!("platform-firewall-whitelisted", {ip: &current_ip})
                             } else {
-                                format!(" Not whitelisted ({})", current_ip)
+                                tr!("platform-firewall-not-whitelisted", {ip: &current_ip})
                             };
                         }
                     }
@@ -2077,7 +2077,7 @@ impl PlatformTab {
                                                         ))
                                                         .small(),
                                                     )
-                                                    .on_hover_text("Manage Firewall Rules")
+                                                    .on_hover_text(tr!("platform-hover-manage-firewall"))
                                                     .clicked()
                                                 {
                                                     ui.data_mut(|d| {
@@ -2099,7 +2099,7 @@ impl PlatformTab {
                                                         ))
                                                         .small(),
                                                     )
-                                                    .on_hover_text("Restart VM")
+                                                    .on_hover_text(tr!("platform-hover-restart-vm"))
                                                     .clicked()
                                                 {
                                                     ui.data_mut(|d| {
@@ -2121,7 +2121,7 @@ impl PlatformTab {
                                                         ))
                                                         .small(),
                                                     )
-                                                    .on_hover_text("Delete VM")
+                                                    .on_hover_text(tr!("platform-hover-delete-vm"))
                                                     .clicked()
                                                 {
                                                     ui.data_mut(|d| {
@@ -2809,16 +2809,8 @@ impl PlatformTab {
 
             let response = ui.add(
                 notification()
-                    .title("SSH Entries Created")
-                    .text(format!(
-                        "Created {} new SSH entr{} from VM scan",
-                        self.ssh_created_count,
-                        if self.ssh_created_count == 1 {
-                            "y"
-                        } else {
-                            "ies"
-                        }
-                    ))
+                    .title(tr!("platform-ssh-created-title"))
+                    .text(tr!("platform-ssh-created-text", {count: self.ssh_created_count}))
                     .icon("check")
                     .align(NotificationAlign::Center)
                     .opened(true),
@@ -4466,9 +4458,9 @@ impl PlatformTab {
                     match client.check_ip_whitelisted(&project_id_clone, &current_ip) {
                         Ok(whitelisted) => {
                             platform.cached_firewall_status = Some(if whitelisted {
-                                format!(" Whitelisted ({})", current_ip)
+                                tr!("platform-firewall-whitelisted", {ip: &current_ip})
                             } else {
-                                " Not whitelisted".to_string()
+                                tr!("platform-firewall-not-whitelisted-simple")
                             });
                         }
                         Err(e) => {

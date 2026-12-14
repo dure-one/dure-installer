@@ -55,7 +55,7 @@ impl FirewallDialog {
         let window_width = ctx.viewport_rect().width();
         let window_height = ctx.viewport_rect().height();
 
-        dialog("firewall_dialog", "Manage Firewall Rules", &mut self.open)
+        dialog("firewall_dialog", &tr!("platform-firewall-dialog-title"), &mut self.open)
             .min_width(350.0)
             .max_width(window_width - 120.0)
             .max_height(window_height - 120.0)
@@ -63,9 +63,9 @@ impl FirewallDialog {
             .content(|ui, _open| {
                 // Current IP display
                 if let Some(ip) = &self.current_ip {
-                    ui.label(format!("Current IP: {}", ip));
+                    ui.label(tr!("platform-firewall-current-ip", {ip: ip.as_str()}));
                 } else if self.rule_list.is_empty() {
-                    ui.label("Fetching current IP...");
+                    ui.label(tr!("platform-firewall-fetching-ip"));
                 }
 
                 ui.add_space(8.0);
@@ -90,9 +90,9 @@ impl FirewallDialog {
 
                 // Rules list
                 if self.rule_list.is_empty() {
-                    ui.label("No firewall rules found");
+                    ui.label(tr!("platform-firewall-no-rules"));
                 } else {
-                    ui.label(format!("{} firewall rules", self.rule_list.len()));
+                    ui.label(tr!("platform-firewall-rules-count", {count: self.rule_list.len()}));
                     ui.add_space(4.0);
 
                     let mut list = MaterialList::new().id("firewall_rules_list");
@@ -125,14 +125,14 @@ impl FirewallDialog {
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 8.0;
 
-                                    if ui.add(MaterialButton::filled("Edit").small()).clicked() {
+                                    if ui.add(MaterialButton::filled(tr!("button-edit")).small()).clicked() {
                                         if let Ok(mut edit) = edit_idx_clone.lock() {
                                             *edit = Some(idx);
                                         }
                                     }
 
                                     let delete_idx_clone2 = Arc::clone(&delete_idx_clone);
-                                    if ui.add(MaterialButton::filled("Delete").small()).clicked() {
+                                    if ui.add(MaterialButton::filled(tr!("delete")).small()).clicked() {
                                         if let Ok(mut delete) = delete_idx_clone2.lock() {
                                             *delete = Some(idx);
                                         }
@@ -146,7 +146,7 @@ impl FirewallDialog {
                     ui.add(list);
                 }
             })
-            .primary_action("Close", || {
+            .primary_action(&tr!("close"), || {
                 // Dialog will close automatically
             })
             .show(ctx);

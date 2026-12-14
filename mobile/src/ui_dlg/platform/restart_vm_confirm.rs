@@ -1,5 +1,6 @@
 pub use super::restart_vm_confirm_stt::*;
 use eframe::egui;
+use egui_i18n::tr;
 use egui_material3::dialog;
 use std::cell::Cell;
 
@@ -32,20 +33,20 @@ impl RestartVmConfirmDialog {
         let window_width = ctx.viewport_rect().width();
         let window_height = ctx.viewport_rect().height();
 
-        dialog("restart_vm_confirm", "Confirm Restart", &mut self.open)
+        dialog("restart_vm_confirm", &tr!("platform-restart-vm-title"), &mut self.open)
             .min_width(400.0)
             .max_width(window_width - 120.0)
             .max_height(window_height - 120.0)
             .scrollable(true)
             .content(|ui, _open| {
-                ui.label(format!("Restart VM '{}'?", self.vm_name));
+                ui.label(tr!("platform-restart-vm-question", {name: &self.vm_name}));
                 ui.add_space(8.0);
-                ui.label("The VM will be temporarily unavailable during restart.");
+                ui.label(tr!("platform-restart-vm-warning"));
             })
-            .action("Cancel", || {
+            .action(&tr!("cancel"), || {
                 cancelled.set(true);
             })
-            .primary_action("Restart", || {
+            .primary_action(&tr!("button-restart"), || {
                 confirmed.set(true);
             })
             .show(ctx);

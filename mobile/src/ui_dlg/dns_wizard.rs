@@ -966,13 +966,13 @@ impl DnsWizard {
         // CDN mode selector
         ui.add(
             radio_list_tile(&mut self.cdn_mode, CdnMode::BehindCdn)
-                .title("Behind CDN")
-                .subtitle("Proxied A records only — hides server IP, XMPP won't work"),
+                .title(tr!("dns-wizard-cdn-behind-title"))
+                .subtitle(tr!("dns-wizard-cdn-behind-subtitle")),
         );
         ui.add(
             radio_list_tile(&mut self.cdn_mode, CdnMode::BareHost)
-                .title("Bare Host")
-                .subtitle("Full XMPP records, fail2ban/WAF protection, server IP exposed"),
+                .title(tr!("dns-wizard-cdn-bare-title"))
+                .subtitle(tr!("dns-wizard-cdn-bare-subtitle")),
         );
         ui.add_space(4.0);
 
