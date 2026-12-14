@@ -594,7 +594,6 @@ impl DnsWizard {
                 }
             }
         }
-
     }
 
     /// Step 2: Domain registration
@@ -760,7 +759,6 @@ impl DnsWizard {
                 }
             }
         }
-
     }
 
     /// Step 3: VM configuration
@@ -779,8 +777,7 @@ impl DnsWizard {
                 .max_height(300.0)
                 .show(ui, |ui| {
                     for platform in &self.available_platforms.clone() {
-                        let is_selected =
-                            self.selected_vm.as_ref() == Some(&platform.project_id);
+                        let is_selected = self.selected_vm.as_ref() == Some(&platform.project_id);
 
                         use egui_material3::theme::get_global_color;
                         let bg_color = if is_selected {
