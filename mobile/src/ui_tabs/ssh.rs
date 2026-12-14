@@ -1897,7 +1897,6 @@ impl SshTab {
                     }
                     if let Some(ref vm) = vm {
                         let _ = vm.refresh_ssh_host(host.clone(), (*current_profile_kdbx).clone());
-                        dure_info!(project_id = host, "Refresh triggered for {}", host);
                     }
                 }
                 SshAction::SshCheck(host) => {
@@ -1924,7 +1923,6 @@ impl SshTab {
                     }
                     if let Some(ref vm) = vm {
                         let _ = vm.check_host(host.clone(), (*current_profile_kdbx).clone());
-                        dure_info!(project_id = host, "Host check triggered for {}", host);
                     }
                 }
                 SshAction::InstallHost(host) => {

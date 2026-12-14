@@ -1893,7 +1893,7 @@ impl SshActor {
         };
 
         // Run 4 checks with progress logging
-        dure_info!(project_id = host, "Testing SSH connection...");
+        dure_info!(depth = 1, project_id = host, "Testing SSH connection...");
         let ssh_result =
             crate::calc::ssh::test_connection(&host_config, profile_kdbx.as_ref()).await;
         let ssh_connected = ssh_result.as_ref().map(|r| r.success).unwrap_or(false);
@@ -1935,7 +1935,7 @@ impl SshActor {
         })
         .await;
 
-        dure_info!(project_id = host, "Checking Docker version...");
+        dure_info!(depth = 1, project_id = host, "Checking Docker version...");
         let docker_version = if ssh_connected {
             crate::calc::ssh::check_docker_version(&host_config, profile_kdbx.as_ref())
                 .await
@@ -1953,7 +1953,7 @@ impl SshActor {
         })
         .await;
 
-        dure_info!(project_id = host, "Checking Dure status...");
+        dure_info!(depth = 1, project_id = host, "Checking Dure status...");
         let dure_check = if ssh_connected {
             crate::calc::dure_mycart::check_dure_mycart(&host_config, profile_kdbx.as_ref())
                 .await
@@ -2000,7 +2000,7 @@ impl SshActor {
             None
         };
 
-        dure_info!(project_id = host, "Retrieving Docker status...");
+        dure_info!(depth = 1, project_id = host, "Retrieving Docker status...");
         let docker_ps_raw = if docker_installed {
             crate::calc::ssh::get_docker_status(&host_config, profile_kdbx.as_ref())
                 .await
@@ -2043,12 +2043,6 @@ impl SshActor {
             .await
             .unwrap_or(None);
 
-        dure_info!(
-            depth = 1,
-            project_id = host.clone(),
-            "Checking SSH connection to {}",
-            host
-        );
         dure_info!(depth = 1, project_id = host, "Checking SSH connection...");
 
         // Check SSH connection
@@ -2064,13 +2058,6 @@ impl SshActor {
                 } else {
                     None
                 };
-
-                dure_info!(
-                    depth = 1,
-                    project_id = host.clone(),
-                    "SSH connection check: {}",
-                    if connected { "Connected" } else { "Failed" }
-                );
 
                 if connected {
                     dure_info!(depth = 1, project_id = host, "SSH connection: Connected");
@@ -2221,7 +2208,7 @@ impl SshActor {
             .start_operation("install_host", &host, true)
             .await
             .unwrap_or(None);
-        dure_info!(project_id = host, "Installing host packages...");
+        dure_info!(depth = 1, project_id = host, "Installing host packages...");
 
         let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
@@ -2270,7 +2257,7 @@ impl SshActor {
             };
 
         if missing.is_empty() {
-            dure_info!(project_id = host, "All packages already installed");
+            dure_info!(depth = 1, project_id = host, "All packages already installed");
             let _ = self
                 .end_operation_success("install_host", &host, log_id)
                 .await;
@@ -2283,7 +2270,7 @@ impl SshActor {
             return Ok(());
         }
 
-        dure_info!(project_id = host, "Installing: {:?}", missing);
+        dure_info!(depth = 1, project_id = host, "Installing: {:?}", missing);
 
         match crate::calc::ssh::install_host_packages(
             &host_config,
@@ -2294,7 +2281,7 @@ impl SshActor {
         {
             Ok(progress) => {
                 for msg in &progress {
-                    dure_info!(project_id = host, "{}", msg);
+                    dure_info!(depth = 1, project_id = host, "{}", msg);
                 }
                 let _ = self
                     .end_operation_success("install_host", &host, log_id)
@@ -2331,7 +2318,7 @@ impl SshActor {
             .start_operation("check_docker", &host, false)
             .await
             .unwrap_or(None);
-        dure_info!(project_id = host, "Checking Docker version...");
+        dure_info!(depth = 1, project_id = host, "Checking Docker version...");
 
         let host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
@@ -2378,7 +2365,7 @@ impl SshActor {
             }
         }
 
-        dure_info!(project_id = host, "Retrieving Docker status...");
+        dure_info!(depth = 1, project_id = host, "Retrieving Docker status...");
         match crate::calc::ssh::get_docker_status(&host_config, profile_kdbx.as_ref()).await {
             Ok(raw_output) => {
                 let _ = self
@@ -2410,7 +2397,7 @@ impl SshActor {
             .start_operation("install_dure", &host, true)
             .await
             .unwrap_or(None);
-        dure_info!(project_id = host, "Installing Dure {} with {} image...", version, image_tag);
+        dure_info!(depth = 1, project_id = host, "Installing Dure {} with {} image...", version, image_tag);
 
         let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
@@ -2455,7 +2442,7 @@ impl SshActor {
             Ok(progress) => {
                 // Log progress messages to tab
                 for msg in &progress {
-                    dure_info!(project_id = host, "{}", msg);
+                    dure_info!(depth = 1, project_id = host, "{}", msg);
                 }
 
                 let _ = self
@@ -2524,7 +2511,7 @@ impl SshActor {
             .start_operation("remove_dure", &host, true)
             .await
             .unwrap_or(None);
-        dure_info!(project_id = host, "Removing Dure mycart...");
+        dure_info!(depth = 1, project_id = host, "Removing Dure mycart...");
 
         let host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
@@ -2635,8 +2622,7 @@ impl SshActor {
                 );
                 // Log each progress message
                 for msg in &progress {
-                    dure_info!(depth = 2, "[SSH::Actor] Progress: {}", msg);
-                    dure_info!(project_id = host, "{}", msg);
+                    dure_info!(depth = 1, project_id = host, "{}", msg);
                 }
 
                 let _ = self
@@ -2726,7 +2712,7 @@ impl SshActor {
         let steps = crate::calc::docker_steps::docker_install_steps(&host_config.distro);
         let mut install_error: Option<anyhow::Error> = None;
         for (msg, cmd) in steps {
-            dure_info!(project_id = host, "{}", msg);
+            dure_info!(depth = 1, project_id = host, "{}", msg);
             if let Err(e) =
                 crate::calc::docker::run_docker_step(&host_config, cmd, profile_kdbx.as_ref())
                     .await
@@ -2808,7 +2794,7 @@ impl SshActor {
             .start_operation("check_dure", &host, false)
             .await
             .unwrap_or(None);
-        dure_info!(project_id = host, "Checking Dure status...");
+        dure_info!(depth = 1, project_id = host, "Checking Dure status...");
 
         let host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
@@ -2876,7 +2862,7 @@ impl SshActor {
         };
 
         if installed && running {
-            dure_info!(project_id = host, "Retrieving logs for {} containers...", containers.len());
+            dure_info!(depth = 1, project_id = host, "Retrieving logs for {} containers...", containers.len());
 
             let mut container_logs = std::collections::HashMap::new();
             for container in &containers {
