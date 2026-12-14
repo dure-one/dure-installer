@@ -31,8 +31,19 @@ static ROCKY_STEPS: &[(&str, &str)] = &[
         "Installing docker-ce...",
         "dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
     ),
-    ("Enabling containerd and docker...", "systemctl enable containerd docker"),
-    ("Starting containerd and docker...", "systemctl start containerd docker"),
+    (
+        "Enabling Docker units...",
+        "systemctl enable containerd docker docker.socket",
+    ),
+    ("Starting containerd...", "systemctl start containerd"),
+    (
+        "Starting Docker socket and daemon...",
+        "systemctl start docker.socket && systemctl start docker",
+    ),
+    (
+        "Waiting for Docker socket...",
+        "timeout 30 bash -c 'until [ -S /var/run/docker.sock ]; do sleep 1; done' && echo docker_ready",
+    ),
 ];
 
 /// Returns `(progress message, shell command)` pairs in execution order for the given distro.
@@ -103,8 +114,11 @@ mod tests {
             let c = rocky_cmds(distro);
             for cmd in &c {
                 assert!(
-                    cmd.contains("dnf") || cmd.contains("systemctl"),
-                    "unexpected non-dnf command: {}",
+                    cmd.contains("dnf")
+                        || cmd.contains("systemctl")
+                        || cmd.contains("timeout")
+                        || cmd.contains("bash"),
+                    "unexpected command in Rocky steps: {}",
                     cmd
                 );
             }
@@ -123,9 +137,25 @@ mod tests {
     }
 
     #[test]
-    fn rocky_services_started_last() {
-        let c = rocky_cmds(LinuxDistro::Rocky9);
-        assert!(c.last().unwrap().contains("systemctl start"));
+    fn rocky_socket_wait_is_last() {
+        for distro in [LinuxDistro::Rocky9, LinuxDistro::Rocky10] {
+            let c = rocky_cmds(distro);
+            assert!(
+                c.last().unwrap().contains("docker.sock"),
+                "last Rocky step must wait for docker socket"
+            );
+        }
+    }
+
+    #[test]
+    fn rocky_socket_unit_enabled() {
+        for distro in [LinuxDistro::Rocky9, LinuxDistro::Rocky10] {
+            let c = rocky_cmds(distro);
+            assert!(
+                c.iter().any(|x| x.contains("docker.socket")),
+                "Rocky steps must enable/start docker.socket"
+            );
+        }
     }
 
     #[test]
