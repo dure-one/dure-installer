@@ -520,7 +520,25 @@ table inet filter {
             }
         }
 
-        // Try password authentication if provided
+        // Try password from keyring if password_keyring_domain is set
+        if let Some(ref domain) = host_config.password_keyring_domain {
+            attempted_methods.push("password-keyring".to_string());
+            match load_password_from_keyring(domain, profile_keyring) {
+                Ok(password) => {
+                    let auth_res = session.authenticate_password(username, &password).await;
+                    if auth_res.is_ok() {
+                        return Ok(());
+                    } else if let Err(e) = auth_res {
+                        errors.push(format!("Password keyring: {}", e));
+                    }
+                }
+                Err(e) => {
+                    errors.push(format!("Password keyring lookup: {}", e));
+                }
+            }
+        }
+
+        // Try password authentication if provided (plain text, legacy)
         if let Some(ref password) = host_config.password {
             attempted_methods.push("password".to_string());
 
@@ -570,6 +588,22 @@ table inet filter {
             .context("Failed to convert SSH key bytes to UTF-8 string")?;
 
         Ok(key_str)
+    }
+
+    /// Load SSH password from keyring by domain
+    fn load_password_from_keyring(
+        domain: &str,
+        profile_keyring: Option<&Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> Result<String> {
+        use crate::calc::keyring;
+        let handle = keyring::require_profile_keyring(profile_keyring)?;
+        let keys = keyring::list_keys_from_handle(handle)
+            .context("Failed to list keys from profile keyring")?;
+        let key_entry = keys
+            .iter()
+            .find(|k| k.domain == domain)
+            .ok_or_else(|| anyhow::anyhow!("Password not found in keyring for domain '{}'", domain))?;
+        Ok(key_entry.password.clone())
     }
 
     /// Detect OS distribution via SSH
