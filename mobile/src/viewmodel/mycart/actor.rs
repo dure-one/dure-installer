@@ -432,14 +432,9 @@ impl MycartActor {
     async fn list_crontab(&mut self, site_address: String) -> anyhow::Result<()> {
         dure_info!("[MycartActor] Listing crontab for {}", site_address);
 
-        // ponytail: needs JWT token from config - placeholder for now
-        // Actual: get token from config, call mycart::list_crontab
-        let jwt_token = self
-            .auth_token
-            .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("No auth token - site needs re-authentication"))?;
+        let config_path = self.get_config_path()?;
 
-        match mycart::list_crontab(&site_address, jwt_token).await {
+        match mycart::get_site_crontab(&config_path, &site_address).await {
             Ok(jobs) => {
                 dure_info!("[MycartActor] Loaded {} crontab jobs", jobs.len());
                 self.send_event(MycartEvent::CrontabLoaded { site_address, jobs })
@@ -448,7 +443,12 @@ impl MycartActor {
             }
             Err(e) => {
                 dure_error!("[MycartActor] Failed to load crontab: {}", e);
-                Err(e)
+                self.send_event(MycartEvent::Error {
+                    operation: format!("list_crontab:{}", site_address),
+                    error: e.to_string(),
+                })
+                .await;
+                Ok(())
             }
         }
     }

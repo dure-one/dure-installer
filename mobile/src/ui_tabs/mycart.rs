@@ -329,6 +329,10 @@ pub struct MycartTab {
     // Crontab dialog (Phase 3)
     #[cfg_attr(feature = "serde", serde(skip))]
     crontab_dialog: Option<CrontabDialog>,
+
+    // Set when crontab needs reload but vm was not available (e.g. recursive call)
+    #[cfg_attr(feature = "serde", serde(skip))]
+    crontab_reload_pending: Option<String>,
 }
 
 impl MycartTab {
@@ -393,6 +397,13 @@ impl MycartTab {
             }
             for event in events {
                 self.handle_event(event, current_profile, ui);
+            }
+        }
+
+        // Fire deferred crontab reload (vm was None during the action handler)
+        if let Some(site) = self.crontab_reload_pending.take() {
+            if let Some(ref vm) = vm {
+                let _ = vm.list_mycart_crontab(site);
             }
         }
 
@@ -1216,18 +1227,33 @@ impl MycartTab {
                         };
                     }
                 }
+                MycartEvent::CrontabLoaded { site_address, jobs } => {
+                    dure_debug!(project_id = site_address, "CrontabLoaded: {} jobs", jobs.len());
+                    if let Some(dialog) = &mut self.crontab_dialog {
+                        if dialog.site_address == site_address {
+                            dialog.set_jobs(jobs);
+                        }
+                    }
+                }
                 MycartEvent::Error { operation, error } => {
-                    // The error carries no site: stop progress on every running row.
                     dure_error!("Mycart operation '{}' failed: {}", operation, error);
-                    for row in self.rows.iter_mut() {
-                        if let OperationState::InProgress { operation: op, .. } =
-                            &row.operation_state
-                        {
-                            row.operation_state = OperationState::Failed {
-                                operation: op.clone(),
-                                error: error.clone(),
-                                failed_at: chrono::Utc::now().timestamp(),
-                            };
+                    // Crontab load error: show in dialog
+                    if operation.starts_with("list_crontab:") {
+                        if let Some(dialog) = &mut self.crontab_dialog {
+                            dialog.set_error(error.clone());
+                        }
+                    } else {
+                        // Generic: stop progress on every running row
+                        for row in self.rows.iter_mut() {
+                            if let OperationState::InProgress { operation: op, .. } =
+                                &row.operation_state
+                            {
+                                row.operation_state = OperationState::Failed {
+                                    operation: op.clone(),
+                                    error: error.clone(),
+                                    failed_at: chrono::Utc::now().timestamp(),
+                                };
+                            }
                         }
                     }
                 }
@@ -1252,35 +1278,18 @@ impl MycartTab {
                 }
             }
             MycartAction::OpenCrontabDialog(site) => {
-                // Create dialog and trigger load
                 self.crontab_dialog = Some(CrontabDialog::new(site.clone()));
-
-                // Load crontab jobs
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    if let Some(config_path) = &self.config_path {
-                        dure_debug!(project_id = site, "LoadCrontab triggered");
-                        match smol::block_on(mycart::get_site_crontab(config_path, &site)) {
-                            Ok(jobs) => {
-                                dure_debug!(
-                                    project_id = site,
-                                    "LoadCrontab: loaded {} jobs",
-                                    jobs.len()
-                                );
-                                if let Some(dialog) = &mut self.crontab_dialog {
-                                    dialog.set_jobs(jobs);
-                                }
-                            }
-                            Err(e) => {
-                                dure_error!(project_id = site, "LoadCrontab failed: {:?}", e);
-                                if let Some(dialog) = &mut self.crontab_dialog {
-                                    dialog.set_error(format!("Failed to list crontab jobs: {}", e));
-                                }
-                            }
+                dure_debug!(project_id = site, "LoadCrontab triggered");
+                if let Some(ref vm) = vm {
+                    if let Err(e) = vm.list_mycart_crontab(site.clone()) {
+                        dure_error!(project_id = site, "LoadCrontab: send failed: {}", e);
+                        if let Some(dialog) = &mut self.crontab_dialog {
+                            dialog.set_error(format!("Failed to load crontab: {}", e));
                         }
-                    } else {
-                        dure_error!("LoadCrontab: no config_path available");
                     }
+                } else {
+                    // vm not available here (recursive call after action) — retry next frame
+                    self.crontab_reload_pending = Some(site);
                 }
             }
             MycartAction::Refresh(site) => {
