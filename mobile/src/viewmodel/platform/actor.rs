@@ -397,8 +397,16 @@ impl PlatformActor {
         let config_path = Self::get_config_path()?;
         let config = AppConfig::load_or_default(&config_path);
 
-        dure_info!(depth = 2, "Looking for platform with project_id: {}", platform_name);
-        dure_info!(depth = 2, "Found {} platforms in config", config.platforms.len());
+        dure_info!(
+            depth = 2,
+            "Looking for platform with project_id: {}",
+            platform_name
+        );
+        dure_info!(
+            depth = 2,
+            "Found {} platforms in config",
+            config.platforms.len()
+        );
         for (idx, p) in config.platforms.iter().enumerate() {
             dure_info!(
                 depth = 2,
@@ -509,7 +517,11 @@ impl PlatformActor {
 
         self.send_progress("scan_existing_vms", 0.2, "Loading platform config...")
             .await;
-        dure_info!(depth = 1, project_id = &platform_name, "Loading platform configuration...");
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Loading platform configuration..."
+        );
 
         // Load platform config from profile-specific path
         let project_id = runtime::unblock({
@@ -533,7 +545,11 @@ impl PlatformActor {
 
         self.send_progress("scan_existing_vms", 0.5, "Scanning VMs from all zones...")
             .await;
-        dure_info!(depth = 1, project_id = &platform_name, "Scanning VMs from all zones...");
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Scanning VMs from all zones..."
+        );
 
         // List instances from ALL zones in one API call (fast!)
         let all_instances = runtime::unblock({
@@ -548,7 +564,11 @@ impl PlatformActor {
 
         self.send_progress("scan_existing_vms", 0.7, "Converting VM data...")
             .await;
-        dure_info!(depth = 1, project_id = &platform_name, "Converting VM data...");
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Converting VM data..."
+        );
 
         // Convert to VmInstance and save to profile-specific config
         let vm_count = runtime::unblock({
@@ -679,7 +699,13 @@ impl PlatformActor {
 
             self.send_progress("create_vm", 0.3, "Creating VM instance...")
                 .await;
-            dure_info!(depth = 1, project_id = &platform_name, "Creating VM '{}' in zone '{}'...", vm_name, zone);
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Creating VM '{}' in zone '{}'...",
+                vm_name,
+                zone
+            );
 
             let external_ip = runtime::unblock({
                 let vm_name_clone = vm_name.clone();
@@ -726,7 +752,12 @@ impl PlatformActor {
 
         match result {
             Ok(external_ip) => {
-                dure_info!(depth = 1, project_id = &platform_name, "VM '{}' created successfully", vm_name);
+                dure_info!(
+                    depth = 1,
+                    project_id = &platform_name,
+                    "VM '{}' created successfully",
+                    vm_name
+                );
                 self.end_operation_success("create_vm", &platform_name, log_id)
                     .await?;
                 self.send_event(PlatformEvent::VMCreated {
@@ -778,7 +809,14 @@ impl PlatformActor {
             .gcp_oauth_access_token
             .ok_or_else(|| anyhow::anyhow!("Not authenticated with GCP"))?;
 
-        dure_info!(depth = 1, project_id = &platform_name, "Deleting VM '{}' in zone '{}' (force={})...", vm_name, zone, force);
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Deleting VM '{}' in zone '{}' (force={})...",
+            vm_name,
+            zone,
+            force
+        );
 
         let result = runtime::unblock({
             let vm_name_clone = vm_name.clone();
@@ -805,9 +843,20 @@ impl PlatformActor {
                     {
                         // ponytail: log & continue — VM is already gone, IP release is best-effort.
                         // Upgrade path: return a partial-success event if users need explicit UI feedback.
-                        dure_warn!(depth = 1, project_id = &project_id_clone, "Failed to release static IP {}: {}", address_name, e);
+                        dure_warn!(
+                            depth = 1,
+                            project_id = &project_id_clone,
+                            "Failed to release static IP {}: {}",
+                            address_name,
+                            e
+                        );
                     } else {
-                        dure_info!(depth = 1, project_id = &project_id_clone, "Released static IP address: {}", address_name);
+                        dure_info!(
+                            depth = 1,
+                            project_id = &project_id_clone,
+                            "Released static IP address: {}",
+                            address_name
+                        );
                     }
                 }
                 Ok(())
@@ -870,7 +919,13 @@ impl PlatformActor {
             .gcp_oauth_access_token
             .ok_or_else(|| anyhow::anyhow!("Not authenticated with GCP"))?;
 
-        dure_info!(depth = 1, project_id = &platform_name, "Restarting VM '{}' in zone '{}'...", vm_name, zone);
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Restarting VM '{}' in zone '{}'...",
+            vm_name,
+            zone
+        );
 
         let result = runtime::unblock({
             let vm_name_clone = vm_name.clone();
@@ -892,7 +947,12 @@ impl PlatformActor {
 
         match result {
             Ok(_) => {
-                dure_info!(depth = 1, project_id = &platform_name, "VM {} restarted successfully", vm_name);
+                dure_info!(
+                    depth = 1,
+                    project_id = &platform_name,
+                    "VM {} restarted successfully",
+                    vm_name
+                );
                 // End operation successfully
                 self.end_operation_success("restart_vm", &platform_name, log_id)
                     .await?;
@@ -2578,7 +2638,12 @@ impl PlatformActor {
                 .start_operation("refresh", &platform_name, false)
                 .await?;
 
-            dure_info!(depth = 1, project_id = &platform_name, "Refreshing platform: {}", platform_name);
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Refreshing platform: {}",
+                platform_name
+            );
 
             // Load platform config from profile-specific path
             let config = AppConfig::load_or_default(&profile_config_path);
@@ -2590,21 +2655,37 @@ impl PlatformActor {
                 .clone();
 
             // Step 1: Check VM status
-            dure_info!(depth = 1, project_id = &platform_name, "Checking VM status...");
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Checking VM status..."
+            );
             let vm_status = self.check_vm_status(&platform).await;
 
             // Step 2: Check firewall status
-            dure_info!(depth = 1, project_id = &platform_name, "Checking firewall status...");
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Checking firewall status..."
+            );
             let firewall_status = self.check_firewall_status(&platform).await;
 
             // Step 3: Test SSH connection
-            dure_info!(depth = 1, project_id = &platform_name, "Testing SSH connection...");
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Testing SSH connection..."
+            );
             let ssh_status = self
                 .test_ssh_connection(&platform, &profile_config_path, profile_kdbx.as_ref())
                 .await;
 
             // Step 4: Fetch project count and cache to profile-specific config
-            dure_info!(depth = 1, project_id = &platform_name, "Fetching project count...");
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Fetching project count..."
+            );
             let project_count = self
                 .fetch_and_cache_project_count(&profile_config_path, &platform_name, &platform)
                 .await;
@@ -2957,7 +3038,12 @@ impl PlatformActor {
                     platform.cached_total_project_count = Some(count);
                     platform.last_status_refresh = Some(chrono::Utc::now().timestamp());
                     config.save(&config_path)?;
-                    dure_info!(depth = 2, project_id = &platform_name, "Cached project count: {}", count);
+                    dure_info!(
+                        depth = 2,
+                        project_id = &platform_name,
+                        "Cached project count: {}",
+                        count
+                    );
                 }
 
                 Ok(())

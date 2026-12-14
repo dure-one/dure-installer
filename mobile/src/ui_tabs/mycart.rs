@@ -367,7 +367,11 @@ impl MycartTab {
         let em = email.unwrap_or_default();
         let pw = password.unwrap_or_default();
         let pid = platform_id.as_deref();
-        let host_ref = if host.is_empty() { None } else { Some(host.as_str()) };
+        let host_ref = if host.is_empty() {
+            None
+        } else {
+            Some(host.as_str())
+        };
         match mycart::store_mycart_site(config_path, &site_addr, &em, &pw, pid, host_ref) {
             Ok(_) => {
                 dure_info!("Mycart site added for host {}: {}", host, site_addr);
@@ -914,9 +918,7 @@ impl MycartTab {
                     host_id: site_address.clone(),
                 });
             }
-            ui.data_mut(|d| {
-                d.remove::<String>(egui::Id::new("mycart_drawer_action_refresh_logs"))
-            });
+            ui.data_mut(|d| d.remove::<String>(egui::Id::new("mycart_drawer_action_refresh_logs")));
         }
     }
 
@@ -1228,7 +1230,11 @@ impl MycartTab {
                     }
                 }
                 MycartEvent::CrontabLoaded { site_address, jobs } => {
-                    dure_debug!(project_id = site_address, "CrontabLoaded: {} jobs", jobs.len());
+                    dure_debug!(
+                        project_id = site_address,
+                        "CrontabLoaded: {} jobs",
+                        jobs.len()
+                    );
                     if let Some(dialog) = &mut self.crontab_dialog {
                         if dialog.site_address == site_address {
                             dialog.set_jobs(jobs);
@@ -1414,11 +1420,16 @@ impl MycartTab {
                         )) {
                             Ok(()) => {
                                 dure_info!(project_id = site_address, "ToggleCronjob success");
-                                if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
+                                if let Ok(mut conn) = crate::calc::db::establish_connection_result()
+                                {
                                     let _ = crate::storage::models::opslog::create_log(
                                         &mut conn,
-                                        NewOperationLog::mycart(&site_address, "toggle_cronjob", "config")
-                                            .details(format!("job_id={},enabled={}", job_id, enabled)),
+                                        NewOperationLog::mycart(
+                                            &site_address,
+                                            "toggle_cronjob",
+                                            "config",
+                                        )
+                                        .details(format!("job_id={},enabled={}", job_id, enabled)),
                                     );
                                 }
                                 row.drawer_state.crontab_error = None;
@@ -1452,11 +1463,19 @@ impl MycartTab {
                         )) {
                             Ok(()) => {
                                 dure_info!(project_id = site_address, "SetCronjobInterval success");
-                                if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
+                                if let Ok(mut conn) = crate::calc::db::establish_connection_result()
+                                {
                                     let _ = crate::storage::models::opslog::create_log(
                                         &mut conn,
-                                        NewOperationLog::mycart(&site_address, "set_interval", "config")
-                                            .details(format!("job_id={},interval={}", job_id, interval)),
+                                        NewOperationLog::mycart(
+                                            &site_address,
+                                            "set_interval",
+                                            "config",
+                                        )
+                                        .details(format!(
+                                            "job_id={},interval={}",
+                                            job_id, interval
+                                        )),
                                     );
                                 }
                                 row.drawer_state.crontab_error = None;

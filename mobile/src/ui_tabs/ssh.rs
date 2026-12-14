@@ -175,8 +175,6 @@ fn render_operations_column(
     row: &SshRow,
     action_trigger: &mut Option<SshAction>,
 ) {
-    
-
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
         ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
@@ -1848,9 +1846,12 @@ impl SshTab {
             .iter()
             .filter(|r| matches!(r.drawer_state.active_tab, DrawerTab::Logs))
             .filter_map(|r| {
-                let host_key = r.drawer_state.ssh_host.clone().unwrap_or_else(|| r.host.clone());
-                let trigger_id =
-                    egui::Id::new("ssh_drawer_action_refresh_logs").with(&host_key);
+                let host_key = r
+                    .drawer_state
+                    .ssh_host
+                    .clone()
+                    .unwrap_or_else(|| r.host.clone());
+                let trigger_id = egui::Id::new("ssh_drawer_action_refresh_logs").with(&host_key);
                 if ui.data(|d| d.get_temp::<()>(trigger_id)).is_some() {
                     ui.data_mut(|d| d.remove::<()>(trigger_id));
                     Some(r.host.clone())

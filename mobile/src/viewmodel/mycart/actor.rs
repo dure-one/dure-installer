@@ -6,10 +6,10 @@ use super::events::MycartEvent;
 use crate::calc::mycart;
 use crate::calc::profile::ProfileContext;
 use crate::config::AppConfig;
-use crate::viewmodel::common::ViewModelEvent;
-use crate::{dure_debug, dure_error, dure_info};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::storage::models::opslog::NewOperationLog;
+use crate::viewmodel::common::ViewModelEvent;
+use crate::{dure_debug, dure_error, dure_info};
 use smol::channel::{Receiver, Sender};
 
 pub struct MycartActor {
@@ -469,7 +469,12 @@ impl MycartActor {
 
         match mycart::set_crontab_enabled(&site_address, jwt_token, &job_id, true).await {
             Ok(()) => {
-                dure_info!(depth = 1, project_id = &site_address, "[MycartActor] Enabled cronjob {}", job_id);
+                dure_info!(
+                    depth = 1,
+                    project_id = &site_address,
+                    "[MycartActor] Enabled cronjob {}",
+                    job_id
+                );
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
                     let _ = crate::storage::models::opslog::create_log(
@@ -481,7 +486,11 @@ impl MycartActor {
                 Ok(())
             }
             Err(e) => {
-                dure_error!(project_id = &site_address, "[MycartActor] Failed to enable cronjob: {}", e);
+                dure_error!(
+                    project_id = &site_address,
+                    "[MycartActor] Failed to enable cronjob: {}",
+                    e
+                );
                 Err(e)
             }
         }
@@ -507,7 +516,12 @@ impl MycartActor {
 
         match mycart::set_crontab_enabled(&site_address, jwt_token, &job_id, false).await {
             Ok(()) => {
-                dure_info!(depth = 1, project_id = &site_address, "[MycartActor] Disabled cronjob {}", job_id);
+                dure_info!(
+                    depth = 1,
+                    project_id = &site_address,
+                    "[MycartActor] Disabled cronjob {}",
+                    job_id
+                );
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
                     let _ = crate::storage::models::opslog::create_log(
@@ -519,7 +533,11 @@ impl MycartActor {
                 Ok(())
             }
             Err(e) => {
-                dure_error!(project_id = &site_address, "[MycartActor] Failed to disable cronjob: {}", e);
+                dure_error!(
+                    project_id = &site_address,
+                    "[MycartActor] Failed to disable cronjob: {}",
+                    e
+                );
                 Err(e)
             }
         }
@@ -658,7 +676,12 @@ impl MycartActor {
 
         match mycart::set_crontab_interval(&site_address, jwt_token, &job_id, &interval).await {
             Ok(()) => {
-                dure_info!(depth = 1, project_id = &site_address, "[MycartActor] Updated cronjob {} interval", job_id);
+                dure_info!(
+                    depth = 1,
+                    project_id = &site_address,
+                    "[MycartActor] Updated cronjob {} interval",
+                    job_id
+                );
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
                     let _ = crate::storage::models::opslog::create_log(
@@ -670,7 +693,11 @@ impl MycartActor {
                 Ok(())
             }
             Err(e) => {
-                dure_error!(project_id = &site_address, "[MycartActor] Failed to update cronjob interval: {}", e);
+                dure_error!(
+                    project_id = &site_address,
+                    "[MycartActor] Failed to update cronjob interval: {}",
+                    e
+                );
                 Err(e)
             }
         }

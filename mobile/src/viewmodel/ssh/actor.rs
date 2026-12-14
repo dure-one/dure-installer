@@ -447,7 +447,11 @@ impl SshActor {
                 for container_name in container_names {
                     match docker::remove_docker_container(&host_config, &container_name).await {
                         Ok(_) => {
-                            dure_info!(depth = 1, "SSH Actor: Removed container '{}'", container_name);
+                            dure_info!(
+                                depth = 1,
+                                "SSH Actor: Removed container '{}'",
+                                container_name
+                            );
                             removed.push(container_name.clone());
                         }
                         Err(e) => {
@@ -2062,7 +2066,12 @@ impl SshActor {
                 if connected {
                     dure_info!(depth = 1, project_id = host, "SSH connection: Connected");
                 } else {
-                    dure_info!(depth = 1, project_id = host, "SSH connection failed: {}", conn_result.message);
+                    dure_info!(
+                        depth = 1,
+                        project_id = host,
+                        "SSH connection failed: {}",
+                        conn_result.message
+                    );
                 }
 
                 // End operation
@@ -2106,7 +2115,12 @@ impl SshActor {
         dure_debug!(" SSH Actor: Sending event: {}", event_desc);
         match self.event_tx.send(ViewModelEvent::Ssh(event.clone())).await {
             Ok(_) => dure_info!(depth = 2, "SSH Actor: {}", event_desc),
-            Err(e) => dure_warn!(depth = 2, "SSH Actor: Failed to send event ({}): {}", event_desc, e),
+            Err(e) => dure_warn!(
+                depth = 2,
+                "SSH Actor: Failed to send event ({}): {}",
+                event_desc,
+                e
+            ),
         }
     }
 
@@ -2136,7 +2150,12 @@ impl SshActor {
             if let Ok(distro) =
                 crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
             {
-                dure_info!(depth = 1, "[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                dure_info!(
+                    depth = 1,
+                    "[SSH::Actor] Detected distro {:?} for {}",
+                    distro,
+                    host
+                );
                 self.save_host_distro(&host, distro.clone()).await.ok();
                 host_config.distro = distro;
             }
@@ -2231,33 +2250,45 @@ impl SshActor {
             if let Ok(distro) =
                 crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
             {
-                dure_info!(depth = 1, "[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                dure_info!(
+                    depth = 1,
+                    "[SSH::Actor] Detected distro {:?} for {}",
+                    distro,
+                    host
+                );
                 self.save_host_distro(&host, distro.clone()).await.ok();
                 host_config.distro = distro;
             }
         }
 
         // Find missing packages
-        let missing =
-            match crate::calc::ssh::check_host_packages(&host_config, profile_kdbx.as_ref()).await
-            {
-                Ok(m) => m,
-                Err(e) => {
-                    let _ = self
-                        .end_operation_failed("install_host", &host, log_id, &e)
-                        .await;
-                    self.send_event(SshEvent::HostInstallCompleted {
-                        host,
-                        success: false,
-                        error: Some(e.to_string()),
-                    })
+        let missing = match crate::calc::ssh::check_host_packages(
+            &host_config,
+            profile_kdbx.as_ref(),
+        )
+        .await
+        {
+            Ok(m) => m,
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("install_host", &host, log_id, &e)
                     .await;
-                    return Ok(());
-                }
-            };
+                self.send_event(SshEvent::HostInstallCompleted {
+                    host,
+                    success: false,
+                    error: Some(e.to_string()),
+                })
+                .await;
+                return Ok(());
+            }
+        };
 
         if missing.is_empty() {
-            dure_info!(depth = 1, project_id = host, "All packages already installed");
+            dure_info!(
+                depth = 1,
+                project_id = host,
+                "All packages already installed"
+            );
             let _ = self
                 .end_operation_success("install_host", &host, log_id)
                 .await;
@@ -2272,12 +2303,8 @@ impl SshActor {
 
         dure_info!(depth = 1, project_id = host, "Installing: {:?}", missing);
 
-        match crate::calc::ssh::install_host_packages(
-            &host_config,
-            &missing,
-            profile_kdbx.as_ref(),
-        )
-        .await
+        match crate::calc::ssh::install_host_packages(&host_config, &missing, profile_kdbx.as_ref())
+            .await
         {
             Ok(progress) => {
                 for msg in &progress {
@@ -2337,7 +2364,12 @@ impl SshActor {
             Ok(version) => {
                 let installed = version.is_some();
                 if installed {
-                    dure_info!(depth = 1, project_id = host, "Docker installed ({})", version.as_ref().unwrap());
+                    dure_info!(
+                        depth = 1,
+                        project_id = host,
+                        "Docker installed ({})",
+                        version.as_ref().unwrap()
+                    );
                 } else {
                     dure_info!(depth = 1, project_id = host, "Docker not installed");
                 }
@@ -2397,7 +2429,13 @@ impl SshActor {
             .start_operation("install_dure", &host, true)
             .await
             .unwrap_or(None);
-        dure_info!(depth = 1, project_id = host, "Installing Dure {} with {} image...", version, image_tag);
+        dure_info!(
+            depth = 1,
+            project_id = host,
+            "Installing Dure {} with {} image...",
+            version,
+            image_tag
+        );
 
         let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
@@ -2424,7 +2462,12 @@ impl SshActor {
             if let Ok(distro) =
                 crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
             {
-                dure_info!(depth = 1, "[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                dure_info!(
+                    depth = 1,
+                    "[SSH::Actor] Detected distro {:?} for {}",
+                    distro,
+                    host
+                );
                 self.save_host_distro(&host, distro.clone()).await.ok();
                 host_config.distro = distro;
             }
@@ -2571,13 +2614,21 @@ impl SshActor {
         host: String,
         profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) -> anyhow::Result<()> {
-        dure_info!(depth = 1, "[SSH::Actor] Starting handle_remove_docker for {}", host);
+        dure_info!(
+            depth = 1,
+            "[SSH::Actor] Starting handle_remove_docker for {}",
+            host
+        );
 
         let log_id = self
             .start_operation("remove_docker", &host, true)
             .await
             .unwrap_or(None);
-        dure_info!(depth = 1, project_id = host, "Starting Docker removal process...");
+        dure_info!(
+            depth = 1,
+            project_id = host,
+            "Starting Docker removal process..."
+        );
 
         let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => {
@@ -2587,7 +2638,12 @@ impl SshActor {
             }
             Err(e) => {
                 dure_error!(depth = 1, "[SSH::Actor] Failed to load host config: {}", e);
-                dure_error!(depth = 1, project_id = host, "Failed to load host config: {}", e);
+                dure_error!(
+                    depth = 1,
+                    project_id = host,
+                    "Failed to load host config: {}",
+                    e
+                );
                 let _ = self
                     .end_operation_failed("remove_docker", &host, log_id, &e)
                     .await;
@@ -2606,13 +2662,22 @@ impl SshActor {
             if let Ok(distro) =
                 crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
             {
-                dure_info!(depth = 1, "[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                dure_info!(
+                    depth = 1,
+                    "[SSH::Actor] Detected distro {:?} for {}",
+                    distro,
+                    host
+                );
                 self.save_host_distro(&host, distro.clone()).await.ok();
                 host_config.distro = distro;
             }
         }
 
-        dure_info!(depth = 1, "[SSH::Actor] Calling remove_docker_daemon for {}", host);
+        dure_info!(
+            depth = 1,
+            "[SSH::Actor] Calling remove_docker_daemon for {}",
+            host
+        );
         match crate::calc::docker::remove_docker_daemon(&host_config, profile_kdbx.as_ref()).await {
             Ok(progress) => {
                 dure_info!(
@@ -2653,7 +2718,11 @@ impl SshActor {
             }
         }
 
-        dure_info!(depth = 1, "[SSH::Actor] handle_remove_docker completed for {}", host);
+        dure_info!(
+            depth = 1,
+            "[SSH::Actor] handle_remove_docker completed for {}",
+            host
+        );
         Ok(())
     }
 
@@ -2672,7 +2741,11 @@ impl SshActor {
             .start_operation("install_docker", &host, true)
             .await
             .unwrap_or(None);
-        dure_info!(depth = 1, project_id = host, "Starting Docker installation process...");
+        dure_info!(
+            depth = 1,
+            project_id = host,
+            "Starting Docker installation process..."
+        );
 
         let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => {
@@ -2682,7 +2755,12 @@ impl SshActor {
             }
             Err(e) => {
                 dure_error!(depth = 1, "[SSH::Actor] Failed to load host config: {}", e);
-                dure_error!(depth = 1, project_id = host, "Failed to load host config: {}", e);
+                dure_error!(
+                    depth = 1,
+                    project_id = host,
+                    "Failed to load host config: {}",
+                    e
+                );
                 let _ = self
                     .end_operation_failed("install_docker", &host, log_id, &e)
                     .await;
@@ -2702,20 +2780,28 @@ impl SshActor {
             if let Ok(distro) =
                 crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
             {
-                dure_info!(depth = 1, "[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                dure_info!(
+                    depth = 1,
+                    "[SSH::Actor] Detected distro {:?} for {}",
+                    distro,
+                    host
+                );
                 self.save_host_distro(&host, distro.clone()).await.ok();
                 host_config.distro = distro;
             }
         }
 
-        dure_info!(depth = 1, "[SSH::Actor] Starting Docker install steps for {}", host);
+        dure_info!(
+            depth = 1,
+            "[SSH::Actor] Starting Docker install steps for {}",
+            host
+        );
         let steps = crate::calc::docker_steps::docker_install_steps(&host_config.distro);
         let mut install_error: Option<anyhow::Error> = None;
         for (msg, cmd) in steps {
             dure_info!(depth = 1, project_id = host, "{}", msg);
             if let Err(e) =
-                crate::calc::docker::run_docker_step(&host_config, cmd, profile_kdbx.as_ref())
-                    .await
+                crate::calc::docker::run_docker_step(&host_config, cmd, profile_kdbx.as_ref()).await
             {
                 dure_error!(depth = 2, "[SSH::Actor] Docker step failed: {}", e);
                 install_error = Some(e);
@@ -2725,7 +2811,11 @@ impl SshActor {
 
         match install_error {
             None => {
-                dure_info!(depth = 1, project_id = host, "Docker installed successfully");
+                dure_info!(
+                    depth = 1,
+                    project_id = host,
+                    "Docker installed successfully"
+                );
                 let _ = self
                     .end_operation_success("install_docker", &host, log_id)
                     .await;
@@ -2738,7 +2828,12 @@ impl SshActor {
                 .await;
             }
             Some(e) => {
-                dure_error!(depth = 1, project_id = host, "Docker installation failed: {}", e);
+                dure_error!(
+                    depth = 1,
+                    project_id = host,
+                    "Docker installation failed: {}",
+                    e
+                );
                 let _ = self
                     .end_operation_failed("install_docker", &host, log_id, &e)
                     .await;
@@ -2862,7 +2957,12 @@ impl SshActor {
         };
 
         if installed && running {
-            dure_info!(depth = 1, project_id = host, "Retrieving logs for {} containers...", containers.len());
+            dure_info!(
+                depth = 1,
+                project_id = host,
+                "Retrieving logs for {} containers...",
+                containers.len()
+            );
 
             let mut container_logs = std::collections::HashMap::new();
             for container in &containers {
@@ -2887,7 +2987,12 @@ impl SshActor {
                         container_logs.insert(container.name.clone(), logs);
                     }
                     Err(e) => {
-                        dure_error!(project_id = host, "Failed to get logs for {}: {}", container.name, e);
+                        dure_error!(
+                            project_id = host,
+                            "Failed to get logs for {}: {}",
+                            container.name,
+                            e
+                        );
                         container_logs.insert(
                             container.name.clone(),
                             vec![format!("Failed to get logs: {}", e)],
@@ -3061,7 +3166,13 @@ impl SshActor {
     ) -> anyhow::Result<()> {
         let error_msg = format!("{:#}", error);
 
-        dure_error!(depth = 1, project_id = hostname, "{} failed: {}", op_name, error_msg);
+        dure_error!(
+            depth = 1,
+            project_id = hostname,
+            "{} failed: {}",
+            op_name,
+            error_msg
+        );
 
         // Mark history if CUD operation
         if let Some(id) = log_id {

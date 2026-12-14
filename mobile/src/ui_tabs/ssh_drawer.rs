@@ -71,10 +71,16 @@ fn render_status_tab(
     // IP + connection status
     let conn_text = match &row.last_ssh_check {
         Some(r) if r.connected => tr!("ssh-drawer-status-connected"),
-        Some(r) => tr!("ssh-drawer-status-cant-connect", {error: r.error.as_deref().unwrap_or("unknown")}),
+        Some(r) => {
+            tr!("ssh-drawer-status-cant-connect", {error: r.error.as_deref().unwrap_or("unknown")})
+        }
         None => tr!("ssh-drawer-status-not-checked"),
     };
-    StatusLine::new(&tr!("ssh-drawer-status-ip"), format!("{}, {}", row.host, conn_text)).show(ui);
+    StatusLine::new(
+        &tr!("ssh-drawer-status-ip"),
+        format!("{}, {}", row.host, conn_text),
+    )
+    .show(ui);
 
     // Check Host
     let host_text = match &row.last_host_check {

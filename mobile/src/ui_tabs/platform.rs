@@ -4,8 +4,8 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{
-    badge, data_table, dialog, notification, tokens::ColorRole, BadgeColor,
-    BadgeSize, MaterialButton, MaterialDialog, MaterialTheme, NotificationAlign,
+    badge, data_table, dialog, notification, tokens::ColorRole, BadgeColor, BadgeSize,
+    MaterialButton, MaterialDialog, MaterialTheme, NotificationAlign,
 };
 use std::cell::Cell;
 
@@ -1054,7 +1054,8 @@ impl PlatformTab {
                             self.drawer_state.active_tab = tab;
                         }
 
-                        let firewall_status = tr!("platform-firewall-whitelisted", {ip: &whitelisted_ip});
+                        let firewall_status =
+                            tr!("platform-firewall-whitelisted", {ip: &whitelisted_ip});
 
                         // Incremental update: Find and update specific row
                         if let Some(row) =
@@ -1494,7 +1495,8 @@ impl PlatformTab {
                                         " Setting row.firewall_status = ' Whitelisted ({})'",
                                         current_ip
                                     );
-                                    row.firewall_status = tr!("platform-firewall-whitelisted", {ip: &current_ip});
+                                    row.firewall_status =
+                                        tr!("platform-firewall-whitelisted", {ip: &current_ip});
                                 } else {
                                     dure_debug!(
                                         " Setting row.firewall_status = ' Not whitelisted ({})'",

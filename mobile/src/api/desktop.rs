@@ -5,7 +5,6 @@
 //! - Android: Mobile-specific UI integrations
 //! - WASM: Browser-based integrations
 
-
 /// Detect the desktop environment (Linux only)
 #[cfg(target_os = "linux")]
 fn get_desktop_environment() -> String {

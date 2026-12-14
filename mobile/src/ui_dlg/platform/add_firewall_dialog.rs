@@ -252,7 +252,11 @@ impl AddFirewallDialog {
                 ui.add_space(8.0);
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let button_text = if is_edit { tr!("save") } else { tr!("button-create") };
+                    let button_text = if is_edit {
+                        tr!("save")
+                    } else {
+                        tr!("button-create")
+                    };
                     let save_button =
                         MaterialButton::filled(button_text).enabled(!self.save_in_progress);
                     if ui.add(save_button).clicked() {
@@ -314,12 +318,11 @@ impl AddFirewallDialog {
                         let network_valid = !self.form_data.network.trim().is_empty();
                         let direction_valid = self.form_data.direction == "INGRESS"
                             || self.form_data.direction == "EGRESS";
-                        let allowed_denied_valid = !self.form_data.allowed.is_empty()
-                            || !self.form_data.denied.is_empty();
+                        let allowed_denied_valid =
+                            !self.form_data.allowed.is_empty() || !self.form_data.denied.is_empty();
 
-                        let proto_format_valid =
-                            validate_protocol_entries(&self.form_data.allowed)
-                                && validate_protocol_entries(&self.form_data.denied);
+                        let proto_format_valid = validate_protocol_entries(&self.form_data.allowed)
+                            && validate_protocol_entries(&self.form_data.denied);
 
                         self.name_error = !name_valid;
                         self.network_error = !network_valid;

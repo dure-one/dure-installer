@@ -626,10 +626,9 @@ table inet filter {
         let handle = keyring::require_profile_keyring(profile_keyring)?;
         let keys = keyring::list_keys_from_handle(handle)
             .context("Failed to list keys from profile keyring")?;
-        let key_entry = keys
-            .iter()
-            .find(|k| k.domain == domain)
-            .ok_or_else(|| anyhow::anyhow!("Password not found in keyring for domain '{}'", domain))?;
+        let key_entry = keys.iter().find(|k| k.domain == domain).ok_or_else(|| {
+            anyhow::anyhow!("Password not found in keyring for domain '{}'", domain)
+        })?;
         Ok(key_entry.password.clone())
     }
 
@@ -1497,7 +1496,7 @@ mod tests {
         assert!(LinuxDistro::Rocky10.uses_rpm());
         assert!(LinuxDistro::Rocky9.uses_rpm());
         // Command should use dnf for Rocky
-        let pkgs = vec!["git".to_string(), "nftables".to_string()];
+        let pkgs = ["git".to_string(), "nftables".to_string()];
         let cmd = if LinuxDistro::Rocky10.uses_rpm() {
             format!("sudo dnf install -y {}", pkgs.join(" "))
         } else {
@@ -1511,7 +1510,7 @@ mod tests {
     fn test_install_host_packages_uses_apt_for_debian() {
         use crate::config::LinuxDistro;
         assert!(!LinuxDistro::Debian.uses_rpm());
-        let pkgs = vec!["extrepo".to_string(), "nftables".to_string()];
+        let pkgs = ["extrepo".to_string(), "nftables".to_string()];
         let cmd = if LinuxDistro::Debian.uses_rpm() {
             format!("sudo dnf install -y {}", pkgs.join(" "))
         } else {

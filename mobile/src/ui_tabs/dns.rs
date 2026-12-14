@@ -636,7 +636,6 @@ impl DnsTab {
                     })
                     .cell_widget(move |ui| {
                         // Operations column: buttons
-                        
 
                         ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
                         ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
@@ -798,8 +797,7 @@ impl DnsTab {
                                         let label = if let OperationState::InProgress {
                                             operation,
                                             ..
-                                        } =
-                                            &row_for_ops.operation_state
+                                        } = &row_for_ops.operation_state
                                         {
                                             operation.as_str()
                                         } else {

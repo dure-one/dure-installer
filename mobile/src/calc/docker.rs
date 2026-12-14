@@ -168,7 +168,12 @@ pub async fn remove_docker_daemon(
 
     progress.push("Stopping Docker service...".to_string());
     let _ = ssh::execute_command(host_config, "sudo systemctl stop docker", profile_keyring).await;
-    let _ = ssh::execute_command(host_config, "sudo systemctl stop docker.socket", profile_keyring).await;
+    let _ = ssh::execute_command(
+        host_config,
+        "sudo systemctl stop docker.socket",
+        profile_keyring,
+    )
+    .await;
 
     progress.push("Disabling Docker service...".to_string());
     let _ = ssh::execute_command(

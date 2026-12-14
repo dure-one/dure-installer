@@ -250,7 +250,10 @@ pub async fn install_dure_with_config(
             Ok(output) => {
                 if output.contains("not installed") {
                     progress.push(" Git not found — installing...".to_string());
-                    dure_info!("Git not found, auto-installing via {}", host_config.distro.package_manager());
+                    dure_info!(
+                        "Git not found, auto-installing via {}",
+                        host_config.distro.package_manager()
+                    );
                     let install_cmd = format!(
                         "sudo {} install -y git",
                         host_config.distro.package_manager()

@@ -79,8 +79,14 @@ impl DeletePlatformConfirmDialog {
             ui.add_space(12.0);
 
             // Delete options
-            ui.checkbox(&mut self.delete_vms, tr!("platform-delete-platform-delete-vms"));
-            ui.checkbox(&mut self.delete_project, tr!("platform-delete-platform-delete-project"));
+            ui.checkbox(
+                &mut self.delete_vms,
+                tr!("platform-delete-platform-delete-vms"),
+            );
+            ui.checkbox(
+                &mut self.delete_project,
+                tr!("platform-delete-platform-delete-project"),
+            );
 
             ui.add_space(12.0);
         })
