@@ -2486,7 +2486,7 @@ impl SshActor {
             format!("Installing Dure {} with {} image...", version, image_tag),
         );
 
-        let host_config = match self.load_host_config(&host) {
+        let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => cfg,
             Err(e) => {
                 let _ = self
@@ -2506,6 +2506,16 @@ impl SshActor {
                 return Ok(());
             }
         };
+
+        if host_config.distro == crate::config::LinuxDistro::Unknown {
+            if let Ok(distro) =
+                crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
+            {
+                dure_info!("[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                self.save_host_distro(&host, distro.clone()).await.ok();
+                host_config.distro = distro;
+            }
+        }
 
         match crate::calc::dure_mycart::install_dure_with_config(
             &host_config,

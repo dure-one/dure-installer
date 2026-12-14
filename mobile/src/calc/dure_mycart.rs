@@ -249,15 +249,19 @@ pub async fn install_dure_with_config(
         match git_result {
             Ok(output) => {
                 if output.contains("not installed") {
-                    let err_msg = format!(
-                        " Git is not installed on remote host. Install with: {} install git",
+                    progress.push(" Git not found — installing...".to_string());
+                    dure_info!("Git not found, auto-installing via {}", host_config.distro.package_manager());
+                    let install_cmd = format!(
+                        "sudo {} install -y git",
                         host_config.distro.package_manager()
                     );
-                    progress.push(err_msg.clone());
-                    dure_error!("{}", err_msg);
-                    return Err(anyhow::anyhow!(err_msg));
+                    ssh::execute_command(host_config, &install_cmd, profile_keyring)
+                        .await
+                        .context("Failed to auto-install git")?;
+                    progress.push(" Git installed".to_string());
+                } else {
+                    progress.push(format!(" Git: {}", output.trim()));
                 }
-                progress.push(format!(" Git: {}", output.trim()));
                 dure_info!("Git check: {}", output.trim());
             }
             Err(e) => {

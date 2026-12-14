@@ -134,6 +134,8 @@ pub struct SshRow {
 
     // Operation state tracking
     pub operation_state: OperationState,
+    // True while a full Refresh is in flight; suppresses intermediate saves
+    pub is_refreshing: bool,
 
     // Last check results
     pub last_ssh_check: Option<SshCheckResult>,
@@ -621,6 +623,7 @@ impl SshTab {
                             drawer_open,
                             drawer_state,
                             operation_state: OperationState::Idle,
+                            is_refreshing: false,
                             last_ssh_check: None,
                             last_host_check: None,
                             last_docker_check: None,
@@ -891,6 +894,7 @@ impl SshTab {
                             operation: tr!("ssh-operation-refresh"),
                             completed_at: now,
                         };
+                        row.is_refreshing = false;
 
                         // Update cache from refresh results
                         row.last_ssh_check = Some(SshCheckResult {
@@ -993,12 +997,16 @@ impl SshTab {
                                 }
                             };
                         }
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1065,12 +1073,16 @@ impl SshTab {
                                 completed_at: chrono::Utc::now().timestamp(),
                             };
                         }
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1156,12 +1168,16 @@ impl SshTab {
                                 completed_at: chrono::Utc::now().timestamp(),
                             };
                         }
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1295,12 +1311,16 @@ impl SshTab {
                             };
                         }
                         row.drawer_state.dure_containers = containers.clone();
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1816,6 +1836,7 @@ impl SshTab {
                     // Set operation state to InProgress before starting
                     if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
                         row.operation_state = OperationState::start(tr!("ssh-operation-refresh"));
+                        row.is_refreshing = true;
                     }
                     if let Some(ref vm) = vm {
                         let _ = vm.refresh_ssh_host(host.clone(), (*current_profile_kdbx).clone());
@@ -2757,6 +2778,7 @@ mod operation_state_tests {
             tunnel_remote_host: None,
             tunnel_remote_port: None,
             tunnel_status: crate::viewmodel::ssh::TunnelStatus::Inactive,
+            is_refreshing: false,
         };
 
         assert_eq!(row.host, "root@192.168.1.1");
@@ -2810,6 +2832,7 @@ mod operation_state_tests {
             tunnel_remote_host: None,
             tunnel_remote_port: None,
             tunnel_status: crate::viewmodel::ssh::TunnelStatus::Inactive,
+            is_refreshing: false,
         };
 
         assert!(row.last_ssh_check.is_some());
@@ -2939,6 +2962,7 @@ mod operation_state_tests {
             tunnel_remote_host: None,
             tunnel_remote_port: None,
             tunnel_status: crate::viewmodel::ssh::TunnelStatus::Inactive,
+            is_refreshing: false,
         };
 
         // Host field must keep "username@ip" format (not just "ip")
