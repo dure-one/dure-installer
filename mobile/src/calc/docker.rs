@@ -178,8 +178,10 @@ pub async fn remove_docker_daemon(
     )
     .await;
 
-    let remove_cmd = if host_config.distro.uses_rpm() {
-        // RPM: package list is fixed — same set installed by docker_steps
+    let has_dnf = ssh::execute_command(host_config, "which dnf", profile_keyring)
+        .await
+        .is_ok();
+    let remove_cmd = if has_dnf {
         "sudo dnf remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras".to_string()
     } else {
         // dpkg: detect which variant is installed
@@ -208,7 +210,7 @@ pub async fn remove_docker_daemon(
     }
 
     // apt needs explicit autoremove; dnf handles orphans automatically
-    if !host_config.distro.uses_rpm() {
+    if !has_dnf {
         progress.push("Running autoremove...".to_string());
         match ssh::execute_command(host_config, "sudo apt-get autoremove -y", profile_keyring).await
         {
