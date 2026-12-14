@@ -290,6 +290,69 @@ impl DnsWizard {
         self.ns_records_configured
     }
 
+    pub fn is_first_step(&self) -> bool {
+        matches!(self.state, DnsWizardState::CloudflareAuth)
+    }
+
+    pub fn is_last_step(&self) -> bool {
+        matches!(self.state, DnsWizardState::Confirmation)
+    }
+
+    pub fn can_go_next(&self) -> bool {
+        match &self.state {
+            DnsWizardState::CloudflareAuth => self.can_proceed_from_step1(),
+            DnsWizardState::DomainRegistration => self.can_proceed_from_step2(),
+            DnsWizardState::VmConfiguration => self.can_proceed_from_step3(),
+            DnsWizardState::Confirmation => self.ns_records_configured,
+            _ => false,
+        }
+    }
+
+    pub fn go_next(&mut self) {
+        self.state = match &self.state {
+            DnsWizardState::CloudflareAuth => DnsWizardState::DomainRegistration,
+            DnsWizardState::DomainRegistration => DnsWizardState::VmConfiguration,
+            DnsWizardState::VmConfiguration => DnsWizardState::Confirmation,
+            _ => return,
+        };
+    }
+
+    pub fn go_back(&mut self) {
+        self.state = match &self.state {
+            DnsWizardState::DomainRegistration => DnsWizardState::CloudflareAuth,
+            DnsWizardState::VmConfiguration => DnsWizardState::DomainRegistration,
+            DnsWizardState::Confirmation => DnsWizardState::VmConfiguration,
+            _ => return,
+        };
+    }
+
+    pub fn finish(&mut self) {
+        if let Some(domain) = &self.selected_domain {
+            let (access_token, refresh_token, expires_at) = self
+                .oauth_result
+                .as_ref()
+                .map(|r| {
+                    (
+                        Some(r.access_token.clone()),
+                        r.refresh_token.clone(),
+                        Some(r.expires_at),
+                    )
+                })
+                .unwrap_or((None, None, None));
+
+            self.completed_domain = Some((
+                "cloudflare".to_string(),
+                domain.clone(),
+                self.selected_zone_id.clone(),
+                Some(self.cloudflare_account_id.clone()),
+                access_token,
+                refresh_token,
+                expires_at,
+            ));
+        }
+        self.should_close = true;
+    }
+
     /// Test helper: set DNS configured status
     pub fn set_dns_configured_for_test(&mut self, configured: bool) {
         self.ns_records_configured = configured;
@@ -396,7 +459,7 @@ impl DnsWizard {
     }
 
     /// Get current step index
-    fn step_index(&self) -> usize {
+    pub fn step_index(&self) -> usize {
         match &self.state {
             DnsWizardState::CloudflareAuth => 0,
             DnsWizardState::DomainRegistration => 1,
@@ -532,43 +595,6 @@ impl DnsWizard {
             }
         }
 
-        ui.add_space(4.0);
-
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            // Bottom padding (rendered first = appears at bottom)
-            ui.add_space(30.0);
-
-            // Buttons at bottom (rendered first in bottom_up layout)
-            ui.horizontal(|ui| {
-                if ui
-                    .add(MaterialButton::outlined(&tr!("dns-wizard-button-close")))
-                    .clicked()
-                {
-                    self.should_close = true;
-                }
-
-                ui.add_space(4.0);
-
-                // Show "Open OAuth Screen" button if OAuth was attempted
-                if self.oauth_promise.is_some() || self.oauth_result.is_some() {
-                    if ui
-                        .add(MaterialButton::outlined(&tr!("dns-wizard-button-oauth")))
-                        .clicked()
-                    {
-                        self.start_oauth();
-                    }
-                    ui.add_space(4.0);
-                }
-
-                let next_btn = ui.add_enabled(
-                    self.can_proceed_from_step1(),
-                    MaterialButton::filled(&tr!("dns-wizard-button-next")),
-                );
-                if next_btn.clicked() {
-                    self.state = DnsWizardState::DomainRegistration;
-                }
-            });
-        });
     }
 
     /// Step 2: Domain registration
@@ -733,148 +759,81 @@ impl DnsWizard {
             }
         }
 
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            if ui
-                .add(MaterialButton::outlined(&tr!("dns-wizard-button-close")))
-                .clicked()
-            {
-                self.should_close = true;
-            }
-
-            ui.add_space(4.0);
-
-            if ui
-                .add(MaterialButton::outlined(&tr!("dns-wizard-button-previous")))
-                .clicked()
-            {
-                self.state = DnsWizardState::CloudflareAuth;
-            }
-
-            ui.add_space(4.0);
-
-            let next_btn = ui.add_enabled(
-                self.can_proceed_from_step2(),
-                MaterialButton::filled(&tr!("dns-wizard-button-next")),
-            );
-            if next_btn.clicked() {
-                self.state = DnsWizardState::VmConfiguration;
-            }
-        });
     }
 
     /// Step 3: VM configuration
     fn render_step3_vm(&mut self, ui: &mut egui::Ui) {
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            // Bottom padding (rendered first = appears at bottom)
-            ui.add_space(30.0);
+        ui.heading(tr!("dns-wizard-step3-title"));
+        ui.add_space(4.0);
 
-            // Buttons at bottom (rendered first in bottom_up layout)
-            ui.horizontal(|ui| {
-                if ui
-                    .add(MaterialButton::outlined(&tr!("dns-wizard-button-close")))
-                    .clicked()
-                {
-                    self.should_close = true;
-                }
+        ui.label(tr!("dns-wizard-step3-select-vm"));
+        ui.add_space(4.0);
 
-                ui.add_space(4.0);
+        // Platform list with dense styling
+        if self.available_platforms.is_empty() {
+            ui.label(tr!("dns-wizard-step3-no-platforms"));
+        } else {
+            egui::ScrollArea::vertical()
+                .max_height(300.0)
+                .show(ui, |ui| {
+                    for platform in &self.available_platforms.clone() {
+                        let is_selected =
+                            self.selected_vm.as_ref() == Some(&platform.project_id);
 
-                if ui
-                    .add(MaterialButton::outlined(&tr!("dns-wizard-button-previous")))
-                    .clicked()
-                {
-                    self.state = DnsWizardState::DomainRegistration;
-                }
+                        use egui_material3::theme::get_global_color;
+                        let bg_color = if is_selected {
+                            get_global_color("primaryContainer")
+                        } else {
+                            get_global_color("surface")
+                        };
 
-                ui.add_space(4.0);
+                        let frame = egui::Frame::default()
+                            .fill(bg_color)
+                            .inner_margin(egui::Margin::symmetric(12, 8))
+                            .rounding(4.0);
 
-                let next_btn = ui.add_enabled(
-                    self.can_proceed_from_step3(),
-                    MaterialButton::filled(&tr!("dns-wizard-button-next")),
-                );
-                if next_btn.clicked() {
-                    self.state = DnsWizardState::Confirmation;
-                }
-            });
+                        let response = frame
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.add_space(4.0);
+                                    ui.label("");
+                                    ui.add_space(8.0);
+                                    ui.vertical(|ui| {
+                                        ui.label(
+                                            egui::RichText::new(&platform.platform_name)
+                                                .strong()
+                                                .color(get_global_color("onSurface")),
+                                        );
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "{}, {}, {}",
+                                                platform.project_id,
+                                                platform.zone,
+                                                platform.vm_external_ip
+                                            ))
+                                            .size(12.0)
+                                            .color(get_global_color("onSurfaceVariant")),
+                                        );
+                                    });
+                                });
+                            })
+                            .response;
 
-            ui.add_space(4.0);
+                        if response.interact(egui::Sense::click()).clicked() {
+                            self.selected_vm = Some(platform.project_id.clone());
+                            self.vm_ip = Some(platform.vm_external_ip.clone());
+                            dure_info!(
+                                "Selected VM: {} ({})",
+                                platform.platform_name,
+                                platform.project_id
+                            );
+                        }
 
-            // Content (reversed in bottom_up)
-            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.heading(tr!("dns-wizard-step3-title"));
-                ui.add_space(4.0);
-
-                ui.label(tr!("dns-wizard-step3-select-vm"));
-                ui.add_space(4.0);
-
-                // Platform list with dense styling
-                if self.available_platforms.is_empty() {
-                    ui.label(tr!("dns-wizard-step3-no-platforms"));
-                } else {
-                    egui::ScrollArea::vertical()
-                        .max_height(300.0)
-                        .show(ui, |ui| {
-                            for platform in &self.available_platforms.clone() {
-                                let is_selected =
-                                    self.selected_vm.as_ref() == Some(&platform.project_id);
-
-                                use egui_material3::theme::get_global_color;
-                                let bg_color = if is_selected {
-                                    get_global_color("primaryContainer")
-                                } else {
-                                    get_global_color("surface")
-                                };
-
-                                let frame = egui::Frame::default()
-                                    .fill(bg_color)
-                                    .inner_margin(egui::Margin::symmetric(12, 8))
-                                    .rounding(4.0);
-
-                                let response = frame
-                                    .show(ui, |ui| {
-                                        ui.set_width(ui.available_width());
-                                        ui.horizontal(|ui| {
-                                            ui.add_space(4.0);
-                                            ui.label("");
-                                            ui.add_space(8.0);
-                                            ui.vertical(|ui| {
-                                                ui.label(
-                                                    egui::RichText::new(&platform.platform_name)
-                                                        .strong()
-                                                        .color(get_global_color("onSurface")),
-                                                );
-                                                ui.label(
-                                                    egui::RichText::new(format!(
-                                                        "{}, {}, {}",
-                                                        platform.project_id,
-                                                        platform.zone,
-                                                        platform.vm_external_ip
-                                                    ))
-                                                    .size(12.0)
-                                                    .color(get_global_color("onSurfaceVariant")),
-                                                );
-                                            });
-                                        });
-                                    })
-                                    .response;
-
-                                if response.interact(egui::Sense::click()).clicked() {
-                                    self.selected_vm = Some(platform.project_id.clone());
-                                    self.vm_ip = Some(platform.vm_external_ip.clone());
-                                    dure_info!(
-                                        "Selected VM: {} ({})",
-                                        platform.platform_name,
-                                        platform.project_id
-                                    );
-                                }
-
-                                ui.add_space(2.0);
-                            }
-                        });
-                }
-            });
-        });
+                        ui.add_space(2.0);
+                    }
+                });
+        }
     }
 
     /// Step 4: DNS Setup
@@ -1010,64 +969,6 @@ impl DnsWizard {
         if setup_btn.clicked() {
             self.create_dns_records();
         }
-
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            // Bottom padding (rendered first = appears at bottom)
-            ui.add_space(30.0);
-
-            // Buttons at bottom (rendered first in bottom_up layout)
-            ui.horizontal(|ui| {
-                if ui
-                    .add(MaterialButton::outlined(&tr!("dns-wizard-button-close")))
-                    .clicked()
-                {
-                    self.should_close = true;
-                }
-
-                ui.add_space(4.0);
-
-                if ui
-                    .add(MaterialButton::outlined(&tr!("dns-wizard-button-previous")))
-                    .clicked()
-                {
-                    self.state = DnsWizardState::VmConfiguration;
-                }
-
-                ui.add_space(4.0);
-
-                let add_btn = ui.add_enabled(
-                    self.ns_records_configured,
-                    MaterialButton::filled(&tr!("dns-wizard-button-add")),
-                );
-                if add_btn.clicked() {
-                    if let Some(domain) = &self.selected_domain {
-                        // Extract OAuth tokens from oauth_result
-                        let (access_token, refresh_token, expires_at) = self
-                            .oauth_result
-                            .as_ref()
-                            .map(|r| {
-                                (
-                                    Some(r.access_token.clone()),
-                                    r.refresh_token.clone(),
-                                    Some(r.expires_at),
-                                )
-                            })
-                            .unwrap_or((None, None, None));
-
-                        self.completed_domain = Some((
-                            "cloudflare".to_string(),
-                            domain.clone(),
-                            self.selected_zone_id.clone(),
-                            Some(self.cloudflare_account_id.clone()),
-                            access_token,
-                            refresh_token,
-                            expires_at,
-                        ));
-                    }
-                    self.should_close = true;
-                }
-            });
-        });
     }
 
     /// Render complete state

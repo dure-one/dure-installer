@@ -10,7 +10,9 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::datatable::data_table;
-use egui_material3::{badge, dialog, BadgeColor, BadgeSize, MaterialButton};
+use egui_material3::{badge, BadgeColor, BadgeSize, MaterialButton, MaterialDialog};
+use egui_material3::dialog::DialogType;
+use std::cell::Cell;
 use poll_promise::Promise;
 
 use crate::calc::profile::ProfileContext;
@@ -1570,23 +1572,63 @@ impl DnsTab {
         let mut wizard_should_close = false;
         if self.show_add_dns_wizard {
             if let Some(wizard) = &mut self.dns_wizard {
-                let mut open = true;
                 let ctx = ui.ctx().clone();
 
-                let window_width = ctx.viewport_rect().width();
-                let window_height = ctx.viewport_rect().height();
+                let is_first = wizard.is_first_step();
+                let is_last = wizard.is_last_step();
+                let can_next = wizard.can_go_next();
 
-                dialog("add_dns_wizard_dialog", &tr!("dns-button-add"), &mut open)
-                    .min_width(350.0)
-                    .max_width(window_width - 40.0)
-                    .max_height(window_height * 0.8)
-                    .scrollable(true)
-                    .content(|ui, _open| {
-                        wizard.ui(ui, profile);
-                    })
-                    .show(&ctx);
+                let close_clicked = Cell::new(false);
+                let back_clicked = Cell::new(false);
+                let next_clicked = Cell::new(false);
+                let finish_clicked = Cell::new(false);
 
-                if !open || wizard.should_close {
+                let mut open = true;
+                let mut mat_dialog = MaterialDialog::new(
+                    egui::Id::new("add_dns_wizard_dialog"),
+                    tr!("dns-button-add"),
+                    &mut open,
+                )
+                .dialog_type(DialogType::Form)
+                .content(|ui, _open| {
+                    wizard.ui(ui, profile);
+                });
+
+                if is_first {
+                    mat_dialog = mat_dialog.text_action(&tr!("close"), || close_clicked.set(true));
+                } else {
+                    mat_dialog = mat_dialog.text_action("Back", || back_clicked.set(true));
+                }
+
+                if is_last {
+                    if can_next {
+                        mat_dialog = mat_dialog
+                            .filled_action(&tr!("dns-wizard-button-add"), || finish_clicked.set(true));
+                    } else {
+                        mat_dialog = mat_dialog
+                            .filled_tonal_action(&tr!("dns-wizard-button-add"), || {});
+                    }
+                } else if can_next {
+                    mat_dialog = mat_dialog
+                        .filled_action(&tr!("dns-wizard-button-next"), || next_clicked.set(true));
+                } else {
+                    mat_dialog = mat_dialog
+                        .filled_tonal_action(&tr!("dns-wizard-button-next"), || {});
+                }
+
+                mat_dialog.show(&ctx);
+
+                if close_clicked.get() || !open || wizard.should_close {
+                    wizard_should_close = true;
+                }
+                if back_clicked.get() {
+                    wizard.go_back();
+                }
+                if next_clicked.get() {
+                    wizard.go_next();
+                }
+                if finish_clicked.get() {
+                    wizard.finish();
                     wizard_should_close = true;
                 }
             }

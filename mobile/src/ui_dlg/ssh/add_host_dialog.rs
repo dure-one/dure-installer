@@ -1,7 +1,7 @@
 pub use super::add_host_dialog_stt::*;
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, MaterialInput};
+use egui_material3::{dialog, select, MaterialInput, SelectVariant};
 use std::cell::Cell;
 
 const IMPORT_KEY_SENTINEL: &str = "$import";
@@ -171,31 +171,32 @@ impl AddHostDialog {
                     ui.colored_label(egui::Color32::RED, err);
                 }
 
-                let selected_label = if self.selected_key_domain.is_empty() {
-                    "— select key —".to_string()
+                let domains = &self.available_key_domains.clone();
+                let import_idx = domains.len();
+                let mut key_idx: Option<usize> = if self.selected_key_domain.is_empty() {
+                    None
+                } else if self.selected_key_domain == IMPORT_KEY_SENTINEL {
+                    Some(import_idx)
                 } else {
-                    self.selected_key_domain.clone()
+                    domains
+                        .iter()
+                        .position(|d| d == &self.selected_key_domain)
                 };
 
-                egui::ComboBox::from_id_salt("add_ssh_key_combo")
-                    .selected_text(&selected_label)
-                    .width(ui.available_width() - 8.0)
-                    .show_ui(ui, |ui| {
-                        for domain in &self.available_key_domains.clone() {
-                            ui.selectable_value(
-                                &mut self.selected_key_domain,
-                                domain.clone(),
-                                domain,
-                            );
-                        }
-                        if ui
-                            .selectable_value(
-                                &mut self.selected_key_domain,
-                                IMPORT_KEY_SENTINEL.to_string(),
-                                " Import key...",
-                            )
-                            .clicked()
-                        {
+                let mut sel = select(&mut key_idx)
+                    .variant(SelectVariant::Outlined)
+                    .compact(true)
+                    .label(&tr!("ssh-dialog-add-use-key"))
+                    .width(ui.available_width() - 8.0);
+                for (i, domain) in domains.iter().enumerate() {
+                    sel = sel.option(i, domain.as_str());
+                }
+                sel = sel.option(import_idx, "Import key...");
+                let resp = ui.add(sel);
+                if resp.changed() {
+                    match key_idx {
+                        Some(idx) if idx == import_idx => {
+                            self.selected_key_domain = IMPORT_KEY_SENTINEL.to_string();
                             #[cfg(feature = "gui")]
                             self.file_dialog
                                 .get_or_insert_with(|| {
@@ -203,7 +204,15 @@ impl AddHostDialog {
                                 })
                                 .pick_file();
                         }
-                    });
+                        Some(idx) => {
+                            self.selected_key_domain =
+                                domains.get(idx).cloned().unwrap_or_default();
+                        }
+                        None => {
+                            self.selected_key_domain.clear();
+                        }
+                    }
+                }
             }
         })
         .action(tr!("button-cancel"), || {
