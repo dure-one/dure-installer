@@ -129,7 +129,7 @@ fn render_logs_tab(ui: &mut egui::Ui, logs: &Vec<String>, loading: bool, site: &
         ui.data_mut(|d| {
             d.insert_temp(refresh_id, now);
             d.insert_temp(
-                egui::Id::new("drawer_action_refresh_logs"),
+                egui::Id::new("mycart_drawer_action_refresh_logs"),
                 site.to_string(),
             );
         });
@@ -141,7 +141,7 @@ fn render_logs_tab(ui: &mut egui::Ui, logs: &Vec<String>, loading: bool, site: &
         return;
     }
 
-    crate::ui_components::drawer::LogsRenderer::new("Installer Logs")
+    crate::ui_components::drawer::LogsRenderer::new("Dure-Mycart Logs")
         .key(site.to_string())
         .max_height(500.0)
         .show(ui, logs, egui::Id::new("mycart_drawer_logs_unused"));

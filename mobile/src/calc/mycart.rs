@@ -555,13 +555,16 @@ pub async fn get_site_crontab(
         })?;
 
     log::debug!("get_site_crontab: found site, checking JWT token");
-    let jwt_token = site.jwt_token.clone().ok_or_else(|| {
-        log::error!("get_site_crontab: no JWT token for site '{}'", site_address);
-        anyhow::anyhow!(
-            "No JWT token for site '{}' - site needs re-authentication",
-            site_address
-        )
-    })?;
+    let jwt_token = match site.jwt_token.clone() {
+        Some(token) => token,
+        None => {
+            log::info!(
+                "get_site_crontab: no JWT token for '{}', logging in with stored credentials",
+                site_address
+            );
+            refresh_jwt_for_site(config_path, site_address).await?
+        }
+    };
 
     log::debug!("get_site_crontab: calling list_crontab API");
     let result = list_crontab(site_address, &jwt_token).await;

@@ -499,14 +499,16 @@ impl DnsTab {
 
             // Drawer action: Refresh logs
             if let Some(domain) =
-                ui.data(|d| d.get_temp::<String>(egui::Id::new("drawer_action_refresh_logs")))
+                ui.data(|d| d.get_temp::<String>(egui::Id::new("dns_drawer_action_refresh_logs")))
             {
                 if let Some(sender) = crate::viewmodel::logs::get_log_sender() {
                     let _ = sender.try_send(crate::viewmodel::logs::LogCommand::GetLogs {
                         host_id: domain.clone(),
                     });
                 }
-                ui.data_mut(|d| d.remove::<String>(egui::Id::new("drawer_action_refresh_logs")));
+                ui.data_mut(|d| {
+                    d.remove::<String>(egui::Id::new("dns_drawer_action_refresh_logs"))
+                });
             }
 
             // Dialogs
