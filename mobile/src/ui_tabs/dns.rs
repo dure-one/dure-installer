@@ -1618,7 +1618,10 @@ impl DnsTab {
 
                 mat_dialog.show(&ctx);
 
-                if close_clicked.get() || !open || wizard.should_close {
+                // MaterialDialog closes itself (open=false) on any button click.
+                // Don't treat that as a user dismiss when Back/Next was clicked.
+                let nav_clicked = back_clicked.get() || next_clicked.get();
+                if close_clicked.get() || (!open && !nav_clicked) || wizard.should_close {
                     wizard_should_close = true;
                 }
                 if back_clicked.get() {

@@ -14,6 +14,7 @@ impl AddPlatformDialog {
         self.platform_type = platform_type;
         self.reauth_mode = false;
         self.existing_project_id.clear();
+        self.needs_step_reset = true;
     }
 
     pub fn open_reauth(&mut self, existing_project_id: String, existing_email: Option<String>) {
@@ -22,6 +23,7 @@ impl AddPlatformDialog {
         self.existing_project_id = existing_project_id;
         self.existing_email = existing_email;
         self.oauth_account_mismatch = None;
+        self.needs_step_reset = true;
     }
 
     pub fn close(&mut self) {
@@ -55,6 +57,10 @@ impl AddPlatformDialog {
         };
 
         let wizard_id = egui::Id::new("add_platform_wizard");
+        if self.needs_step_reset {
+            ctx.data_mut(|d| d.insert_temp(wizard_id.with("step"), 0usize));
+            self.needs_step_reset = false;
+        }
         let current_step: usize = ctx.data(|d| d.get_temp(wizard_id.with("step")).unwrap_or(0));
 
         let can_next = if self.reauth_mode {
