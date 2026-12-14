@@ -275,11 +275,12 @@ fn render_status_tab(
 
 /// Render Logs tab (stdout logs filtered by SSH host)
 fn render_logs_tab(ui: &mut egui::Ui, drawer_state: &DrawerState) {
+    let host_key = drawer_state.ssh_host.clone().unwrap_or_default();
     let renderer = LogsRenderer::new(&tr!("ssh-logs-title"))
-        .key(drawer_state.ssh_host.clone().unwrap_or_default())
+        .key(host_key.clone())
         .refresh_interval(1); // 1 second auto-refresh
 
-    let refresh_id = egui::Id::new("ssh_drawer_action_refresh_logs");
+    let refresh_id = egui::Id::new("ssh_drawer_action_refresh_logs").with(&host_key);
     renderer.show(ui, &drawer_state.logs, refresh_id);
 }
 

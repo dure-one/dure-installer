@@ -1830,6 +1830,29 @@ impl SshTab {
             crate::ui_components::drawer::finish_log_fetch(ui, &key, received);
         }
 
+        // Periodic log refresh: consume trigger set by LogsRenderer every ~1 second
+        let log_refresh_hosts: Vec<String> = self
+            .rows
+            .iter()
+            .filter(|r| matches!(r.drawer_state.active_tab, DrawerTab::Logs))
+            .filter_map(|r| {
+                let host_key = r.drawer_state.ssh_host.clone().unwrap_or_else(|| r.host.clone());
+                let trigger_id =
+                    egui::Id::new("ssh_drawer_action_refresh_logs").with(&host_key);
+                if ui.data(|d| d.get_temp::<()>(trigger_id)).is_some() {
+                    ui.data_mut(|d| d.remove::<()>(trigger_id));
+                    Some(r.host.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        for host in log_refresh_hosts {
+            if let Some(ref vm) = vm {
+                let _ = vm.get_ssh_logs(host);
+            }
+        }
+
         // Drawer action: load older lines of a Dure container log
         if let Some((host, container, limit)) = ui.data(|d| {
             d.get_temp::<(String, String, usize)>(egui::Id::new(
@@ -2295,6 +2318,11 @@ impl SshTab {
                     }
 
                     dure_info!("SSH host '{}' added successfully", host);
+                    crate::viewmodel::logs::append_log(
+                        Some(host.clone()),
+                        crate::viewmodel::logs::LogLevel::Info,
+                        format!("▶ Host {} added", host),
+                    );
                     self.loaded = false;
                 }
                 Err(e) => {
