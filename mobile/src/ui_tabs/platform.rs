@@ -742,8 +742,10 @@ pub fn load_ssh_key_from_keyring(
         }
     };
 
-    // Find the key with matching domain
-    let key_entry = match keys.iter().find(|k| &k.domain == domain) {
+    // Find the key with matching domain — use the last (most recently added) entry.
+    // Duplicate entries accumulate when a VM is recreated with the same name before
+    // the upsert fix landed; the newest entry is the one matching the VM's authorized_keys.
+    let key_entry = match keys.iter().rev().find(|k| &k.domain == domain) {
         Some(e) => e,
         None => return (None, None),
     };

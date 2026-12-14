@@ -171,27 +171,16 @@ fn render_status_tab(
     // SSH action menu - load key on-demand when drawer is shown
     if let Some(external_ip) = &row.vm_external_ip {
         if let Some(keyring_domain) = &row.ssh_keyring_domain {
-            // Cache key per (project_id, keyring_domain) to avoid repeated loads
-            let cache_key = format!("ssh_key_{}_{}", row.project_id, keyring_domain);
-            let cache_id = egui::Id::new(&cache_key);
-
-            let cached_key: Option<String> = ui.data(|d| d.get_temp(cache_id));
-
-            let private_key = if let Some(key) = cached_key {
-                Some(key)
-            } else if let Some(handle) = current_profile_kdbx {
-                // Load key once when drawer opens (not in load_rows render loop)
+            // Load directly from in-memory keyring each frame — no cache.
+            // The keyring is Arc<RwLock<Database>> so reads are cheap.
+            // Any cache here caused stale-key bugs when VMs were recreated.
+            let private_key = if let Some(handle) = current_profile_kdbx {
                 let project_id = row.selected_project_id.as_deref().unwrap_or("__global__");
                 let (loaded_key, _) = super::platform::load_ssh_key_from_keyring(
                     project_id,
                     &Some(keyring_domain.clone()),
                     &Some(handle.clone()),
                 );
-
-                if let Some(ref key) = loaded_key {
-                    ui.data_mut(|d| d.insert_temp(cache_id, key.clone()));
-                }
-
                 loaded_key
             } else {
                 None
