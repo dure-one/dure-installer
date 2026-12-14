@@ -190,8 +190,25 @@ mod desktop_impl {
             .first()
             .ok_or_else(|| anyhow::anyhow!("Could not resolve address: {}", address))?;
 
+        // For non-root users with su_keyring_domain, wrap command with sudo -S
+        let sudo_password: Option<String> = if username != "root" {
+            host_config
+                .su_keyring_domain
+                .as_deref()
+                .and_then(|domain| load_password_from_keyring(domain, profile_keyring).ok())
+        } else {
+            None
+        };
+
+        let effective_command = if sudo_password.is_some() {
+            // Escape single quotes for sh -c '...' wrapper
+            let escaped = command.replace('\'', "'\\''");
+            format!("sudo -S -p '' sh -c '{}'", escaped)
+        } else {
+            command.to_string()
+        };
+
         let host_config_clone = host_config.clone();
-        let command = command.to_string();
         let profile_keyring = profile_keyring.cloned();
 
         let exec_future = async_compat::Compat::new(async move {
@@ -207,7 +224,17 @@ mod desktop_impl {
             .await?;
 
             let mut channel = session.channel_open_session().await?;
-            channel.exec(true, command.as_str()).await?;
+            channel.exec(true, effective_command.as_str()).await?;
+
+            // Inject sudo password via stdin then close stdin
+            if let Some(ref password) = sudo_password {
+                use std::io::Cursor;
+                channel
+                    .data(Cursor::new(format!("{}\n", password).into_bytes()))
+                    .await
+                    .ok();
+                channel.eof().await.ok();
+            }
 
             let mut output = String::new();
             let mut stderr_output = String::new();
