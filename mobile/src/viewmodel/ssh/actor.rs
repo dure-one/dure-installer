@@ -2673,7 +2673,7 @@ impl SshActor {
             " Starting Docker removal process...",
         );
 
-        let host_config = match self.load_host_config(&host) {
+        let mut host_config = match self.load_host_config(&host) {
             Ok(cfg) => {
                 dure_info!("[SSH::Actor] Host config loaded for {}", host);
                 self.log_to_tab(
@@ -2703,6 +2703,16 @@ impl SshActor {
                 return Ok(());
             }
         };
+
+        if host_config.distro == crate::config::LinuxDistro::Unknown {
+            if let Ok(distro) =
+                crate::calc::ssh::detect_distro(&host_config, profile_kdbx.as_ref()).await
+            {
+                dure_info!("[SSH::Actor] Detected distro {:?} for {}", distro, host);
+                self.save_host_distro(&host, distro.clone()).await.ok();
+                host_config.distro = distro;
+            }
+        }
 
         dure_info!("[SSH::Actor] Calling remove_docker_daemon for {}", host);
         match crate::calc::docker::remove_docker_daemon(&host_config, profile_kdbx.as_ref()).await {
