@@ -637,19 +637,31 @@ impl SshTab {
                             keyring_domain: host_config.keyring_domain.clone(),
                             username,
                             domain,
-                            ssh_connected: false,
-                            host_installed: false,
-                            docker_installed: false,
-                            dure_installed: false,
+                            ssh_connected: host_config
+                                .last_ssh_check
+                                .as_ref()
+                                .map_or(false, |c| c.connected),
+                            host_installed: host_config
+                                .last_host_check
+                                .as_ref()
+                                .map_or(false, |c| c.installed),
+                            docker_installed: host_config
+                                .last_docker_check
+                                .as_ref()
+                                .map_or(false, |c| c.installed),
+                            dure_installed: host_config
+                                .last_dure_check
+                                .as_ref()
+                                .map_or(false, |c| c.installed),
                             ssh_private_key: host_config.private_key_path.clone(),
                             drawer_open,
                             drawer_state,
                             operation_state,
                             is_refreshing,
-                            last_ssh_check: None,
-                            last_host_check: None,
-                            last_docker_check: None,
-                            last_dure_check: None,
+                            last_ssh_check: host_config.last_ssh_check.clone(),
+                            last_host_check: host_config.last_host_check.clone(),
+                            last_docker_check: host_config.last_docker_check.clone(),
+                            last_dure_check: host_config.last_dure_check.clone(),
                             tunnel_enabled,
                             tunnel_local_port: host_config.tunnel_local_port,
                             tunnel_remote_host: host_config.tunnel_remote_host.clone(),
