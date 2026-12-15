@@ -144,16 +144,15 @@ impl DnsSettingsDialog {
 
             ui.add_space(8.0);
 
-            if self.has_oauth_token {
-                if ui
+            if self.has_oauth_token
+                && ui
                     .add_enabled(
                         !already_matches,
                         MaterialButton::filled(tr!("dns-settings-setup-button")),
                     )
                     .clicked()
-                {
-                    setup_clicked.set(true);
-                }
+            {
+                setup_clicked.set(true);
             }
 
             // Operation log

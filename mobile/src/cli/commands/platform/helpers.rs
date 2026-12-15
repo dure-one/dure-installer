@@ -106,13 +106,11 @@ pub fn validate_platform_ready(platform: &CloudPlatformConfig, operation: &str) 
 
     // Check project for VM/firewall/billing operations
     let project_required = ["addvm", "firewall", "restart", "delvm", "billing"];
-    if project_required.contains(&operation) {
-        if platform.gcp_selected_project_id.is_none() {
-            return Err(anyhow!(
-                "No project selected for platform\n\
+    if project_required.contains(&operation) && platform.gcp_selected_project_id.is_none() {
+        return Err(anyhow!(
+            "No project selected for platform\n\
                  Run 'dure platform init' to select a project"
-            ));
-        }
+        ));
     }
 
     Ok(())

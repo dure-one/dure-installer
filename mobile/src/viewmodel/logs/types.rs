@@ -22,7 +22,7 @@ impl LogLevel {
 }
 
 pub struct LogBuffer {
-    lines: VecDeque<String>,
+    lines: VecDeque<(i64, String)>,
     capacity: usize,
 }
 
@@ -42,11 +42,16 @@ impl LogBuffer {
         if self.lines.len() >= self.capacity {
             self.lines.pop_front();
         }
-        self.lines.push_back(line);
+        let epoch = chrono::Utc::now().timestamp_micros();
+        self.lines.push_back((epoch, line));
     }
 
     pub fn get_lines(&self) -> Vec<String> {
-        self.lines.iter().cloned().collect()
+        self.lines.iter().map(|(_, l)| l.clone()).collect()
+    }
+
+    pub fn get_lines_with_epoch(&self) -> Vec<(i64, String)> {
+        self.lines.iter().map(|(e, l)| (*e, l.clone())).collect()
     }
 
     pub fn clear(&mut self) {

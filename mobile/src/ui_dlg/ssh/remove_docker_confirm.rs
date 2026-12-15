@@ -1,5 +1,6 @@
 pub use super::remove_docker_confirm_stt::*;
 use eframe::egui;
+use egui_i18n::tr;
 use egui_material3::dialog;
 use std::cell::Cell;
 
@@ -32,7 +33,7 @@ impl RemoveDockerConfirmDialog {
 
         dialog(
             "remove_docker_confirm",
-            "Confirm Remove Docker",
+            &tr!("ssh-remove-docker-title"),
             &mut self.open,
         )
         .min_width(400.0)
@@ -40,14 +41,14 @@ impl RemoveDockerConfirmDialog {
         .max_height(window_height - 120.0)
         .scrollable(true)
         .content(|ui, _open| {
-            ui.label(format!("Remove Docker from host '{}'?", self.host));
+            ui.label(tr!("ssh-remove-docker-question", {host: &self.host}));
             ui.add_space(8.0);
-            ui.label("This will remove Docker and all containers. This action cannot be undone.");
+            ui.label(tr!("ssh-remove-docker-warning"));
         })
-        .action("Cancel", || {
+        .action(&tr!("cancel"), || {
             cancelled.set(true);
         })
-        .primary_action("Remove", || {
+        .primary_action(&tr!("remove"), || {
             confirmed.set(true);
         })
         .show(ctx);

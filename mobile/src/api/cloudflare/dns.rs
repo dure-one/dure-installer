@@ -1054,7 +1054,7 @@ mod tests {
         let domain = "example.com";
         let www = format!("www.{}", domain);
         let xmpp = format!("xmpp.{}", domain);
-        let records = vec![
+        let records = [
             make_record(domain, "A", false),
             make_record(&www, "CNAME", false),
             make_record(&xmpp, "A", false),
@@ -1089,7 +1089,7 @@ mod tests {
     fn test_no_false_positive_root_a_in_cdn_cleanup() {
         let domain = "example.com";
         let www = format!("www.{}", domain);
-        let records = vec![make_record(domain, "A", true)];
+        let records = [make_record(domain, "A", true)];
         // Root domain A must NOT be a CDN cleanup target
         let cdn_cleanup_targets: Vec<_> = records
             .iter()

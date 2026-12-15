@@ -3,9 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 /// Active tab in the DNS drawer
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DrawerTab {
     /// Operations tab - DNS zone and record operations
+    #[default]
     Operations,
     /// Logs tab - Operation logs
     Logs,
@@ -36,12 +37,6 @@ impl DrawerTab {
             1 => DrawerTab::Logs,
             _ => DrawerTab::default(),
         }
-    }
-}
-
-impl Default for DrawerTab {
-    fn default() -> Self {
-        DrawerTab::Operations
     }
 }
 

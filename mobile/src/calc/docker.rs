@@ -4,7 +4,7 @@
 
 use crate::calc::ssh;
 use crate::config::{DockerContainerConfig, SshHostConfig};
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::dure_info;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
@@ -94,84 +94,69 @@ pub async fn fetch_docker_image_metadata(image: &str) -> Result<DockerImageMetad
     })
 }
 
-/// Install Docker daemon on remote host with extrepo
+/// Install Docker daemon — runs all distro steps sequentially.
+/// Prefer the actor's inline loop for real-time progress; use this for call sites
+/// that cannot stream step messages.
 pub async fn install_docker_daemon(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
-) -> Result<Vec<String>> {
-    let mut progress = Vec::new();
-
-    for (message, command) in super::docker_steps::docker_install_steps() {
-        progress.push((*message).to_string());
-        ssh::execute_command(host_config, command, profile_keyring).await?;
+) -> Result<()> {
+    for (_, cmd) in super::docker_steps::docker_install_steps(&host_config.distro) {
+        run_docker_step(host_config, cmd, profile_keyring).await?;
     }
-
-    progress.push("Docker installed successfully".to_string());
-
-    Ok(progress)
+    Ok(())
 }
 
-/// Detect package manager on remote host (Debian 13 only - always apt)
-async fn detect_package_manager(_host_config: &SshHostConfig) -> Result<String> {
-    use crate::dure_info;
-    // All servers are Debian 13 - always use apt
-    dure_info!(" Using apt package manager (Debian 13)");
-    Ok("apt".to_string())
+/// Execute a single Docker installation step on the remote host.
+pub async fn run_docker_step(
+    host_config: &SshHostConfig,
+    command: &str,
+    profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+) -> Result<()> {
+    ssh::execute_command(host_config, command, profile_keyring).await?;
+    Ok(())
 }
 
-/// Detect which Docker package is installed (docker.io or docker-ce)
+/// Detect package manager from host distro field.
+async fn detect_package_manager(host_config: &SshHostConfig) -> Result<String> {
+    Ok(host_config.distro.package_manager().to_string())
+}
+
+/// Detect which Docker package is installed (distro-aware).
 async fn detect_docker_package(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> Result<String> {
-    use crate::dure_info;
-
     dure_info!(" Detecting Docker package type...");
 
-    // Check for docker-ce first (official Docker)
-    dure_info!("  Checking for docker-ce...");
-    match ssh::execute_command(host_config, "dpkg -l | grep docker-ce", profile_keyring).await {
-        Ok(output) => {
-            dure_info!("   Found docker-ce: {}", output.trim());
-            return Ok("docker-ce".to_string());
-        }
-        Err(e) => {
-            dure_info!("   docker-ce not found: {}", e);
-        }
-    }
-
-    // Check for docker.io (Ubuntu/Debian package)
-    dure_info!("  Checking for docker.io...");
-    match ssh::execute_command(host_config, "dpkg -l | grep docker.io", profile_keyring).await {
-        Ok(output) => {
-            dure_info!("   Found docker.io: {}", output.trim());
-            return Ok("docker.io".to_string());
-        }
-        Err(e) => {
-            dure_info!("   docker.io not found: {}", e);
-        }
-    }
-
-    // Check for any docker package (generic)
-    dure_info!("  Checking for generic docker package...");
-    match ssh::execute_command(host_config, "dpkg -l | grep docker", profile_keyring).await {
-        Ok(output) => {
-            dure_info!("   Found docker packages: {}", output.trim());
-            // Return the first package name found
-            if output.contains("docker-ce") {
-                return Ok("docker-ce".to_string());
-            } else if output.contains("docker.io") {
-                return Ok("docker.io".to_string());
-            } else {
-                return Ok("docker".to_string());
+    if host_config.distro.uses_rpm() {
+        // RPM: use rpm -q
+        for pkg in &["docker-ce", "docker"] {
+            let cmd = format!(
+                "rpm -q {} >/dev/null 2>&1 && echo found || echo missing",
+                pkg
+            );
+            if let Ok(out) = ssh::execute_command(host_config, &cmd, profile_keyring).await {
+                if out.trim() == "found" {
+                    dure_info!("   Found RPM package: {}", pkg);
+                    return Ok(pkg.to_string());
+                }
             }
         }
-        Err(e) => {
-            dure_info!("   No docker packages found: {}", e);
+    } else {
+        // dpkg: check docker-ce, docker.io, docker (in order)
+        for pkg in &["docker-ce", "docker.io", "docker"] {
+            let cmd = format!("dpkg -l | grep -q {} && echo found || echo missing", pkg);
+            if let Ok(out) = ssh::execute_command(host_config, &cmd, profile_keyring).await {
+                if out.trim() == "found" {
+                    dure_info!("   Found dpkg package: {}", pkg);
+                    return Ok(pkg.to_string());
+                }
+            }
         }
     }
 
-    anyhow::bail!("No Docker package found (checked docker-ce, docker.io, docker)")
+    anyhow::bail!("No Docker package found")
 }
 
 /// Remove Docker daemon from remote host
@@ -183,45 +168,60 @@ pub async fn remove_docker_daemon(
 
     progress.push("Stopping Docker service...".to_string());
     let _ = ssh::execute_command(host_config, "sudo systemctl stop docker", profile_keyring).await;
-
-    progress.push("Disabling Docker service...".to_string());
     let _ = ssh::execute_command(
         host_config,
-        "sudo systemctl disable docker",
+        "sudo systemctl stop docker.socket",
         profile_keyring,
     )
     .await;
 
-    // Detect Docker package type (Debian 13 always has apt)
-    progress.push("Detecting Docker package...".to_string());
-    let docker_pkg = detect_docker_package(host_config, profile_keyring).await?;
-    progress.push(format!("Found Docker package: {}", docker_pkg));
+    progress.push("Disabling Docker service...".to_string());
+    let _ = ssh::execute_command(
+        host_config,
+        "sudo systemctl disable docker docker.socket",
+        profile_keyring,
+    )
+    .await;
 
-    // Build package list based on detected Docker type
-    let packages = match docker_pkg.as_str() {
-        "docker-ce" => "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras",
-        "docker.io" => "docker.io containerd runc",
-        _ => "docker docker-engine docker.io containerd runc",
+    let has_dnf = ssh::execute_command(host_config, "which dnf", profile_keyring)
+        .await
+        .is_ok();
+    let remove_cmd = if has_dnf {
+        "sudo dnf remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras".to_string()
+    } else {
+        // dpkg: detect which variant is installed
+        progress.push("Detecting Docker package...".to_string());
+        let docker_pkg = detect_docker_package(host_config, profile_keyring).await?;
+        progress.push(format!("Found Docker package: {}", docker_pkg));
+        let pkgs = match docker_pkg.as_str() {
+            "docker-ce" => "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras",
+            "docker.io" => "docker.io containerd runc",
+            _ => "docker docker-engine docker.io containerd runc",
+        };
+        format!("sudo apt-get purge -y {}", pkgs)
     };
 
     progress.push("Removing Docker packages...".to_string());
-    let purge_cmd = format!("sudo apt-get purge -y {}", packages);
-    progress.push(format!("Running: {}", purge_cmd));
+    progress.push(format!("Running: {}", remove_cmd));
 
-    match ssh::execute_command(host_config, &purge_cmd, profile_keyring).await {
+    match ssh::execute_command(host_config, &remove_cmd, profile_keyring).await {
         Ok(output) => {
-            progress.push(format!("Purge output: {}", output.trim()));
+            progress.push(format!("Remove output: {}", output.trim()));
         }
         Err(e) => {
-            progress.push(format!("Purge failed: {}", e));
+            progress.push(format!("Remove failed: {}", e));
             return Err(e);
         }
     }
 
-    progress.push("Running autoremove...".to_string());
-    match ssh::execute_command(host_config, "sudo apt-get autoremove -y", profile_keyring).await {
-        Ok(output) => progress.push(format!("Autoremove output: {}", output.trim())),
-        Err(e) => progress.push(format!("Autoremove failed (non-fatal): {}", e)),
+    // apt needs explicit autoremove; dnf handles orphans automatically
+    if !has_dnf {
+        progress.push("Running autoremove...".to_string());
+        match ssh::execute_command(host_config, "sudo apt-get autoremove -y", profile_keyring).await
+        {
+            Ok(output) => progress.push(format!("Autoremove output: {}", output.trim())),
+            Err(e) => progress.push(format!("Autoremove failed (non-fatal): {}", e)),
+        }
     }
 
     progress.push("Removing Docker data directories...".to_string());

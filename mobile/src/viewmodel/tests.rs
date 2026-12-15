@@ -1,6 +1,4 @@
 use super::*;
-#[cfg(test)]
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
 
 #[test]
 fn test_viewmodel_headless_initialization() {
@@ -30,6 +28,7 @@ fn test_viewmodel_create_vm_command() {
         "test-vm".to_string(),
         "us-central1-a".to_string(),
         "e2-micro".to_string(),
+        None,
     );
 
     assert!(result.is_ok());

@@ -2,7 +2,7 @@
 //!
 //! Handles enabling and checking GCP service APIs.
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_info};
 use anyhow::Result;
 
 use super::ensure_enabled::{ensure_enabled_with, is_enabled_state};

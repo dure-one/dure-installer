@@ -12,7 +12,7 @@ use crate::calc::profile::ProfileContext;
 use crate::storage::models::crypt::{
     get_current_device_keys, init_crypt_table, store_device_keys, DeviceKeys,
 };
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_info, dure_warn};
 use anyhow::{Context, Result};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -26,7 +26,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// * `data` - Data to encrypt (plain text or base64)
 /// * `output_hex` - If true, output as hex instead of base64
 pub fn execute_crypt_enc(
-    profile: &ProfileContext,
+    _profile: &ProfileContext,
     recipient_pubkey: String,
     data: String,
     output_hex: bool,
@@ -79,7 +79,7 @@ pub fn execute_crypt_enc(
 /// * `encrypted_data` - Encrypted data (base64 or hex encoded)
 /// * `output_raw` - If true, output raw bytes; otherwise interpret as UTF-8 text
 pub fn execute_crypt_dec(
-    profile: &ProfileContext,
+    _profile: &ProfileContext,
     encrypted_data: String,
     output_raw: bool,
 ) -> Result<()> {
@@ -133,7 +133,7 @@ pub fn execute_crypt_dec(
 /// * `device_id` - Optional device ID (defaults to hostname)
 /// * `force` - If true, regenerate keys even if they exist
 pub fn execute_crypt_init(
-    profile: &ProfileContext,
+    _profile: &ProfileContext,
     device_id: Option<String>,
     force: bool,
 ) -> Result<()> {
@@ -206,7 +206,7 @@ pub fn execute_crypt_init(
 /// Execute CRYPT status command
 ///
 /// Displays the base public key for the system.
-pub fn execute_crypt_status(profile: &ProfileContext) -> Result<()> {
+pub fn execute_crypt_status(_profile: &ProfileContext) -> Result<()> {
     // Get database connection
     let _db_path = get_db_path()?;
     let mut conn = db::establish_connection();

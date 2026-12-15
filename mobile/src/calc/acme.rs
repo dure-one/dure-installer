@@ -3,7 +3,8 @@
 //! Provides SSL certificate management using acme.sh with SQLite-based storage
 //! for certificate results and renewal tracking.
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::dure_debug;
+use crate::dure_info;
 use anyhow::{Context, Result};
 use chrono::{TimeZone, Utc};
 use serde::{Deserialize, Serialize};
@@ -341,7 +342,7 @@ pub fn install_acme() -> Result<()> {
 /// # Ok(())
 /// # }
 /// ```
-pub fn issue_certificate(_domains: &[&str]) -> Result<Certificate> {
+pub fn issue_certificate(domains: &[&str]) -> Result<Certificate> {
     #[cfg(not(target_os = "linux"))]
     {
         anyhow::bail!("ACME certificate issuance is only supported on Linux");

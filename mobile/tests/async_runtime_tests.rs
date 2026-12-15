@@ -12,8 +12,6 @@
 
 #[cfg(test)]
 mod tests {
-    use std::net::SocketAddr;
-    use std::sync::Arc;
 
     /// Test helper to set up logging for tests
     fn setup_logging() {

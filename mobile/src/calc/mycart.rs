@@ -100,6 +100,55 @@ pub async fn add_mycart_site(
     Ok(())
 }
 
+/// Store mycart site config without credential verification.
+/// Used after dure install when admin credentials are already known.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn store_mycart_site(
+    config_path: &std::path::Path,
+    site_address: &str,
+    email: &str,
+    password: &str,
+    platform_id: Option<&str>,
+    ssh_host: Option<&str>,
+) -> Result<()> {
+    let site_address = crate::calc::site_address::normalize_site_address(site_address)
+        .context("Invalid site address")?;
+    let site_address = site_address.as_str();
+
+    let encrypted_password = crypt::encode_base64(password.as_bytes());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or(std::time::Duration::from_secs(0))
+        .as_secs();
+
+    let site_config = MycartSiteConfig {
+        site_address: site_address.to_string(),
+        email: email.to_string(),
+        encrypted_password,
+        jwt_token: None,
+        created_at: now,
+        updated_at: now,
+        platform_id: platform_id.filter(|s| !s.is_empty()).map(String::from),
+        ssh_host: ssh_host.filter(|s| !s.is_empty()).map(String::from),
+    };
+
+    let mut config = AppConfig::load_or_default(&config_path.to_path_buf());
+    if config
+        .mycart_sites
+        .iter()
+        .any(|s| s.site_address == site_config.site_address)
+    {
+        return Ok(());
+    }
+    config.mycart_sites.push(site_config);
+    config
+        .save(&config_path.to_path_buf())
+        .context("Failed to save config")?;
+
+    dure_info!("Mycart site stored: {}", site_address);
+    Ok(())
+}
+
 /// List all mycart sites from config
 #[cfg(not(target_arch = "wasm32"))]
 pub fn list_mycart_sites(config_path: &std::path::Path) -> Result<Vec<MycartSiteConfig>> {
@@ -178,7 +227,7 @@ pub async fn get_seller_info(
 /// Returns a map of log_name -> log_content
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn get_site_logs(
-    site_address: &str,
+    _site_address: &str,
     host_config: &SshHostConfig,
     profile_keyring: Option<&Arc<DatabaseHandle>>,
 ) -> Result<HashMap<String, String>> {
@@ -506,13 +555,16 @@ pub async fn get_site_crontab(
         })?;
 
     log::debug!("get_site_crontab: found site, checking JWT token");
-    let jwt_token = site.jwt_token.clone().ok_or_else(|| {
-        log::error!("get_site_crontab: no JWT token for site '{}'", site_address);
-        anyhow::anyhow!(
-            "No JWT token for site '{}' - site needs re-authentication",
-            site_address
-        )
-    })?;
+    let jwt_token = match site.jwt_token.clone() {
+        Some(token) => token,
+        None => {
+            log::info!(
+                "get_site_crontab: no JWT token for '{}', logging in with stored credentials",
+                site_address
+            );
+            refresh_jwt_for_site(config_path, site_address).await?
+        }
+    };
 
     log::debug!("get_site_crontab: calling list_crontab API");
     let result = list_crontab(site_address, &jwt_token).await;
@@ -656,7 +708,7 @@ pub fn resolve_platform_for_site<'a>(
         platform
             .vms
             .iter()
-            .any(|vm| vm.external_ip.as_ref().map_or(false, |ip| ip == site_host))
+            .any(|vm| vm.external_ip.as_ref().is_some_and(|ip| ip == site_host))
     })
 }
 
@@ -690,7 +742,7 @@ pub fn resolve_ssh_host_for_site<'a>(
         let host_part = host_config
             .host
             .split('@')
-            .last()
+            .next_back()
             .unwrap_or(&host_config.host);
         host_part == site_host || site_host.contains(host_part)
     })
@@ -884,7 +936,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn test_resolve_platform_explicit_id() {
-        use crate::config::{CloudPlatformConfig, VmInstance};
+        use crate::config::CloudPlatformConfig;
 
         let mut config = AppConfig::default();
         config.platforms.push(CloudPlatformConfig {
@@ -1274,8 +1326,7 @@ mod tests {
             // Test behavior depends on setup
             if result.is_ok() {
                 let jobs = result.unwrap();
-                // Should return a list of crontab jobs (may be empty)
-                assert!(jobs.len() >= 0);
+                let _ = jobs; // Verify call succeeded (list may be empty)
             }
         });
     }
@@ -1322,7 +1373,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn test_mycart_site_display_fields_with_links() {
-        use crate::config::{CloudPlatformConfig, VmInstance};
+        use crate::config::CloudPlatformConfig;
 
         let mut config = AppConfig::default();
 
@@ -1390,6 +1441,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "gui")]
     fn test_drawer_tab_persistence() {
         use crate::viewmodel::mycart::DrawerTab;
 

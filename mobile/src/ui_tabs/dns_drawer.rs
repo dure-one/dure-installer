@@ -201,7 +201,7 @@ fn render_logs_tab(ui: &mut egui::Ui, drawer_state: &DnsDrawerState, domain: &st
         ui.data_mut(|d| {
             d.insert_temp(refresh_id, now);
             d.insert_temp(
-                egui::Id::new("drawer_action_refresh_logs"),
+                egui::Id::new("dns_drawer_action_refresh_logs"),
                 domain.to_string(),
             );
         });

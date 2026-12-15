@@ -7,9 +7,10 @@ use crate::storage::models::opslog::OperationLog;
 use crate::ui_components::drawer::DrawerTabTrait;
 
 /// Active tab in the Mycart drawer (6 tabs: status + logs + ops + 3 service logs)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DrawerTab {
     /// Status tab - Mycart statistics (orders, products, messages, seller info)
+    #[default]
     Status,
     /// Logs tab - Dure installer stdout logs filtered by site (like platform)
     Logs,
@@ -84,12 +85,6 @@ impl DrawerTabTrait for DrawerTab {
             Self::XMPPProxy,
             Self::Fail2BanRS,
         ]
-    }
-}
-
-impl Default for DrawerTab {
-    fn default() -> Self {
-        DrawerTab::Status
     }
 }
 

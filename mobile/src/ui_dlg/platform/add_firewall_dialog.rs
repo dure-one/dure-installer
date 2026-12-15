@@ -105,20 +105,20 @@ impl AddFirewallDialog {
         let confirmed = std::cell::Cell::new(false);
         let cancelled = std::cell::Cell::new(false);
 
-        let title = if is_edit {
-            "Edit Firewall Rule"
+        let title: String = if is_edit {
+            tr!("platform-firewall-edit-title")
         } else {
-            &tr!("firewall-add-dialog-title")
+            tr!("firewall-add-dialog-title")
         };
 
         let window_width = ctx.viewport_rect().width();
 
-        dialog("add_firewall_dialog", title, &mut self.open)
+        dialog("add_firewall_dialog", &title, &mut self.open)
             .min_width(600.0)
             .max_width((window_width * 0.8).min(600.0))
             .scrollable(true)
             .content(|ui, open| {
-                ui.heading(title);
+                ui.heading(&title);
                 ui.add_space(12.0);
 
                 if self.save_in_progress {
@@ -126,9 +126,9 @@ impl AddFirewallDialog {
                     ui.horizontal(|ui| {
                         ui.add(linear_progress());
                         ui.label(if is_edit {
-                            "Updating firewall rule..."
+                            tr!("platform-firewall-updating")
                         } else {
-                            "Creating firewall rule..."
+                            tr!("platform-firewall-creating")
                         });
                     });
                     ui.add_space(8.0);
@@ -143,10 +143,10 @@ impl AddFirewallDialog {
                 if ui
                     .add(
                         MaterialInput::filled(&mut self.form_data.name)
-                            .label("Name *")
-                            .helper_text("e.g., allow-ssh-from-office")
+                            .label(tr!("platform-firewall-field-name"))
+                            .helper_text(tr!("platform-firewall-field-name-hint"))
                             .is_error(self.name_error)
-                            .error_text("Name is required"),
+                            .error_text(tr!("platform-firewall-field-name-error")),
                     )
                     .changed()
                 {
@@ -156,10 +156,10 @@ impl AddFirewallDialog {
                 if ui
                     .add(
                         MaterialInput::filled(&mut self.form_data.network)
-                            .label("Network *")
-                            .helper_text("e.g., default")
+                            .label(tr!("platform-firewall-field-network"))
+                            .helper_text(tr!("platform-firewall-field-network-hint"))
                             .is_error(self.network_error)
-                            .error_text("Network is required"),
+                            .error_text(tr!("platform-firewall-field-network-error")),
                     )
                     .changed()
                 {
@@ -169,10 +169,10 @@ impl AddFirewallDialog {
                 if ui
                     .add(
                         MaterialInput::filled(&mut self.form_data.direction)
-                            .label("Direction *")
-                            .helper_text("INGRESS or EGRESS")
+                            .label(tr!("platform-firewall-field-direction"))
+                            .helper_text(tr!("platform-firewall-field-direction-hint"))
                             .is_error(self.direction_error)
-                            .error_text("Must be INGRESS or EGRESS"),
+                            .error_text(tr!("platform-firewall-field-direction-error")),
                     )
                     .changed()
                 {
@@ -181,30 +181,30 @@ impl AddFirewallDialog {
 
                 ui.add(
                     MaterialInput::filled(&mut self.priority_str)
-                        .label("Priority (e.g., 1000 - lower = higher priority)"),
+                        .label(tr!("platform-firewall-field-priority")),
                 );
 
                 ui.add(
                     MaterialInput::filled(&mut self.src_ranges_str)
-                        .label("Source IP Ranges (e.g., 203.0.113.0/24, 198.51.100.42/32)"),
+                        .label(tr!("platform-firewall-field-src-ranges")),
                 );
 
                 ui.add(
                     MaterialInput::filled(&mut self.dest_ranges_str)
-                        .label("Destination Ranges (e.g., 0.0.0.0/0)"),
+                        .label(tr!("platform-firewall-field-dest-ranges")),
                 );
 
                 let allowed_has_error = self.allowed_denied_error || self.allowed_format_error;
                 let allowed_error_msg = if self.allowed_format_error {
-                    "Invalid format: use protocol or protocol:port (e.g. tcp:22, icmp, 6, udp:80-443)"
+                    tr!("platform-firewall-field-allowed-format-error")
                 } else {
-                    "Either allowed or denied rules required"
+                    tr!("platform-firewall-field-allowed-error")
                 };
                 if ui
                     .add(
                         MaterialInput::filled(&mut self.allowed_str)
-                            .label("Allowed Protocols *")
-                            .helper_text("e.g., tcp:22, tcp:80, tcp:443, icmp")
+                            .label(tr!("platform-firewall-field-allowed"))
+                            .helper_text(tr!("platform-firewall-field-allowed-hint"))
                             .is_error(allowed_has_error)
                             .error_text(allowed_error_msg),
                     )
@@ -217,8 +217,8 @@ impl AddFirewallDialog {
                 if ui
                     .add(
                         MaterialInput::filled(&mut self.denied_str)
-                            .label("Denied Protocols")
-                            .helper_text("e.g., tcp:23 — optional")
+                            .label(tr!("platform-firewall-field-denied"))
+                            .helper_text(tr!("platform-firewall-field-denied-hint"))
                             .is_error(self.allowed_denied_error || self.allowed_format_error),
                     )
                     .changed()
@@ -229,23 +229,22 @@ impl AddFirewallDialog {
 
                 ui.add(
                     MaterialInput::filled(&mut self.src_tags_str)
-                        .label("Source Tags (e.g., web-server, api-backend)"),
+                        .label(tr!("platform-firewall-field-src-tags")),
                 );
 
                 ui.add(
-                    MaterialInput::filled(&mut self.src_svc_str).label(
-                        "Source Service Account (e.g., app@project.iam.gserviceaccount.com)",
-                    ),
+                    MaterialInput::filled(&mut self.src_svc_str)
+                        .label(tr!("platform-firewall-field-src-svc")),
                 );
 
                 ui.add(
                     MaterialInput::filled(&mut self.target_tags_str)
-                        .label("Target Tags (e.g., http-server, https-server)"),
+                        .label(tr!("platform-firewall-field-target-tags")),
                 );
 
                 ui.add(
                     MaterialInput::filled(&mut self.target_svc_str)
-                        .label("Target Service Account (e.g., vm@project.iam.gserviceaccount.com)"),
+                        .label(tr!("platform-firewall-field-target-svc")),
                 );
 
                 ui.add_space(12.0);
@@ -253,7 +252,11 @@ impl AddFirewallDialog {
                 ui.add_space(8.0);
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let button_text = if is_edit { "Save" } else { "Create" };
+                    let button_text = if is_edit {
+                        tr!("save")
+                    } else {
+                        tr!("button-create")
+                    };
                     let save_button =
                         MaterialButton::filled(button_text).enabled(!self.save_in_progress);
                     if ui.add(save_button).clicked() {
@@ -315,12 +318,11 @@ impl AddFirewallDialog {
                         let network_valid = !self.form_data.network.trim().is_empty();
                         let direction_valid = self.form_data.direction == "INGRESS"
                             || self.form_data.direction == "EGRESS";
-                        let allowed_denied_valid = !self.form_data.allowed.is_empty()
-                            || !self.form_data.denied.is_empty();
+                        let allowed_denied_valid =
+                            !self.form_data.allowed.is_empty() || !self.form_data.denied.is_empty();
 
-                        let proto_format_valid =
-                            validate_protocol_entries(&self.form_data.allowed)
-                                && validate_protocol_entries(&self.form_data.denied);
+                        let proto_format_valid = validate_protocol_entries(&self.form_data.allowed)
+                            && validate_protocol_entries(&self.form_data.denied);
 
                         self.name_error = !name_valid;
                         self.network_error = !network_valid;
@@ -337,7 +339,7 @@ impl AddFirewallDialog {
                             confirmed.set(true);
                         }
                     }
-                    if ui.add(MaterialButton::outlined("Cancel")).clicked() {
+                    if ui.add(MaterialButton::outlined(tr!("cancel"))).clicked() {
                         cancelled.set(true);
                         *open = false;
                     }

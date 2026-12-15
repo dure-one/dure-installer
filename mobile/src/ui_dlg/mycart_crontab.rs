@@ -2,6 +2,7 @@
 //! Phase 3: Standalone dialog for crontab job management
 
 use eframe::egui;
+use egui_i18n::tr;
 use egui_material3::{dialog, ListItem, MaterialButton, MaterialList};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -82,13 +83,13 @@ impl CrontabDialog {
         use std::cell::Cell;
         let action = Cell::new(None);
 
-        dialog("mycart_crontab_dialog", "Manage Crontab Jobs", open)
+        dialog("mycart_crontab_dialog", &tr!("mycart-crontab-title"), open)
             .min_width(700.0)
             .scrollable(true)
             .content(|ui, _open| {
                 // Site header
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Site:").strong());
+                    ui.label(egui::RichText::new(tr!("mycart-crontab-site")).strong());
                     ui.label(&self.site_address);
                 });
                 ui.add_space(8.0);
@@ -97,18 +98,18 @@ impl CrontabDialog {
                 if let Some(ref error) = self.error {
                     ui.colored_label(
                         egui::Color32::from_rgb(255, 0, 0),
-                        format!(" Error: {}", error),
+                        tr!("mycart-crontab-error", {error: error.as_str()}),
                     );
                     ui.add_space(8.0);
                 }
 
                 // Loading state
                 if self.loading {
-                    ui.label("Loading crontab jobs...");
+                    ui.label(tr!("mycart-crontab-loading"));
                     ui.add_space(4.0);
                     ui.spinner();
                 } else if self.jobs.is_empty() {
-                    ui.label("No crontab jobs found.");
+                    ui.label(tr!("mycart-crontab-empty"));
                 } else {
                     // Editable drawer list with 5-line items
                     let edit_signal = self.render_job_list(ui);
@@ -117,7 +118,7 @@ impl CrontabDialog {
                     }
                 }
             })
-            .primary_action("Close", || {})
+            .primary_action(&tr!("close"), || {})
             .show(ctx);
 
         // Show edit dialog if open

@@ -1,7 +1,5 @@
 //! DNS actor events
 
-use super::commands::RecordType;
-
 #[derive(Debug, Clone)]
 pub struct Zone {
     pub id: String,

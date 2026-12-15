@@ -5,13 +5,10 @@
 //! - Android: Mobile-specific UI integrations
 //! - WASM: Browser-based integrations
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
-use std::process::Command;
-
 /// Detect the desktop environment (Linux only)
 #[cfg(target_os = "linux")]
 fn get_desktop_environment() -> String {
+    use std::process::Command;
     // Check common environment variables
     if let Ok(de) = std::env::var("XDG_CURRENT_DESKTOP") {
         return de.to_lowercase();
@@ -46,6 +43,7 @@ fn get_desktop_environment() -> String {
 #[cfg(target_os = "linux")]
 fn get_x_session_user() -> Option<String> {
     use std::os::unix::fs::MetadataExt;
+    use std::process::Command;
 
     // Get current display from DISPLAY env var (e.g., ":0", ":1")
     let display = std::env::var("DISPLAY").unwrap_or_else(|_| ":0".to_string());

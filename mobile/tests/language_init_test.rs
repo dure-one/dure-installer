@@ -3,8 +3,6 @@
 //! Tests that language settings persist across profile loads
 
 use dure::{i18n, Settings};
-use std::fs;
-use std::path::PathBuf;
 use tempfile::TempDir;
 
 #[cfg(feature = "gui")]
@@ -90,7 +88,7 @@ fn test_korean_language_setting_roundtrip() {
     // Assert - All settings preserved
     assert_eq!(loaded.language, "ko-KR");
     assert_eq!(loaded.log_level, "Debug");
-    assert_eq!(loaded.show_logs, true);
+    assert!(loaded.show_logs);
 }
 
 #[cfg(not(feature = "gui"))]

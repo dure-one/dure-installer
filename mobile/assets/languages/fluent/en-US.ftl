@@ -531,6 +531,7 @@ ssh-button-install-dure = Install Dure
 ssh-button-install-dure-tooltip = Install Dure service
 ssh-button-remove-dure = Remove Dure
 ssh-button-remove-dure-tooltip = Uninstall Dure service
+ssh-button-disabled-no-connection = SSH not connected
 
 # SSH Add Host Dialog
 ssh-dialog-add-title = Add SSH Host
@@ -596,6 +597,123 @@ ssh-error-save-config = Failed to save config: { $error }
 ssh-error-host-exists = Host { $host } already exists
 ssh-error-invalid-port = Invalid port '{ $port }': { $error }
 ssh-error-no-profile = No active profile - please select or create a profile first
+
+# Common actions
+action-cannot-be-undone = This action cannot be undone!
+button-restart = Restart
+button-edit = Edit
+button-create = Create
+
+# Platform Tab - Firewall Dialog
+platform-firewall-dialog-title = Manage Firewall Rules
+platform-firewall-current-ip = Current IP: { $ip }
+platform-firewall-fetching-ip = Fetching current IP...
+platform-firewall-no-rules = No firewall rules found
+platform-firewall-rules-count = { $count } firewall rules
+platform-firewall-direction-priority = Direction: { $direction } | Priority: { $priority }
+platform-firewall-sources = Sources: { $sources }
+platform-firewall-allowed-list = Allowed: { $allowed }
+platform-firewall-whitelisted =  Whitelisted ({ $ip })
+platform-firewall-not-whitelisted =  Not whitelisted ({ $ip })
+platform-firewall-not-whitelisted-simple =  Not whitelisted
+platform-firewall-status-unknown = ? Status unknown
+platform-firewall-ip-failed = ? Failed to get IP
+platform-firewall-not-connected = Not connected
+
+# Platform Tab - Add/Edit Firewall Rule Dialog
+platform-firewall-edit-title = Edit Firewall Rule
+platform-firewall-updating = Updating firewall rule...
+platform-firewall-creating = Creating firewall rule...
+platform-firewall-field-name = Name *
+platform-firewall-field-name-hint = e.g., allow-ssh-from-office
+platform-firewall-field-name-error = Name is required
+platform-firewall-field-network = Network *
+platform-firewall-field-network-hint = e.g., default
+platform-firewall-field-network-error = Network is required
+platform-firewall-field-direction = Direction *
+platform-firewall-field-direction-hint = INGRESS or EGRESS
+platform-firewall-field-direction-error = Must be INGRESS or EGRESS
+platform-firewall-field-priority = Priority (e.g., 1000 - lower = higher priority)
+platform-firewall-field-src-ranges = Source IP Ranges (e.g., 203.0.113.0/24, 198.51.100.42/32)
+platform-firewall-field-dest-ranges = Destination Ranges (e.g., 0.0.0.0/0)
+platform-firewall-field-allowed = Allowed Protocols *
+platform-firewall-field-allowed-hint = e.g., tcp:22, tcp:80, tcp:443, icmp
+platform-firewall-field-allowed-error = Either allowed or denied rules required
+platform-firewall-field-allowed-format-error = Invalid format: use protocol or protocol:port (e.g. tcp:22, icmp, 6, udp:80-443)
+platform-firewall-field-denied = Denied Protocols
+platform-firewall-field-denied-hint = e.g., tcp:23 — optional
+platform-firewall-field-src-tags = Source Tags (e.g., web-server, api-backend)
+platform-firewall-field-src-svc = Source Service Account (e.g., app@project.iam.gserviceaccount.com)
+platform-firewall-field-target-tags = Target Tags (e.g., http-server, https-server)
+platform-firewall-field-target-svc = Target Service Account (e.g., vm@project.iam.gserviceaccount.com)
+
+# Platform Tab - VM Hover Tooltips
+platform-hover-manage-firewall = Manage Firewall Rules
+platform-hover-restart-vm = Restart VM
+platform-hover-delete-vm = Delete VM
+
+# Platform Tab - Restart VM Confirm Dialog
+platform-restart-vm-title = Confirm Restart
+platform-restart-vm-question = Restart VM '{ $name }'?
+platform-restart-vm-warning = The VM will be temporarily unavailable during restart.
+
+# Platform Tab - Delete VM Dialog
+platform-delete-vm-dialog-title = Delete VM
+platform-delete-vm-hard-delete = Skip graceful shutdown
+platform-delete-vm-hard-delete-desc = VM will be terminated immediately without graceful shutdown
+
+# Platform Tab - Delete Platform Dialog
+platform-delete-platform-question = Are you sure you want to delete platform '{ $name }'?
+platform-delete-platform-vm-count = This will also remove { $count } VM(s) from config!
+platform-delete-platform-vm-note = Note: VMs will be removed from config but NOT deleted from GCP.
+platform-delete-platform-delete-vms = Delete VMs from GCP
+platform-delete-platform-delete-project = Delete GCP project
+
+# Platform Tab - SSH Entry Notification
+platform-ssh-created-title = SSH Entries Created
+platform-ssh-created-text = Created { $count } new SSH entries from VM scan
+
+# DNS Wizard - CDN Mode Step
+dns-wizard-cdn-behind-title = Behind CDN
+dns-wizard-cdn-behind-subtitle = Proxied A records only — hides server IP, XMPP won't work
+dns-wizard-cdn-bare-title = Bare Host
+dns-wizard-cdn-bare-subtitle = Full XMPP records, fail2ban/WAF protection, server IP exposed
+
+# SSH Drawer - Status Tab Labels
+ssh-drawer-check-host = Check Host
+ssh-drawer-check-docker = Check Docker
+ssh-drawer-check-dure = Check Dure
+ssh-drawer-status-succeed = Succeed
+ssh-drawer-status-failed-simple = Failed
+ssh-drawer-status-cant-connect = Can't connect ({ $error })
+ssh-drawer-tunnel = Tunnel
+ssh-drawer-tunnel-incomplete = Enabled (config incomplete)
+
+# SSH Tab - Tunnel Toggle Button
+ssh-tunnel-on = Tunnel: ON
+ssh-tunnel-off = Tunnel: OFF
+ssh-tunnel-toggle-tooltip = Toggle SSH tunnel
+
+# SSH - Remove Docker Confirm Dialog
+ssh-remove-docker-title = Confirm Remove Docker
+ssh-remove-docker-question = Remove Docker from host '{ $host }'?
+ssh-remove-docker-warning = This will remove Docker and all containers. This action cannot be undone.
+
+# SSH - Remove Dure Dialog
+ssh-remove-dure-title = Remove Dure
+ssh-remove-dure-question = Remove Dure from host: { $host }
+ssh-remove-dure-delete-data = Delete data directories (/srv/dure-mycart and /srv/data)
+ssh-remove-dure-warning = Warning: Deleting data cannot be undone!
+
+# Mycart - Crontab Dialog
+mycart-crontab-title = Manage Crontab Jobs
+mycart-crontab-site = Site:
+mycart-crontab-error = Error: { $error }
+mycart-crontab-loading = Loading crontab jobs...
+mycart-crontab-empty = No crontab jobs found.
+
+# Mycart - Operation States
+mycart-checking-mycart = Checking DureMycart
 ssh-error-wasm-not-supported = SSH management not available on WASM
 ssh-error-wasm = SSH management not available on WASM
 ssh-error-unknown = Unknown error
@@ -917,14 +1035,14 @@ dns-status-settings-check = Settings Check
 dns-status-https-check = HTTPS Check
 dns-status-not-bound = Not bound
 dns-status-not-checked = Not checked
-dns-status-using-cloudflare = ✓ Using Cloudflare - { $nameservers }
-dns-status-not-using-cloudflare = ✗ Not using Cloudflare
-dns-status-all-records-configured = ✓ All records configured
-dns-status-missing-records = ✗ { $count } missing records - { $list }
-dns-status-resolves-to-vm = ✓ Resolves to { $ip } (VM IP)
-dns-status-resolves-correctly = ✓ Resolves correctly
-dns-status-resolves-mismatch = ✗ Resolves to { $resolved } (expected { $expected })
-dns-status-not-resolve-to-vm = ✗ Does not resolve to VM
+dns-status-using-cloudflare = Using Cloudflare - { $nameservers }
+dns-status-not-using-cloudflare = Not using Cloudflare
+dns-status-all-records-configured = All records configured
+dns-status-missing-records = { $count } missing records - { $list }
+dns-status-resolves-to-vm = Resolves to { $ip } (VM IP)
+dns-status-resolves-correctly = Resolves correctly
+dns-status-resolves-mismatch = Resolves to { $resolved } (expected { $expected })
+dns-status-not-resolve-to-vm = Does not resolve to VM
 dns-logs-heading = DNS Operation Logs
 
 ## DNS Operations Column - Refresh Button

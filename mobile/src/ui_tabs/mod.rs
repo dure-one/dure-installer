@@ -38,7 +38,7 @@ impl Tab {
             Tab::Platform => "Platform",
             Tab::Ssh => "SSH",
             Tab::Dns => "DNS",
-            Tab::Mycart => "Mycart",
+            Tab::Mycart => "Dure-Mycart",
         }
     }
 

@@ -12,7 +12,7 @@ pub mod runner;
 #[cfg(feature = "gui")]
 pub mod vm;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "gui"))]
 mod tests;
 
 pub use list::execute_platform_list;
@@ -291,8 +291,8 @@ pub async fn execute_platform_addvm(
         instance_id: vm_detail.id,
         zone: zone.clone(),
         gcp_region: zone
-            .rsplitn(2, '-')
-            .nth(1)
+            .rsplit_once('-')
+            .map(|x| x.0)
             .map(|s| s.to_string())
             .unwrap_or_else(|| zone.clone()),
         gcp_project_id: project_id,
@@ -390,8 +390,8 @@ pub async fn execute_platform_bindvm(
         instance_id: inst.id,
         zone: zone.clone(),
         gcp_region: zone
-            .rsplitn(2, '-')
-            .nth(1)
+            .rsplit_once('-')
+            .map(|x| x.0)
             .map(|s| s.to_string())
             .unwrap_or_else(|| zone.clone()),
         gcp_project_id: project_id,
@@ -432,8 +432,8 @@ pub async fn execute_platform_listvm(profile: &ProfileContext, name: String) -> 
     println!("VMs for platform '{}':", name);
     println!();
     println!(
-        "{:<25} {:<12} {:<18} {:<18} {}",
-        "Name", "Status", "Machine Type", "Zone", "External IP"
+        "{:<25} {:<12} {:<18} {:<18} External IP",
+        "Name", "Status", "Machine Type", "Zone"
     );
     println!("{:-<90}", "");
 
@@ -484,8 +484,8 @@ pub async fn execute_platform_listfw(profile: &ProfileContext, name: String) -> 
     println!("Firewall rules for '{}' (project: {}):", name, project_id);
     println!();
     println!(
-        "{:<35} {:<10} {:<10} {}",
-        "Name", "Direction", "Priority", "Allowed"
+        "{:<35} {:<10} {:<10} Allowed",
+        "Name", "Direction", "Priority"
     );
     println!("{:-<80}", "");
 

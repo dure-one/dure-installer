@@ -3,11 +3,10 @@
 use crate::storage::models::opslog::{NewOperationLog, OperationStatus};
 use crate::ui_dlg::mycart::AddMycartDialog;
 use crate::ui_dlg::mycart_crontab::{CrontabAction, CrontabDialog};
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_error, dure_info};
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{data_table, dialog, MaterialButton};
-use std::cell::Cell;
+use egui_material3::{data_table, MaterialButton};
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::calc::{mycart, profile::ProfileContext};
@@ -21,8 +20,9 @@ const BUTTON_VERTICAL_SPACING: f32 = 4.0;
 const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum OperationState {
+    #[default]
     Idle,
     InProgress {
         operation: String,
@@ -37,12 +37,6 @@ pub enum OperationState {
         error: String,
         failed_at: i64,
     },
-}
-
-impl Default for OperationState {
-    fn default() -> Self {
-        Self::Idle
-    }
 }
 
 /// Mycart row for data table
@@ -252,7 +246,7 @@ fn render_drawer_for_row(
         ui.data_mut(|d| d.get_persisted(drawer_id).unwrap_or(DrawerTab::Status));
 
     let mut tab_switch: Option<DrawerTab> = None;
-    let mut drawer_action: Option<mycart_drawer::DrawerAction> = None;
+    let drawer_action: Option<mycart_drawer::DrawerAction> = None;
 
     mycart_drawer::render_drawer(
         ui,
@@ -317,6 +311,7 @@ fn render_drawer_for_row(
 
 /// Mycart tab state
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[derive(Default)]
 pub struct MycartTab {
     #[cfg_attr(feature = "serde", serde(skip))]
     rows: Vec<MycartRow>,
@@ -334,19 +329,10 @@ pub struct MycartTab {
     // Crontab dialog (Phase 3)
     #[cfg_attr(feature = "serde", serde(skip))]
     crontab_dialog: Option<CrontabDialog>,
-}
 
-impl Default for MycartTab {
-    fn default() -> Self {
-        Self {
-            rows: Vec::new(),
-            loaded: false,
-            load_error: None,
-            config_path: None,
-            add_dialog: None,
-            crontab_dialog: None,
-        }
-    }
+    // Set when crontab needs reload but vm was not available (e.g. recursive call)
+    #[cfg_attr(feature = "serde", serde(skip))]
+    crontab_reload_pending: Option<String>,
 }
 
 impl MycartTab {
@@ -361,6 +347,40 @@ impl MycartTab {
         let mut dialog = AddMycartDialog::new();
         dialog.open_for_host(host, platform_id, site_address, admin_email, admin_password);
         self.add_dialog = Some(dialog);
+    }
+
+    /// Store mycart site directly after dure install — no dialog, no login check.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn add_site_for_host(
+        &mut self,
+        config_path: &std::path::Path,
+        host: String,
+        platform_id: Option<String>,
+        site_address: Option<String>,
+        email: Option<String>,
+        password: Option<String>,
+    ) {
+        let site_addr = site_address.unwrap_or_default();
+        if site_addr.is_empty() {
+            return;
+        }
+        let em = email.unwrap_or_default();
+        let pw = password.unwrap_or_default();
+        let pid = platform_id.as_deref();
+        let host_ref = if host.is_empty() {
+            None
+        } else {
+            Some(host.as_str())
+        };
+        match mycart::store_mycart_site(config_path, &site_addr, &em, &pw, pid, host_ref) {
+            Ok(_) => {
+                dure_info!("Mycart site added for host {}: {}", host, site_addr);
+                self.loaded = false;
+            }
+            Err(e) => {
+                dure_error!("Failed to store mycart site for {}: {}", host, e);
+            }
+        }
     }
 
     pub fn ui(
@@ -381,6 +401,13 @@ impl MycartTab {
             }
             for event in events {
                 self.handle_event(event, current_profile, ui);
+            }
+        }
+
+        // Fire deferred crontab reload (vm was None during the action handler)
+        if let Some(site) = self.crontab_reload_pending.take() {
+            if let Some(ref vm) = vm {
+                let _ = vm.list_mycart_crontab(site);
             }
         }
 
@@ -424,13 +451,7 @@ impl MycartTab {
 
         // Data table
         let table_height = ui.available_height() - 20.0;
-        self.render_table(
-            current_profile,
-            ui,
-            table_height,
-            vm.as_deref_mut(),
-            current_profile_kdbx,
-        );
+        self.render_table(current_profile, ui, table_height, vm, current_profile_kdbx);
 
         // Add Mycart dialog
         #[cfg(not(target_arch = "wasm32"))]
@@ -675,7 +696,8 @@ impl MycartTab {
                                 let ssh_display = ssh_host
                                     .as_ref()
                                     .map(|h| {
-                                        let host_part = h.host.split('@').last().unwrap_or(&h.host);
+                                        let host_part =
+                                            h.host.split('@').next_back().unwrap_or(&h.host);
                                         format!("{}:{}", host_part, h.port)
                                     })
                                     .unwrap_or_else(|| "—".to_string());
@@ -889,14 +911,14 @@ impl MycartTab {
 
         // Drawer action: Refresh logs
         if let Some(site_address) =
-            ui.data(|d| d.get_temp::<String>(egui::Id::new("drawer_action_refresh_logs")))
+            ui.data(|d| d.get_temp::<String>(egui::Id::new("mycart_drawer_action_refresh_logs")))
         {
             if let Some(sender) = crate::viewmodel::logs::get_log_sender() {
                 let _ = sender.try_send(crate::viewmodel::logs::LogCommand::GetLogs {
                     host_id: site_address.clone(),
                 });
             }
-            ui.data_mut(|d| d.remove::<String>(egui::Id::new("drawer_action_refresh_logs")));
+            ui.data_mut(|d| d.remove::<String>(egui::Id::new("mycart_drawer_action_refresh_logs")));
         }
     }
 
@@ -969,7 +991,7 @@ impl MycartTab {
 
                         if running.is_some() {
                             row.operation_state = OperationState::Completed {
-                                operation: "Checking DureMycart".to_string(),
+                                operation: tr!("mycart-checking-mycart"),
                                 completed_at: chrono::Utc::now().timestamp(),
                             };
                         }
@@ -1207,18 +1229,37 @@ impl MycartTab {
                         };
                     }
                 }
+                MycartEvent::CrontabLoaded { site_address, jobs } => {
+                    dure_debug!(
+                        project_id = site_address,
+                        "CrontabLoaded: {} jobs",
+                        jobs.len()
+                    );
+                    if let Some(dialog) = &mut self.crontab_dialog {
+                        if dialog.site_address == site_address {
+                            dialog.set_jobs(jobs);
+                        }
+                    }
+                }
                 MycartEvent::Error { operation, error } => {
-                    // The error carries no site: stop progress on every running row.
                     dure_error!("Mycart operation '{}' failed: {}", operation, error);
-                    for row in self.rows.iter_mut() {
-                        if let OperationState::InProgress { operation: op, .. } =
-                            &row.operation_state
-                        {
-                            row.operation_state = OperationState::Failed {
-                                operation: op.clone(),
-                                error: error.clone(),
-                                failed_at: chrono::Utc::now().timestamp(),
-                            };
+                    // Crontab load error: show in dialog
+                    if operation.starts_with("list_crontab:") {
+                        if let Some(dialog) = &mut self.crontab_dialog {
+                            dialog.set_error(error.clone());
+                        }
+                    } else {
+                        // Generic: stop progress on every running row
+                        for row in self.rows.iter_mut() {
+                            if let OperationState::InProgress { operation: op, .. } =
+                                &row.operation_state
+                            {
+                                row.operation_state = OperationState::Failed {
+                                    operation: op.clone(),
+                                    error: error.clone(),
+                                    failed_at: chrono::Utc::now().timestamp(),
+                                };
+                            }
                         }
                     }
                 }
@@ -1231,7 +1272,7 @@ impl MycartTab {
 
     fn handle_action(
         &mut self,
-        current_profile: &Option<ProfileContext>,
+        _current_profile: &Option<ProfileContext>,
         action: MycartAction,
         vm: Option<&mut crate::viewmodel::ViewModel>,
         current_profile_kdbx: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1243,35 +1284,18 @@ impl MycartTab {
                 }
             }
             MycartAction::OpenCrontabDialog(site) => {
-                // Create dialog and trigger load
                 self.crontab_dialog = Some(CrontabDialog::new(site.clone()));
-
-                // Load crontab jobs
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    if let Some(config_path) = &self.config_path {
-                        dure_debug!(project_id = site, "LoadCrontab triggered");
-                        match smol::block_on(mycart::get_site_crontab(config_path, &site)) {
-                            Ok(jobs) => {
-                                dure_debug!(
-                                    project_id = site,
-                                    "LoadCrontab: loaded {} jobs",
-                                    jobs.len()
-                                );
-                                if let Some(dialog) = &mut self.crontab_dialog {
-                                    dialog.set_jobs(jobs);
-                                }
-                            }
-                            Err(e) => {
-                                dure_error!(project_id = site, "LoadCrontab failed: {:?}", e);
-                                if let Some(dialog) = &mut self.crontab_dialog {
-                                    dialog.set_error(format!("Failed to list crontab jobs: {}", e));
-                                }
-                            }
+                dure_debug!(project_id = site, "LoadCrontab triggered");
+                if let Some(ref vm) = vm {
+                    if let Err(e) = vm.list_mycart_crontab(site.clone()) {
+                        dure_error!(project_id = site, "LoadCrontab: send failed: {}", e);
+                        if let Some(dialog) = &mut self.crontab_dialog {
+                            dialog.set_error(format!("Failed to load crontab: {}", e));
                         }
-                    } else {
-                        dure_error!("LoadCrontab: no config_path available");
                     }
+                } else {
+                    // vm not available here (recursive call after action) — retry next frame
+                    self.crontab_reload_pending = Some(site);
                 }
             }
             MycartAction::Refresh(site) => {
@@ -1300,6 +1324,12 @@ impl MycartTab {
                             self.load_error = Some(format!("Failed to delete site: {}", e));
                         } else {
                             dure_info!(project_id = site, "Deleted mycart site");
+                            if let Ok(mut conn) = crate::calc::db::establish_connection_result() {
+                                let _ = crate::storage::models::opslog::create_log(
+                                    &mut conn,
+                                    NewOperationLog::mycart(&site, "delete_site", "config"),
+                                );
+                            }
                             self.loaded = false; // Trigger reload
                         }
                     }
@@ -1390,6 +1420,18 @@ impl MycartTab {
                         )) {
                             Ok(()) => {
                                 dure_info!(project_id = site_address, "ToggleCronjob success");
+                                if let Ok(mut conn) = crate::calc::db::establish_connection_result()
+                                {
+                                    let _ = crate::storage::models::opslog::create_log(
+                                        &mut conn,
+                                        NewOperationLog::mycart(
+                                            &site_address,
+                                            "toggle_cronjob",
+                                            "config",
+                                        )
+                                        .details(format!("job_id={},enabled={}", job_id, enabled)),
+                                    );
+                                }
                                 row.drawer_state.crontab_error = None;
                                 // Job list will be reloaded by OpenCrontabDialog action
                             }
@@ -1421,6 +1463,21 @@ impl MycartTab {
                         )) {
                             Ok(()) => {
                                 dure_info!(project_id = site_address, "SetCronjobInterval success");
+                                if let Ok(mut conn) = crate::calc::db::establish_connection_result()
+                                {
+                                    let _ = crate::storage::models::opslog::create_log(
+                                        &mut conn,
+                                        NewOperationLog::mycart(
+                                            &site_address,
+                                            "set_interval",
+                                            "config",
+                                        )
+                                        .details(format!(
+                                            "job_id={},interval={}",
+                                            job_id, interval
+                                        )),
+                                    );
+                                }
                                 row.drawer_state.crontab_error = None;
                                 // Job list will be reloaded by OpenCrontabDialog action
                             }

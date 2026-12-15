@@ -113,8 +113,8 @@ pub fn list_mycart_sites(profile: &ProfileContext) -> Result<()> {
     }
 
     println!(
-        "{:<30} {:<26} {:<20} {}",
-        "Address", "Email", "Platform", "SSH Host"
+        "{:<30} {:<26} {:<20} SSH Host",
+        "Address", "Email", "Platform"
     );
     println!("{:-<90}", "");
 

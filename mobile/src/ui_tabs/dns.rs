@@ -10,7 +10,8 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::datatable::data_table;
-use egui_material3::{badge, dialog, BadgeColor, BadgeSize, MaterialButton};
+use egui_material3::dialog::DialogType;
+use egui_material3::{badge, BadgeColor, BadgeSize, MaterialButton, MaterialDialog};
 use poll_promise::Promise;
 use std::cell::Cell;
 
@@ -26,8 +27,9 @@ const BUTTON_VERTICAL_SPACING: f32 = 4.0;
 const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback with timestamps
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum OperationState {
+    #[default]
     Idle,
     InProgress {
         operation: String,
@@ -77,12 +79,6 @@ impl OperationState {
 
     pub fn reset(&mut self) {
         *self = Self::Idle;
-    }
-}
-
-impl Default for OperationState {
-    fn default() -> Self {
-        Self::Idle
     }
 }
 
@@ -505,14 +501,16 @@ impl DnsTab {
 
             // Drawer action: Refresh logs
             if let Some(domain) =
-                ui.data(|d| d.get_temp::<String>(egui::Id::new("drawer_action_refresh_logs")))
+                ui.data(|d| d.get_temp::<String>(egui::Id::new("dns_drawer_action_refresh_logs")))
             {
                 if let Some(sender) = crate::viewmodel::logs::get_log_sender() {
                     let _ = sender.try_send(crate::viewmodel::logs::LogCommand::GetLogs {
                         host_id: domain.clone(),
                     });
                 }
-                ui.data_mut(|d| d.remove::<String>(egui::Id::new("drawer_action_refresh_logs")));
+                ui.data_mut(|d| {
+                    d.remove::<String>(egui::Id::new("dns_drawer_action_refresh_logs"))
+                });
             }
 
             // Dialogs
@@ -640,7 +638,6 @@ impl DnsTab {
                     })
                     .cell_widget(move |ui| {
                         // Operations column: buttons
-                        use egui_material3::linear_progress;
 
                         ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
                         ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
@@ -662,8 +659,8 @@ impl DnsTab {
 
                                     ui.horizontal(|ui| {
                                         // Re-Auth button (shown when OAuth refresh fails)
-                                        if row_for_ops.oauth_refresh_failed {
-                                            if ui
+                                        if row_for_ops.oauth_refresh_failed
+                                            && ui
                                                 .add(
                                                     MaterialButton::filled(tr!(
                                                         "platform-button-reauth"
@@ -674,14 +671,13 @@ impl DnsTab {
                                                     "platform-button-reauth-tooltip"
                                                 ))
                                                 .clicked()
-                                            {
-                                                ui.data_mut(|d| {
-                                                    d.insert_temp(
-                                                        egui::Id::new("dns_action_reauth"),
-                                                        domain.clone(),
-                                                    )
-                                                });
-                                            }
+                                        {
+                                            ui.data_mut(|d| {
+                                                d.insert_temp(
+                                                    egui::Id::new("dns_action_reauth"),
+                                                    domain.clone(),
+                                                )
+                                            });
                                         }
 
                                         // Other operations (disabled when OAuth fails)
@@ -799,46 +795,22 @@ impl DnsTab {
                                         );
                                     });
 
-                                    // Overlay progress on foreground layer
                                     if operation_in_progress {
-                                        let current_area_id = ui.layer_id().id;
-                                        let foreground_layer = egui::LayerId::new(
-                                            egui::Order::Foreground,
-                                            current_area_id,
+                                        let label = if let OperationState::InProgress {
+                                            operation,
+                                            ..
+                                        } = &row_for_ops.operation_state
+                                        {
+                                            operation.as_str()
+                                        } else {
+                                            ""
+                                        };
+                                        crate::ui_components::progress_overlay::operation_overlay(
+                                            ui,
+                                            overlay_pos,
+                                            column_width,
+                                            label,
                                         );
-
-                                        ui.with_layer_id(foreground_layer, |ui| {
-                                            use egui_material3::theme::get_global_color;
-                                            let progress_rect = egui::Rect::from_min_size(
-                                                overlay_pos,
-                                                egui::vec2(column_width, 30.0),
-                                            );
-                                            let overlay_color =
-                                                get_global_color("surfaceContainer");
-                                            ui.painter().rect_filled(
-                                                progress_rect,
-                                                egui::Rounding::same(4),
-                                                overlay_color,
-                                            );
-
-                                            ui.allocate_ui_at_rect(progress_rect, |ui| {
-                                                ui.add_space(2.0);
-                                                if let OperationState::InProgress {
-                                                    operation,
-                                                    ..
-                                                } = &row_for_ops.operation_state
-                                                {
-                                                    ui.label(operation);
-                                                }
-                                                ui.add(
-                                                    linear_progress()
-                                                        .indeterminate(true)
-                                                        .width(column_width - 20.0)
-                                                        .height(4.0)
-                                                        .four_color_enabled(true),
-                                                );
-                                            });
-                                        });
                                     }
                                 }); // Close ui.vertical
                             },
@@ -988,7 +960,7 @@ impl DnsTab {
     fn start_dns_oauth(&mut self, domain: &str) {
         dure_info!(project_id = domain, "Starting DNS OAuth");
 
-        let domain = domain.to_string();
+        let _domain = domain.to_string();
         self.dns_operation_log.push(tr!("dns-oauth-starting"));
 
         let promise = Promise::spawn_thread("dns_oauth", move || {
@@ -1286,7 +1258,7 @@ impl DnsTab {
                     // Attempt token refresh if refresh_token available
                     if let Some(ref refresh_tok) = refresh_token {
                         match refresh_oauth_token_standalone(&domain, refresh_tok, &config_path) {
-                            Ok((new_access, new_expiry, _new_refresh)) => {
+                            Ok((new_access, _new_expiry, _new_refresh)) => {
                                 dure_info!(" Token auto-refreshed, retrying DNS check");
                                 // Update access_token for this check
                                 access_token = Some(new_access);
@@ -1302,7 +1274,7 @@ impl DnsTab {
                                         error: Some(format!("Token refresh failed: {} - please re-authenticate via wizard", e)),
                                         fetched_records: Vec::new(),
                                     },
-                                    vec![format!(" OAuth token expired and refresh failed - please re-add domain via DNS wizard")]
+                                    vec![" OAuth token expired and refresh failed - please re-add domain via DNS wizard".to_string()]
                                 ));
                             }
                         }
@@ -1319,7 +1291,7 @@ impl DnsTab {
                                 error: Some(format!("OAuth token expired {} seconds ago - no refresh token available", expired_ago)),
                                 fetched_records: Vec::new(),
                             },
-                            vec![format!(" OAuth token expired - please re-add domain via DNS wizard to enable auto-refresh")]
+                            vec![" OAuth token expired - please re-add domain via DNS wizard to enable auto-refresh".to_string()]
                         ));
                     }
                 }
@@ -1600,24 +1572,68 @@ impl DnsTab {
         let mut wizard_should_close = false;
         if self.show_add_dns_wizard {
             if let Some(wizard) = &mut self.dns_wizard {
-                let mut open = true;
                 let ctx = ui.ctx().clone();
 
-                let window_width = ctx.viewport_rect().width();
-                let window_height = ctx.viewport_rect().height();
+                let is_first = wizard.is_first_step();
+                let is_last = wizard.is_last_step();
+                let can_next = wizard.can_go_next();
 
-                dialog("add_dns_wizard_dialog", &tr!("dns-button-add"), &mut open)
-                    .min_width(350.0)
-                    .max_width(window_width - 40.0)
-                    .min_height(window_height * 0.8)
-                    .max_height(window_height * 0.8)
-                    .scrollable(true)
-                    .content(|ui, _open| {
-                        wizard.ui(ui, profile);
-                    })
-                    .show(&ctx);
+                let close_clicked = Cell::new(false);
+                let back_clicked = Cell::new(false);
+                let next_clicked = Cell::new(false);
+                let finish_clicked = Cell::new(false);
 
-                if !open || wizard.should_close {
+                let mut open = true;
+                let mut mat_dialog = MaterialDialog::new(
+                    egui::Id::new("add_dns_wizard_dialog"),
+                    tr!("dns-button-add"),
+                    &mut open,
+                )
+                .dialog_type(DialogType::Form)
+                .content(|ui, _open| {
+                    wizard.ui(ui, profile);
+                });
+
+                if is_first {
+                    mat_dialog = mat_dialog.text_action(&tr!("close"), || close_clicked.set(true));
+                } else {
+                    mat_dialog = mat_dialog.text_action("Back", || back_clicked.set(true));
+                }
+
+                if is_last {
+                    if can_next {
+                        mat_dialog = mat_dialog
+                            .filled_action(&tr!("dns-wizard-button-add"), || {
+                                finish_clicked.set(true)
+                            });
+                    } else {
+                        mat_dialog =
+                            mat_dialog.filled_tonal_action(&tr!("dns-wizard-button-add"), || {});
+                    }
+                } else if can_next {
+                    mat_dialog = mat_dialog
+                        .filled_action(&tr!("dns-wizard-button-next"), || next_clicked.set(true));
+                } else {
+                    mat_dialog =
+                        mat_dialog.filled_tonal_action(&tr!("dns-wizard-button-next"), || {});
+                }
+
+                mat_dialog.show(&ctx);
+
+                // MaterialDialog closes itself (open=false) on any button click.
+                // Don't treat that as a user dismiss when Back/Next was clicked.
+                let nav_clicked = back_clicked.get() || next_clicked.get();
+                if close_clicked.get() || (!open && !nav_clicked) || wizard.should_close {
+                    wizard_should_close = true;
+                }
+                if back_clicked.get() {
+                    wizard.go_back();
+                }
+                if next_clicked.get() {
+                    wizard.go_next();
+                }
+                if finish_clicked.get() {
+                    wizard.finish();
                     wizard_should_close = true;
                 }
             }
@@ -1877,7 +1893,7 @@ impl DnsTab {
                                         )
                                         .map(|log_id| {
                                             crate::storage::models::opslog::set_error_message(
-                                                &mut conn, log_id, &e,
+                                                &mut conn, log_id, e,
                                             )
                                         });
                                 }
@@ -2015,7 +2031,12 @@ impl DnsTab {
                     let platform_name = format!("Platform {} ({})", idx, project_id);
 
                     // Extract zone name from URL if needed (e.g., "zones/us-west1-a" -> "us-west1-a")
-                    let zone = vm.zone.split('/').last().unwrap_or(&vm.zone).to_string();
+                    let zone = vm
+                        .zone
+                        .split('/')
+                        .next_back()
+                        .unwrap_or(&vm.zone)
+                        .to_string();
 
                     platforms.push(crate::ui_dlg::dns_wizard::PlatformVmInfo {
                         project_id,
@@ -2049,7 +2070,7 @@ impl DnsTab {
         let mut config = AppConfig::load(&config_file.to_path_buf()).unwrap_or_default();
 
         // Check if domain already exists
-        if config.dns_domains.iter().any(|d| &d.domain == domain) {
+        if config.dns_domains.iter().any(|d| d.domain == domain) {
             dure_warn!("Domain {} already in config, skipping", domain);
             return;
         }
@@ -2095,7 +2116,7 @@ impl DnsTab {
         let mut config = AppConfig::load(&profile.config_file).unwrap_or_default();
 
         let original_count = config.dns_domains.len();
-        config.dns_domains.retain(|d| &d.domain != domain);
+        config.dns_domains.retain(|d| d.domain != domain);
 
         if config.dns_domains.len() < original_count {
             if let Err(e) = config.save(&profile.config_file) {
@@ -2245,7 +2266,7 @@ impl DnsTab {
         };
 
         // Update config with check results
-        if let Some(dns_config) = config.dns_domains.iter_mut().find(|d| &d.domain == domain) {
+        if let Some(dns_config) = config.dns_domains.iter_mut().find(|d| d.domain == domain) {
             dns_config.last_ns_check = row.last_ns_check.clone();
             dns_config.last_settings_check = row.last_settings_check.clone();
             dns_config.last_https_check = row.last_https_check.clone();
@@ -2274,7 +2295,7 @@ impl DnsTab {
             row.operation_state = OperationState::start("Rotating OAuth secret");
 
             // Get current access token and account ID
-            let token = match &row.oauth_access_token {
+            let _token = match &row.oauth_access_token {
                 Some(t) => t.clone(),
                 None => {
                     row.operation_state =
@@ -2284,7 +2305,7 @@ impl DnsTab {
                 }
             };
 
-            let account_id = match &row.account_id {
+            let _account_id = match &row.account_id {
                 Some(id) => id.clone(),
                 None => {
                     row.operation_state = row.operation_state.clone().fail("No account ID");
@@ -2294,10 +2315,10 @@ impl DnsTab {
             };
 
             let domain = domain.to_string();
-            let config_path = profile.config_file.clone();
+            let _config_path = profile.config_file.clone();
 
             // Get client ID from environment (same as used in OAuth flow)
-            let client_id = std::env::var("CLOUDFLARE_OAUTH_CLIENT_ID")
+            let _client_id = std::env::var("CLOUDFLARE_OAUTH_CLIENT_ID")
                 .unwrap_or_else(|_| "47d31be581def48e92dbce05745335c3".to_string());
 
             // Note: For PKCE OAuth (no client secret), rotation may not apply

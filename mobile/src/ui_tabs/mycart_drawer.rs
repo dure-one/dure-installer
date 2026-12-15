@@ -4,7 +4,7 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{tabs_primary, tabs_secondary};
 
-use crate::api::mycart::{CrontabJob, MycartStats, SellerInfo};
+use crate::api::mycart::{MycartStats, SellerInfo};
 use crate::ui_components::drawer::{
     drawer_tab_salt, log_view_key, show_log_body, show_text_body, LogRequest, StatusLine,
 };
@@ -129,7 +129,7 @@ fn render_logs_tab(ui: &mut egui::Ui, logs: &Vec<String>, loading: bool, site: &
         ui.data_mut(|d| {
             d.insert_temp(refresh_id, now);
             d.insert_temp(
-                egui::Id::new("drawer_action_refresh_logs"),
+                egui::Id::new("mycart_drawer_action_refresh_logs"),
                 site.to_string(),
             );
         });
@@ -141,7 +141,7 @@ fn render_logs_tab(ui: &mut egui::Ui, logs: &Vec<String>, loading: bool, site: &
         return;
     }
 
-    crate::ui_components::drawer::LogsRenderer::new("Installer Logs")
+    crate::ui_components::drawer::LogsRenderer::new("Dure-Mycart Logs")
         .key(site.to_string())
         .max_height(500.0)
         .show(ui, logs, egui::Id::new("mycart_drawer_logs_unused"));
@@ -177,9 +177,9 @@ fn render_status_tab(
     ui.add_space(8.0);
 
     if let Some(stats) = stats {
-        StatusLine::new("Orders", &stats.orders_count.to_string()).show(ui);
-        StatusLine::new("Products", &stats.products_count.to_string()).show(ui);
-        StatusLine::new("Messages", &stats.messages_count.to_string()).show(ui);
+        StatusLine::new("Orders", stats.orders_count.to_string()).show(ui);
+        StatusLine::new("Products", stats.products_count.to_string()).show(ui);
+        StatusLine::new("Messages", stats.messages_count.to_string()).show(ui);
     } else {
         StatusLine::new("Stats", "Not loaded").warning().show(ui);
     }

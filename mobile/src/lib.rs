@@ -64,7 +64,7 @@ pub mod install;
 #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
 pub mod install_stt;
 #[cfg(all(
-    feature = "tray-icon",
+    feature = "gui",
     not(any(target_os = "android", target_arch = "wasm32")),
     not(target_os = "openbsd")
 ))]
@@ -475,8 +475,6 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn test_settings_save_and_load() {
-        use std::io::Write;
-
         // Create a temporary file
         let temp_dir = std::env::temp_dir();
         let test_file = temp_dir.join("test_settings.yml");
@@ -501,7 +499,7 @@ mod tests {
         let loaded = Settings::load(&test_file).expect("Failed to load settings");
 
         // Verify all fields match
-        assert_eq!(loaded.show_logs, true);
+        assert!(loaded.show_logs);
         assert_eq!(loaded.log_level, "Debug");
         assert_eq!(loaded.theme_mode, "Dark");
         assert_eq!(loaded.display_size, "Mobile");
@@ -509,7 +507,7 @@ mod tests {
         assert_eq!(loaded.font_path, "/test/font.ttf");
         assert_eq!(loaded.override_text_style, "Heading");
         assert_eq!(loaded.theme_name, "custom");
-        assert_eq!(loaded.autoupdate, true);
+        assert!(loaded.autoupdate);
 
         // Cleanup
         let _ = std::fs::remove_file(&test_file);
@@ -524,7 +522,7 @@ mod tests {
         // Should return default settings when file doesn't exist
         let settings = Settings::load_or_default(&nonexistent_file);
 
-        assert_eq!(settings.show_logs, false);
+        assert!(!settings.show_logs);
         assert_eq!(settings.log_level, "Error");
         assert_eq!(settings.theme_mode, "Auto");
     }
@@ -532,8 +530,6 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn test_settings_load_or_default_with_existing_file() {
-        use std::io::Write;
-
         let temp_dir = std::env::temp_dir();
         let test_file = temp_dir.join("test_settings_existing.yml");
 
@@ -554,7 +550,7 @@ autoupdate: false
         // Load settings
         let settings = Settings::load_or_default(&test_file);
 
-        assert_eq!(settings.show_logs, true);
+        assert!(settings.show_logs);
         assert_eq!(settings.log_level, "Info");
         assert_eq!(settings.theme_mode, "Light");
 

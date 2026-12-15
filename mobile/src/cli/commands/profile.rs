@@ -1,7 +1,7 @@
 //! Profile management CLI commands
 
 use crate::calc::profile::{ProfileContext, ProfileManager};
-use anyhow::{Context, Result};
+use anyhow::Result;
 
 /// List all available profiles
 pub fn list_profiles() -> Result<Vec<String>> {
@@ -38,7 +38,7 @@ pub fn execute_profile_list() -> Result<()> {
 
     let active = ProfileManager::get_active_profile().unwrap_or(None);
 
-    println!("{:<24} {:<10} {}", "Name", "Status", "Config Dir");
+    println!("{:<24} {:<10} Config Dir", "Name", "Status");
     println!("{:-<70}", "");
 
     for name in &profiles {
@@ -131,8 +131,8 @@ mod tests {
 
         let profiles = list_profiles().unwrap();
         assert_eq!(profiles.len(), 2);
-        assert!(profiles.contains(&"test1".to_string()));
-        assert!(profiles.contains(&"test2".to_string()));
+        assert!(profiles.iter().any(|i| i == "test1"));
+        assert!(profiles.iter().any(|i| i == "test2"));
     }
 
     #[test]

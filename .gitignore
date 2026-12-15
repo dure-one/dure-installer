@@ -147,3 +147,4 @@ _site/
 .bundle/
 Gemfile.lock
 mobile/test-*.db-*
+tests/ssh_integration/authorized_keys

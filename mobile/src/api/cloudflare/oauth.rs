@@ -29,7 +29,7 @@ use std::net::{TcpListener, TcpStream};
 ///   CLOUDFLARE_OAUTH_CLIENT_ID=54d11594-84e4-41aa-b438-e81b8fa78ee7
 ///   CLOUDFLARE_OAUTH_REDIRECT_URI=http://localhost:8976/oauth/callback
 ///
-/// Fallback defaults to wrangler's public client if not set
+// Fallback defaults to wrangler's public client if not set
 
 /// Get OAuth client ID from compile-time env var
 fn get_oauth_client_id() -> &'static str {
@@ -1028,9 +1028,6 @@ mod tests {
 
     #[test]
     fn test_handle_oauth_error_access_denied() {
-        use std::io::Cursor;
-        use std::net::TcpStream;
-
         // Simulate OAuth error response when user denies authorization
         let _request = b"GET /cf_callback?error=access_denied&error_description=User%20denied%20access&state=test123 HTTP/1.1\r\n\r\n";
 
@@ -1131,8 +1128,8 @@ mod tests {
 
         assert!(result.is_ok());
         let clients = result.unwrap();
-        // Should return Vec<OAuthClient>, even if empty
-        assert!(clients.len() >= 0);
+        // Verify call succeeded (Vec may be empty)
+        let _ = clients;
     }
 
     #[test]

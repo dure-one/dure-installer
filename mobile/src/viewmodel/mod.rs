@@ -15,7 +15,7 @@ mod tests;
 pub use common::*;
 
 use crate::calc::profile::ProfileContext;
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_debug, dure_error, dure_info};
 use smol::channel::{Receiver, Sender};
 use std::collections::{HashMap, VecDeque};
 
@@ -398,6 +398,7 @@ impl ViewModel {
         vm_name: String,
         zone: String,
         machine_type: String,
+        source_image: Option<String>,
     ) -> anyhow::Result<()> {
         self.platform_tx
             .send_blocking(platform::PlatformCommand::CreateVM {
@@ -405,6 +406,7 @@ impl ViewModel {
                 vm_name,
                 zone,
                 machine_type,
+                source_image,
             })
             .map_err(|e| anyhow::anyhow!("Send failed: {}", e))
     }
@@ -1020,17 +1022,6 @@ impl ViewModel {
         let _ = self
             .ssh_tx
             .send_blocking(ssh::SshCommand::ListDockerContainers { host_name: host });
-    }
-
-    // Legacy compatibility stubs for old UI code (will be removed in Tasks 5-7)
-    #[deprecated(note = "Use install_dure_wss with full parameters")]
-    pub fn install_dure_wss_legacy(&self, _host: String) -> anyhow::Result<()> {
-        Ok(())
-    }
-
-    #[deprecated(note = "Use start_dure_wss/stop_dure_wss methods instead")]
-    pub fn get_dure_wss_status(&self, _host: String) -> anyhow::Result<()> {
-        Ok(())
     }
 
     // SSH Operation Commands

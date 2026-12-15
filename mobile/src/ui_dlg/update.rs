@@ -1,7 +1,7 @@
 pub use super::update_stt::*;
 use eframe::egui;
 use egui_i18n::tr;
-use egui_material3::{dialog, MaterialButton};
+use egui_material3::dialog;
 
 impl DlgUpdate {
     pub fn new() -> Self {

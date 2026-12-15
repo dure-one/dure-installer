@@ -16,7 +16,6 @@ use crate::viewmodel::ViewModel;
 
 // Desktop-only imports
 use eframe::egui;
-use eframe::egui::Color32;
 use egui::pos2;
 use egui_i18n::tr;
 // Theme loading is done in main.rs, not here
@@ -586,7 +585,7 @@ impl DureApp {
 
                     // Add "Delete Profile 'name'" button (only when a profile is selected)
                     if let Some(ref profile) = self.current_profile {
-                        let delete_text = format!("{}", tr!("delete-profile"));
+                        let delete_text = tr!("delete-profile").to_string();
                         if ui
                             .add(egui_material3::MaterialButton::outlined(delete_text).small())
                             .clicked()
@@ -698,6 +697,8 @@ impl DureApp {
             Tab::Dns => {
                 if let Some(profile) = &self.current_profile {
                     self.tab_dns.ui(ui, profile, self.viewmodel.as_mut())
+                } else {
+                    ui.label(tr!("no-profile-selected"));
                 }
             }
             Tab::Mycart => self.tab_mycart.ui(
@@ -708,18 +709,21 @@ impl DureApp {
             ),
         }
 
-        // Wire cross-tab: DureInstall success → switch to Mycart tab and open pre-filled Add dialog
+        // Wire cross-tab: DureInstall success → store mycart entry directly (no dialog)
         if let Some((host, platform_id, site_address, admin_email, admin_password)) =
             self.tab_ssh.take_mycart_pending()
         {
-            self.tab_mycart.open_add_for_host(
-                host,
-                platform_id,
-                site_address,
-                admin_email,
-                admin_password,
-            );
-            self.scrolling_selected = 3; // Tab::Mycart
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(ref profile) = self.current_profile {
+                self.tab_mycart.add_site_for_host(
+                    &profile.config_file,
+                    host,
+                    platform_id,
+                    site_address,
+                    admin_email,
+                    admin_password,
+                );
+            }
         }
     }
 
@@ -795,7 +799,7 @@ impl DureApp {
 
 /// Open a directory in the file manager (Desktop only)
 #[cfg(not(target_arch = "wasm32"))]
-fn open_directory(path: &std::path::Path) -> Result<(), String> {
+fn open_directory(_path: &std::path::Path) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
         std::process::Command::new("xdg-open")

@@ -25,7 +25,7 @@
 //! - KPKey: `~/.config/dure/id_ed25519`
 //! - KPPubKey: `~/.config/dure/id_ed25519.pub`
 
-use crate::{dure_debug, dure_error, dure_info};
+use crate::{dure_error, dure_info};
 use anyhow::{Context, Result};
 use keepass::{
     db::{Entry, Group, Value},
@@ -469,9 +469,9 @@ fn get_config_dir() -> Result<PathBuf> {
 ///
 /// Keys live in the profile directory only; falling back to the legacy global
 /// `~/.config/dure_installer/{key.kdbx,id_ed25519}` would silently re-create them.
-pub fn require_profile_keyring<'a>(
-    handle: Option<&'a Arc<DatabaseHandle>>,
-) -> Result<&'a Arc<DatabaseHandle>> {
+pub fn require_profile_keyring(
+    handle: Option<&Arc<DatabaseHandle>>,
+) -> Result<&Arc<DatabaseHandle>> {
     handle.ok_or_else(|| anyhow::anyhow!("No profile keyring is open; open a profile first"))
 }
 
@@ -1098,15 +1098,11 @@ mod tests {
         let test_kdbx = temp_dir.join("test_keyring.kdbx");
         let test_kpkey = temp_dir.join("test_keyring.key");
 
-        // Generate test KPKey
-        use go_webauthn::*;
-        use pollster::block_on;
-
-        let gen_req = Ed25519GenerateKeyRequest {};
-        let gen_resp = block_on(crypto_ed25519_generate_key(&gen_req));
-        assert!(gen_resp.success);
-
-        std::fs::write(&test_kpkey, &gen_resp.private_key).unwrap();
+        // Generate test KPKey (32 random bytes as Ed25519 seed)
+        use rand::RngCore;
+        let mut key_bytes = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut key_bytes);
+        std::fs::write(&test_kpkey, key_bytes).unwrap();
 
         // Create empty database
         let mut db = Database::new(Default::default());
@@ -1164,7 +1160,7 @@ mod tests {
         let kpkey_path = tmp.path().join("test.kpkey");
 
         // Create test keyfile (32 random bytes)
-        std::fs::write(&kpkey_path, &[0u8; 32]).unwrap();
+        std::fs::write(&kpkey_path, [0u8; 32]).unwrap();
 
         // Create initial database with keyfile + password
         let mut db = Database::new(Default::default());
@@ -1196,7 +1192,7 @@ mod tests {
         let kpkey_path = tmp.path().join("test.kpkey");
 
         // Setup: Create database with one entry
-        std::fs::write(&kpkey_path, &[0u8; 32]).unwrap();
+        std::fs::write(&kpkey_path, [0u8; 32]).unwrap();
         let mut db = Database::new(Default::default());
 
         // Add Dure Keys group with entry
@@ -1242,7 +1238,7 @@ mod tests {
         let kpkey_path = tmp.path().join("test.kpkey");
 
         // Setup: Empty database
-        std::fs::write(&kpkey_path, &[0u8; 32]).unwrap();
+        std::fs::write(&kpkey_path, [0u8; 32]).unwrap();
         let db = Database::new(Default::default());
         let mut kpkey_cursor = std::io::Cursor::new(&[0u8; 32]);
         let key = DatabaseKey::new()

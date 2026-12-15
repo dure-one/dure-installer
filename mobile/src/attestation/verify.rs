@@ -2,7 +2,7 @@
 
 use super::download::{compute_file_hash, download_attestations};
 use super::types::{AttestationPayload, AttestationResult, VerificationError};
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_info, dure_warn};
 use std::path::Path;
 
 /// Verify a binary against its GitHub attestations

@@ -6,7 +6,6 @@ use crate::cli::commands::platform::runner::PlatformCliRunner;
 use crate::config::{AppConfig, CloudPlatformConfig};
 use crate::viewmodel::platform::{PlatformCommand, PlatformEvent};
 use anyhow::{anyhow, Result};
-use std::path::PathBuf;
 
 /// Select VM from platform (auto-select if one, error if none)
 pub fn select_vm(
@@ -62,6 +61,7 @@ pub async fn execute_addvm_inner(
             vm_name: vm_name.clone(),
             zone: zone.clone(),
             machine_type: machine_type.clone(),
+            source_image: None,
         })
         .await?;
 
@@ -133,6 +133,7 @@ pub fn execute_addvm_command(
                 vm_name: vm_name.clone(),
                 zone: zone.clone(),
                 machine_type: machine_type.clone(),
+                source_image: None,
             })
             .await?;
 

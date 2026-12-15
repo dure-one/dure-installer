@@ -105,8 +105,9 @@ impl PlatformActor {
                 vm_name,
                 zone,
                 machine_type,
+                source_image,
             } => {
-                self.create_vm(platform_name, vm_name, zone, machine_type)
+                self.create_vm(platform_name, vm_name, zone, machine_type, source_image)
                     .await
             }
             PlatformCommand::DeleteVM {
@@ -396,11 +397,20 @@ impl PlatformActor {
         let config_path = Self::get_config_path()?;
         let config = AppConfig::load_or_default(&config_path);
 
-        dure_info!(" Looking for platform with project_id: {}", platform_name);
-        dure_info!(" Found {} platforms in config", config.platforms.len());
+        dure_info!(
+            depth = 2,
+            "Looking for platform with project_id: {}",
+            platform_name
+        );
+        dure_info!(
+            depth = 2,
+            "Found {} platforms in config",
+            config.platforms.len()
+        );
         for (idx, p) in config.platforms.iter().enumerate() {
             dure_info!(
-                " Platform {}: type={}, project_id={:?}",
+                depth = 2,
+                "Platform {}: type={}, project_id={:?}",
                 idx,
                 p.platform_type,
                 p.gcp_selected_project_id
@@ -507,10 +517,10 @@ impl PlatformActor {
 
         self.send_progress("scan_existing_vms", 0.2, "Loading platform config...")
             .await;
-        self.log_to_tab(
-            &platform_name,
-            crate::viewmodel::logs::LogLevel::Info,
-            "Loading platform configuration...",
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Loading platform configuration..."
         );
 
         // Load platform config from profile-specific path
@@ -535,10 +545,10 @@ impl PlatformActor {
 
         self.send_progress("scan_existing_vms", 0.5, "Scanning VMs from all zones...")
             .await;
-        self.log_to_tab(
-            &platform_name,
-            crate::viewmodel::logs::LogLevel::Info,
-            "Scanning VMs from all zones...",
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Scanning VMs from all zones..."
         );
 
         // List instances from ALL zones in one API call (fast!)
@@ -554,10 +564,10 @@ impl PlatformActor {
 
         self.send_progress("scan_existing_vms", 0.7, "Converting VM data...")
             .await;
-        self.log_to_tab(
-            &platform_name,
-            crate::viewmodel::logs::LogLevel::Info,
-            "Converting VM data...",
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Converting VM data..."
         );
 
         // Convert to VmInstance and save to profile-specific config
@@ -583,18 +593,22 @@ impl PlatformActor {
                     let zone = instance
                         .zone
                         .split('/')
-                        .last()
+                        .next_back()
                         .unwrap_or(&instance.zone)
                         .to_string();
 
                     // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
-                    let region = zone.rsplitn(2, '-').nth(1).unwrap_or(&zone).to_string();
+                    let region = zone
+                        .rsplit_once('-')
+                        .map(|x| x.0)
+                        .unwrap_or(&zone)
+                        .to_string();
 
                     // Extract machine type from full URL
                     let machine_type = instance
                         .machine_type
                         .split('/')
-                        .last()
+                        .next_back()
                         .unwrap_or(&instance.machine_type)
                         .to_string();
 
@@ -622,6 +636,7 @@ impl PlatformActor {
                 app_config.save(&config_path)?;
 
                 dure_info!(
+                    depth = 1,
                     project_id = &platform_name,
                     "Scanned and saved {} VMs to config",
                     vm_count
@@ -657,7 +672,8 @@ impl PlatformActor {
         platform_name: String,
         vm_name: String,
         zone: String,
-        machine_type: String,
+        _machine_type: String,
+        source_image: Option<String>,
     ) -> anyhow::Result<()> {
         // Start create_vm operation (CUD operation, with history)
         let log_id = self
@@ -683,10 +699,12 @@ impl PlatformActor {
 
             self.send_progress("create_vm", 0.3, "Creating VM instance...")
                 .await;
-            self.log_to_tab(
-                &platform_name,
-                crate::viewmodel::logs::LogLevel::Info,
-                format!("Creating VM '{}' in zone '{}'...", vm_name, zone),
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Creating VM '{}' in zone '{}'...",
+                vm_name,
+                zone
             );
 
             let external_ip = runtime::unblock({
@@ -700,16 +718,23 @@ impl PlatformActor {
                         crate::api::gcp::serviceusage::COMPUTE_SERVICE,
                     )?;
 
-                    // Create instance request (debian-11 micro instance)
-                    let instance_req = crate::api::gcp::compute::InstanceRequest::debian_micro(
+                    // Create instance request with selected image (default debian-12)
+                    let mut instance_req = crate::api::gcp::compute::InstanceRequest::debian_micro(
                         vm_name_clone.clone(),
                         zone.clone(),
                     );
+                    if let Some(img) = source_image {
+                        instance_req.disks[0].initialize_params.source_image = img;
+                    }
 
                     let operation = client.create_instance(&project_id, &zone, &instance_req)?;
 
                     // Wait for operation to complete
-                    let op_name = operation.name.split('/').last().unwrap_or(&operation.name);
+                    let op_name = operation
+                        .name
+                        .split('/')
+                        .next_back()
+                        .unwrap_or(&operation.name);
                     client.wait_for_operation(&project_id, &zone, op_name, 120)?;
 
                     // Get instance details to fetch external IP
@@ -727,6 +752,12 @@ impl PlatformActor {
 
         match result {
             Ok(external_ip) => {
+                dure_info!(
+                    depth = 1,
+                    project_id = &platform_name,
+                    "VM '{}' created successfully",
+                    vm_name
+                );
                 self.end_operation_success("create_vm", &platform_name, log_id)
                     .await?;
                 self.send_event(PlatformEvent::VMCreated {
@@ -778,13 +809,13 @@ impl PlatformActor {
             .gcp_oauth_access_token
             .ok_or_else(|| anyhow::anyhow!("Not authenticated with GCP"))?;
 
-        self.log_to_tab(
-            &platform_name,
-            crate::viewmodel::logs::LogLevel::Info,
-            format!(
-                "Deleting VM '{}' in zone '{}' (force={})...",
-                vm_name, zone, force
-            ),
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Deleting VM '{}' in zone '{}' (force={})...",
+            vm_name,
+            zone,
+            force
         );
 
         let result = runtime::unblock({
@@ -797,7 +828,11 @@ impl PlatformActor {
                     client.delete_instance(&project_id_clone, &zone, &vm_name_clone, force)?;
 
                 // Wait for deletion to complete
-                let op_name = operation.name.split('/').last().unwrap_or(&operation.name);
+                let op_name = operation
+                    .name
+                    .split('/')
+                    .next_back()
+                    .unwrap_or(&operation.name);
                 client.wait_for_operation(&project_id_clone, &zone, op_name, 120)?;
 
                 // Release static IP AFTER VM deletion is confirmed complete.
@@ -808,9 +843,20 @@ impl PlatformActor {
                     {
                         // ponytail: log & continue — VM is already gone, IP release is best-effort.
                         // Upgrade path: return a partial-success event if users need explicit UI feedback.
-                        dure_warn!("Failed to release static IP {}: {}", address_name, e);
+                        dure_warn!(
+                            depth = 1,
+                            project_id = &project_id_clone,
+                            "Failed to release static IP {}: {}",
+                            address_name,
+                            e
+                        );
                     } else {
-                        dure_info!("Released static IP address: {}", address_name);
+                        dure_info!(
+                            depth = 1,
+                            project_id = &project_id_clone,
+                            "Released static IP address: {}",
+                            address_name
+                        );
                     }
                 }
                 Ok(())
@@ -873,10 +919,12 @@ impl PlatformActor {
             .gcp_oauth_access_token
             .ok_or_else(|| anyhow::anyhow!("Not authenticated with GCP"))?;
 
-        self.log_to_tab(
-            &platform_name,
-            crate::viewmodel::logs::LogLevel::Info,
-            format!("Restarting VM '{}' in zone '{}'...", vm_name, zone),
+        dure_info!(
+            depth = 1,
+            project_id = &platform_name,
+            "Restarting VM '{}' in zone '{}'...",
+            vm_name,
+            zone
         );
 
         let result = runtime::unblock({
@@ -886,7 +934,11 @@ impl PlatformActor {
                 let operation = client.reset_instance(&project_id, &zone, &vm_name_clone)?;
 
                 // Wait for reset to complete
-                let op_name = operation.name.split('/').last().unwrap_or(&operation.name);
+                let op_name = operation
+                    .name
+                    .split('/')
+                    .next_back()
+                    .unwrap_or(&operation.name);
                 client.wait_for_operation(&project_id, &zone, op_name, 120)?;
                 Ok(())
             }
@@ -895,6 +947,12 @@ impl PlatformActor {
 
         match result {
             Ok(_) => {
+                dure_info!(
+                    depth = 1,
+                    project_id = &platform_name,
+                    "VM {} restarted successfully",
+                    vm_name
+                );
                 // End operation successfully
                 self.end_operation_success("restart_vm", &platform_name, log_id)
                     .await?;
@@ -931,7 +989,11 @@ impl PlatformActor {
             Self::get_valid_access_token_from_config(&platform_name, profile_config_path).await?;
 
         // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
-        let region = zone.rsplitn(2, '-').nth(1).unwrap_or(&zone).to_string();
+        let region = zone
+            .rsplit_once('-')
+            .map(|x| x.0)
+            .unwrap_or(&zone)
+            .to_string();
 
         // Check if IP is static
         let (has_static_ip, ip_address, ip_name) = runtime::unblock({
@@ -1056,8 +1118,9 @@ impl PlatformActor {
             format!("Adding IP {} to firewall whitelist...", allow_ip),
         );
         dure_info!(
+            depth = 1,
             project_id = &project_id,
-            " Starting firewall update for project '{}', IP: {}",
+            "Starting firewall update for project '{}', IP: {}",
             project_id,
             allow_ip
         );
@@ -1080,8 +1143,9 @@ impl PlatformActor {
                 self.end_operation_success("update_firewall", &platform_name, log_id)
                     .await?;
                 dure_info!(
+                    depth = 1,
                     project_id = &project_id,
-                    " Firewall updated successfully for project '{}'",
+                    "Firewall updated successfully for project '{}'",
                     project_id
                 );
                 self.send_event(PlatformEvent::FirewallUpdated {
@@ -1128,7 +1192,7 @@ impl PlatformActor {
     fn extract_network_name(network_url: &Option<String>) -> String {
         network_url
             .as_ref()
-            .and_then(|url| url.split('/').last())
+            .and_then(|url| url.split('/').next_back())
             .unwrap_or("default")
             .to_string()
     }
@@ -1142,7 +1206,7 @@ impl PlatformActor {
             .await;
 
         // Get current IP
-        let current_ip = runtime::unblock(|| crate::api::gcp::get_current_ip()).await?;
+        let current_ip = runtime::unblock(crate::api::gcp::get_current_ip).await?;
 
         self.send_progress("fetch_firewall_rules", 0.5, "Fetching firewall rules...")
             .await;
@@ -1187,7 +1251,7 @@ impl PlatformActor {
                             (proto == "tcp"
                                 && a.ports
                                     .as_ref()
-                                    .map_or(false, |ports| ports.iter().any(|p| p == "22")))
+                                    .is_some_and(|ports| ports.iter().any(|p| p == "22")))
                                 || proto == "all"
                         });
 
@@ -1239,7 +1303,7 @@ impl PlatformActor {
         platform_name: String,
     ) -> anyhow::Result<()> {
         // Get current IP
-        let current_ip = runtime::unblock(|| crate::api::gcp::get_current_ip()).await?;
+        let current_ip = runtime::unblock(crate::api::gcp::get_current_ip).await?;
 
         // Get valid access token from profile config
         let (access_token, _) =
@@ -1293,6 +1357,10 @@ impl PlatformActor {
         rule_name: String,
         add_ip: String,
     ) -> anyhow::Result<()> {
+        let log_id = self
+            .start_operation("edit_firewall_rule", &platform_name, true)
+            .await?;
+
         self.send_progress("update_firewall_rule", 0.5, "Updating firewall rule...")
             .await;
 
@@ -1319,7 +1387,7 @@ impl PlatformActor {
             .ok_or_else(|| anyhow::anyhow!("No GCP project selected"))?;
 
         // Update the specific firewall rule
-        runtime::unblock({
+        let result = runtime::unblock({
             let project_id = project_id.clone();
             let rule_name = rule_name.clone();
             let add_ip = add_ip.clone();
@@ -1365,17 +1433,28 @@ impl PlatformActor {
                 Ok(())
             }
         })
-        .await?;
-
-        self.send_event(PlatformEvent::FirewallRuleUpdated {
-            platform_name,
-            rule_name,
-            operation: "add_ip".to_string(),
-            focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
-        })
         .await;
 
-        Ok(())
+        match result {
+            Ok(_) => {
+                self.end_operation_success("edit_firewall_rule", &platform_name, log_id)
+                    .await?;
+                self.send_event(PlatformEvent::FirewallRuleUpdated {
+                    platform_name,
+                    rule_name,
+                    operation: "add_ip".to_string(),
+                    focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
+                })
+                .await;
+                Ok(())
+            }
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("edit_firewall_rule", &platform_name, log_id, &e)
+                    .await;
+                Err(e)
+            }
+        }
     }
 
     async fn remove_ip_from_firewall(
@@ -1385,6 +1464,10 @@ impl PlatformActor {
         rule_name: String,
         remove_ips: Vec<String>,
     ) -> anyhow::Result<()> {
+        let log_id = self
+            .start_operation("edit_firewall_rule", &platform_name, true)
+            .await?;
+
         self.send_progress("remove_ip_from_firewall", 0.5, "Removing IPs...")
             .await;
 
@@ -1410,7 +1493,7 @@ impl PlatformActor {
             .gcp_selected_project_id
             .ok_or_else(|| anyhow::anyhow!("No GCP project selected"))?;
 
-        runtime::unblock({
+        let result = runtime::unblock({
             let project_id = project_id.clone();
             let rule_name = rule_name.clone();
             move || -> anyhow::Result<()> {
@@ -1451,17 +1534,28 @@ impl PlatformActor {
                 Ok(())
             }
         })
-        .await?;
-
-        self.send_event(PlatformEvent::FirewallRuleUpdated {
-            platform_name,
-            rule_name,
-            operation: "remove_ip".to_string(),
-            focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
-        })
         .await;
 
-        Ok(())
+        match result {
+            Ok(_) => {
+                self.end_operation_success("edit_firewall_rule", &platform_name, log_id)
+                    .await?;
+                self.send_event(PlatformEvent::FirewallRuleUpdated {
+                    platform_name,
+                    rule_name,
+                    operation: "remove_ip".to_string(),
+                    focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
+                })
+                .await;
+                Ok(())
+            }
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("edit_firewall_rule", &platform_name, log_id, &e)
+                    .await;
+                Err(e)
+            }
+        }
     }
 
     async fn flush_firewall_rule(
@@ -1470,6 +1564,10 @@ impl PlatformActor {
         platform_name: String,
         rule_name: String,
     ) -> anyhow::Result<()> {
+        let log_id = self
+            .start_operation("edit_firewall_rule", &platform_name, true)
+            .await?;
+
         self.send_progress("flush_firewall_rule", 0.5, "Flushing firewall rule...")
             .await;
 
@@ -1495,7 +1593,7 @@ impl PlatformActor {
             .gcp_selected_project_id
             .ok_or_else(|| anyhow::anyhow!("No GCP project selected"))?;
 
-        runtime::unblock({
+        let result = runtime::unblock({
             let project_id = project_id.clone();
             let rule_name = rule_name.clone();
             move || -> anyhow::Result<()> {
@@ -1527,17 +1625,28 @@ impl PlatformActor {
                 Ok(())
             }
         })
-        .await?;
-
-        self.send_event(PlatformEvent::FirewallRuleUpdated {
-            platform_name,
-            rule_name,
-            operation: "flush".to_string(),
-            focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
-        })
         .await;
 
-        Ok(())
+        match result {
+            Ok(_) => {
+                self.end_operation_success("edit_firewall_rule", &platform_name, log_id)
+                    .await?;
+                self.send_event(PlatformEvent::FirewallRuleUpdated {
+                    platform_name,
+                    rule_name,
+                    operation: "flush".to_string(),
+                    focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
+                })
+                .await;
+                Ok(())
+            }
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("edit_firewall_rule", &platform_name, log_id, &e)
+                    .await;
+                Err(e)
+            }
+        }
     }
 
     async fn create_firewall_rule(
@@ -1546,6 +1655,10 @@ impl PlatformActor {
         platform_name: String,
         rule_data: super::FirewallRuleData,
     ) -> anyhow::Result<()> {
+        let log_id = self
+            .start_operation("add_firewall_rule", &platform_name, true)
+            .await?;
+
         self.send_progress("create_firewall_rule", 0.3, "Creating firewall rule...")
             .await;
 
@@ -1573,7 +1686,7 @@ impl PlatformActor {
 
         let rule_name = rule_data.name.clone();
 
-        runtime::unblock({
+        let result = runtime::unblock({
             let project_id = project_id.clone();
             move || -> anyhow::Result<()> {
                 let client = crate::api::gcp::GcpRestClient::new(access_token);
@@ -1619,17 +1732,28 @@ impl PlatformActor {
                 Ok(())
             }
         })
-        .await?;
-
-        self.send_event(PlatformEvent::FirewallRuleUpdated {
-            platform_name,
-            rule_name,
-            operation: "create".to_string(),
-            focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
-        })
         .await;
 
-        Ok(())
+        match result {
+            Ok(_) => {
+                self.end_operation_success("add_firewall_rule", &platform_name, log_id)
+                    .await?;
+                self.send_event(PlatformEvent::FirewallRuleUpdated {
+                    platform_name,
+                    rule_name,
+                    operation: "create".to_string(),
+                    focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
+                })
+                .await;
+                Ok(())
+            }
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("add_firewall_rule", &platform_name, log_id, &e)
+                    .await;
+                Err(e)
+            }
+        }
     }
 
     async fn delete_firewall_rule(
@@ -1638,6 +1762,10 @@ impl PlatformActor {
         platform_name: String,
         rule_name: String,
     ) -> anyhow::Result<()> {
+        let log_id = self
+            .start_operation("delete_firewall_rule", &platform_name, true)
+            .await?;
+
         self.send_progress("delete_firewall_rule", 0.3, "Deleting firewall rule...")
             .await;
 
@@ -1663,7 +1791,7 @@ impl PlatformActor {
             .gcp_selected_project_id
             .ok_or_else(|| anyhow::anyhow!("No GCP project selected"))?;
 
-        runtime::unblock({
+        let result = runtime::unblock({
             let project_id = project_id.clone();
             let rule_name = rule_name.clone();
             move || -> anyhow::Result<()> {
@@ -1672,17 +1800,28 @@ impl PlatformActor {
                 Ok(())
             }
         })
-        .await?;
-
-        self.send_event(PlatformEvent::FirewallRuleUpdated {
-            platform_name,
-            rule_name,
-            operation: "delete".to_string(),
-            focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
-        })
         .await;
 
-        Ok(())
+        match result {
+            Ok(_) => {
+                self.end_operation_success("delete_firewall_rule", &platform_name, log_id)
+                    .await?;
+                self.send_event(PlatformEvent::FirewallRuleUpdated {
+                    platform_name,
+                    rule_name,
+                    operation: "delete".to_string(),
+                    focus_tab: Some(crate::viewmodel::platform::DrawerTab::Logs),
+                })
+                .await;
+                Ok(())
+            }
+            Err(e) => {
+                let _ = self
+                    .end_operation_failed("delete_firewall_rule", &platform_name, log_id, &e)
+                    .await;
+                Err(e)
+            }
+        }
     }
 
     async fn fetch_billing(
@@ -1693,9 +1832,14 @@ impl PlatformActor {
         dataset: String,
         table: String,
     ) -> anyhow::Result<()> {
+        let log_id = self
+            .start_operation("fetch_billing", &platform_name, false)
+            .await?;
+
         dure_info!(
+            depth = 1,
             project_id = &platform_name,
-            "[ACTOR] fetch_billing started: platform={}, project={}, dataset={}, table={}",
+            "fetch_billing: platform={}, project={}, dataset={}, table={}",
             platform_name,
             project_id,
             dataset,
@@ -1720,10 +1864,11 @@ impl PlatformActor {
                 let result = client.get_current_month_billing(&project_id, &dataset, &table);
                 match &result {
                     Ok(records) => dure_info!(
-                        "[ACTOR] BigQuery returned {} billing records",
+                        depth = 2,
+                        "BigQuery returned {} billing records",
                         records.len()
                     ),
-                    Err(e) => dure_error!("[ACTOR] BigQuery API failed: {}", e),
+                    Err(e) => dure_error!(depth = 2, "BigQuery API failed: {}", e),
                 }
                 result
             },
@@ -1731,8 +1876,9 @@ impl PlatformActor {
         .await?;
 
         dure_info!(
+            depth = 1,
             project_id = &platform_name,
-            "[ACTOR] Sending BillingFetched event with {} records",
+            "Sending BillingFetched event with {} records",
             records.len()
         );
         self.send_event(PlatformEvent::BillingFetched {
@@ -1741,10 +1887,14 @@ impl PlatformActor {
         })
         .await;
         dure_info!(
+            depth = 1,
             project_id = &platform_name,
-            "[ACTOR] BillingFetched event sent for platform '{}'",
+            "BillingFetched event sent for platform '{}'",
             platform_name
         );
+
+        self.end_operation_success("fetch_billing", &platform_name, log_id)
+            .await?;
 
         Ok(())
     }
@@ -2301,8 +2451,8 @@ impl PlatformActor {
                 let config_path = Self::get_config_path()?;
                 let mut config = AppConfig::load_or_default(&config_path);
 
-                dure_info!(" [get_valid_access_token] Looking for platform: {}", platform_name);
-                dure_info!(" [get_valid_access_token] Config has {} platforms", config.platforms.len());
+                dure_info!(depth = 2, "[get_valid_access_token] Looking for platform: {}", platform_name);
+                dure_info!(depth = 2, "[get_valid_access_token] Config has {} platforms", config.platforms.len());
 
                 let platform = config
                     .platforms
@@ -2326,7 +2476,7 @@ impl PlatformActor {
                 let needs_refresh = expiry <= now + 300; // Refresh if expires in < 5 minutes
 
                 if needs_refresh {
-                    dure_info!("Access token expired or expiring soon, refreshing...");
+                    dure_info!(depth = 2, "Access token expired or expiring soon, refreshing...");
 
                     // Get OAuth credentials
                     let oauth_handler = crate::api::gcp::oauth::OAuthHandler::default();
@@ -2347,7 +2497,7 @@ impl PlatformActor {
                             // Save config
                             config.save(&config_path)?;
 
-                            dure_info!("Access token refreshed successfully");
+                            dure_info!(depth = 2, "Access token refreshed successfully");
                             Ok((oauth_result.access_token, config_path))
                         }
                         Err(e) => {
@@ -2417,7 +2567,7 @@ impl PlatformActor {
                 let needs_refresh = expiry <= now + 300; // Refresh if expires in < 5 minutes
 
                 if needs_refresh {
-                    dure_info!("Access token expired or expiring soon, refreshing...");
+                    dure_info!(depth = 2, "Access token expired or expiring soon, refreshing...");
 
                     // Get OAuth credentials
                     let oauth_handler = crate::api::gcp::oauth::OAuthHandler::default();
@@ -2438,7 +2588,7 @@ impl PlatformActor {
                             // Save config
                             config.save(&config_path)?;
 
-                            dure_info!("Access token refreshed successfully");
+                            dure_info!(depth = 2, "Access token refreshed successfully");
                             Ok((oauth_result.access_token, config_path))
                         }
                         Err(e) => {
@@ -2481,18 +2631,19 @@ impl PlatformActor {
         platform_name: String,
         profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) -> anyhow::Result<()> {
-        dure_info!(
-            project_id = &platform_name,
-            " Refreshing platform: {}",
-            platform_name
-        );
-
         #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
         {
             // Start refresh operation (Read operation, no history)
             let log_id = self
                 .start_operation("refresh", &platform_name, false)
                 .await?;
+
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Refreshing platform: {}",
+                platform_name
+            );
 
             // Load platform config from profile-specific path
             let config = AppConfig::load_or_default(&profile_config_path);
@@ -2504,36 +2655,36 @@ impl PlatformActor {
                 .clone();
 
             // Step 1: Check VM status
-            self.log_to_tab(
-                &platform_name,
-                crate::viewmodel::logs::LogLevel::Info,
-                "Checking VM status...",
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Checking VM status..."
             );
             let vm_status = self.check_vm_status(&platform).await;
 
             // Step 2: Check firewall status
-            self.log_to_tab(
-                &platform_name,
-                crate::viewmodel::logs::LogLevel::Info,
-                "Checking firewall status...",
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Checking firewall status..."
             );
             let firewall_status = self.check_firewall_status(&platform).await;
 
             // Step 3: Test SSH connection
-            self.log_to_tab(
-                &platform_name,
-                crate::viewmodel::logs::LogLevel::Info,
-                "Testing SSH connection...",
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Testing SSH connection..."
             );
             let ssh_status = self
                 .test_ssh_connection(&platform, &profile_config_path, profile_kdbx.as_ref())
                 .await;
 
             // Step 4: Fetch project count and cache to profile-specific config
-            self.log_to_tab(
-                &platform_name,
-                crate::viewmodel::logs::LogLevel::Info,
-                "Fetching project count...",
+            dure_info!(
+                depth = 1,
+                project_id = &platform_name,
+                "Fetching project count..."
             );
             let project_count = self
                 .fetch_and_cache_project_count(&profile_config_path, &platform_name, &platform)
@@ -2613,7 +2764,7 @@ impl PlatformActor {
                         .and_then(|ac| ac.nat_ip.clone());
 
                     // Extract zone from full zone path (e.g., "zones/us-central1-a" -> "us-central1-a")
-                    let zone = vm.zone.split('/').last().map(|s| s.to_string());
+                    let zone = vm.zone.split('/').next_back().map(|s| s.to_string());
 
                     VmStatus {
                         exists: true,
@@ -2679,8 +2830,9 @@ impl PlatformActor {
         let current_ip = match crate::api::gcp::get_current_ip() {
             Ok(ip) => {
                 dure_info!(
+                    depth = 2,
                     project_id = project_id,
-                    " Firewall check: Client's current IP = {}",
+                    "Firewall check: client IP = {}",
                     ip
                 );
                 ip
@@ -2699,8 +2851,9 @@ impl PlatformActor {
 
         // Check ONLY direct IP access (ignore IAP - this app uses direct SSH)
         dure_info!(
+            depth = 2,
             project_id = project_id,
-            " Firewall check: Checking if current IP {} is whitelisted for direct SSH access...",
+            "Firewall check: checking if {} is whitelisted for direct SSH...",
             current_ip
         );
 
@@ -2708,8 +2861,9 @@ impl PlatformActor {
         match client.check_ip_whitelisted(project_id, &current_ip) {
             Ok(whitelisted) => {
                 dure_info!(
+                    depth = 2,
                     project_id = project_id,
-                    " Firewall check result: whitelisted = {}, current_ip = {}",
+                    "Firewall check result: whitelisted={}, ip={}",
                     whitelisted,
                     current_ip
                 );
@@ -2731,7 +2885,7 @@ impl PlatformActor {
     async fn test_ssh_connection(
         &self,
         platform: &crate::config::CloudPlatformConfig,
-        profile_config_path: &std::path::Path,
+        _profile_config_path: &std::path::Path,
         profile_kdbx: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
     ) -> super::SshStatus {
         use super::SshStatus;
@@ -2748,8 +2902,9 @@ impl PlatformActor {
                 let ip = match &vm.external_ip {
                     Some(ip) => {
                         dure_info!(
+                            depth = 2,
                             project_id = project_id,
-                            " SSH test: VM's external IP = {}",
+                            "SSH test: VM external IP = {}",
                             ip
                         );
                         ip.clone()
@@ -2796,8 +2951,9 @@ impl PlatformActor {
             {
                 Ok(_) => {
                     dure_info!(
+                        depth = 2,
                         project_id = &project_id_clone,
-                        " SSH test result: connected = true"
+                        "SSH test: connected = true"
                     );
                     SshStatus {
                         connected: true,
@@ -2806,8 +2962,9 @@ impl PlatformActor {
                 }
                 Err(e) => {
                     dure_info!(
+                        depth = 2,
                         project_id = &project_id_clone2,
-                        " SSH test result: connected = false, error = {}",
+                        "SSH test: connected = false, error = {}",
                         e
                     );
                     SshStatus {
@@ -2853,8 +3010,9 @@ impl PlatformActor {
             Ok(project_list) => {
                 let count = project_list.projects.len();
                 dure_info!(
+                    depth = 2,
                     project_id = &platform_name_clone,
-                    " Fetched project count: {}",
+                    "Fetched project count: {}",
                     count
                 );
                 Some(count)
@@ -2880,7 +3038,12 @@ impl PlatformActor {
                     platform.cached_total_project_count = Some(count);
                     platform.last_status_refresh = Some(chrono::Utc::now().timestamp());
                     config.save(&config_path)?;
-                    dure_info!(" Cached project count: {}", count);
+                    dure_info!(
+                        depth = 2,
+                        project_id = &platform_name,
+                        "Cached project count: {}",
+                        count
+                    );
                 }
 
                 Ok(())

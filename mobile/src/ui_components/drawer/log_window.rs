@@ -218,7 +218,7 @@ mod tests {
             "still near top: no cascade"
         );
         assert_eq!(top_gate(false, d), (false, false), "scrolled away re-arms");
-        assert_eq!(top_gate(true, false).0, true, "next visit fires again");
+        assert!(top_gate(true, false).0, "next visit fires again");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use super::*;
+
     use crate::viewmodel::ViewModelEvent;
     use futures::select;
     use futures::FutureExt;

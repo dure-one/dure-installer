@@ -2,7 +2,6 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::config::DockerContainerConfig;
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
 
 /// Drawer events for SSH operations
 #[derive(Debug, Clone)]

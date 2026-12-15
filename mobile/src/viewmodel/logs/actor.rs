@@ -1,4 +1,4 @@
-use crate::viewmodel::logs::types::{LogBuffer, LogCommand, LogEvent, LogLevel};
+use crate::viewmodel::logs::types::{LogBuffer, LogCommand, LogEvent};
 use crate::viewmodel::ViewModelEvent;
 use smol::channel::{Receiver, Sender};
 use std::collections::HashMap;
@@ -20,13 +20,10 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
                     level,
                     message
                 );
-                let buffer = buffers
-                    .entry(host_id.clone())
-                    .or_insert_with(LogBuffer::new);
+                let buffer = buffers.entry(host_id.clone()).or_default();
 
-                // Add timestamp (HH:MM:SS)
                 let now = chrono::Local::now();
-                let timestamp = now.format("%H:%M:%S");
+                let timestamp = now.format("%m/%d %H:%M:%S"); // date prevents midnight inversion
                 let formatted_line = format!("{} [{}] {}", timestamp, level.as_str(), message);
 
                 buffer.push(formatted_line.clone());
@@ -95,15 +92,15 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
                 );
 
                 // Aggregate logs from all hosts matching the project_id prefix or pattern
-                let mut all_lines = Vec::new();
+                let mut all_entries: Vec<(i64, String)> = Vec::new();
                 for (host_id, buffer) in &buffers {
                     if host_id.starts_with(&project_id) || host_id.contains(&project_id) {
-                        all_lines.extend(buffer.get_lines());
+                        all_entries.extend(buffer.get_lines_with_epoch());
                     }
                 }
 
-                // Sort by timestamp (already in HH:MM:SS format at start of each line)
-                all_lines.sort();
+                all_entries.sort_by_key(|(epoch, _)| *epoch);
+                let all_lines: Vec<String> = all_entries.into_iter().map(|(_, l)| l).collect();
 
                 log::trace!(
                     "[LOG_ACTOR] Returning {} lines for project '{}'",
@@ -136,6 +133,7 @@ pub async fn log_actor_loop(cmd_rx: Receiver<LogCommand>, event_tx: Sender<ViewM
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::viewmodel::logs::types::LogLevel;
 
     #[test]
     fn test_log_actor_append_and_retrieve() {

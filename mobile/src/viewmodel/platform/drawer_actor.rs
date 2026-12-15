@@ -3,7 +3,7 @@
 use super::{DrawerCommand, DrawerEvent, DrawerRepository, DrawerState};
 use crate::calc::profile::ProfileContext;
 use crate::viewmodel::logs::LogCommand;
-use crate::viewmodel::{runtime, ViewModelEvent};
+use crate::viewmodel::ViewModelEvent;
 use crate::{dure_debug, dure_error, dure_info};
 use smol::channel::{Receiver, Sender};
 

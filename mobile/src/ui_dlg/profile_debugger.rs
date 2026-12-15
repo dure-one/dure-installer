@@ -32,7 +32,7 @@ impl DlgDbDebugger {
 
     /// Load table list from database
     /// ponytail: Only show tables we actually support
-    pub fn load_tables(&mut self, conn: &mut SqliteConnection) {
+    pub fn load_tables(&mut self, _conn: &mut SqliteConnection) {
         // Hardcode supported tables instead of querying - simpler and avoids errors
         self.table_names = vec![
             "authenticated_devices".to_string(),
@@ -275,10 +275,8 @@ impl DlgDbDebugger {
 
     fn load_dns_data(
         &self,
-        conn: &mut SqliteConnection,
+        _conn: &mut SqliteConnection,
     ) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
-        use crate::calc::dns::RecordType;
-        use crate::storage::models::dns;
         // Get all A records as a sample (DNS cache is per-domain and type)
         // ponytail: Just show empty result - DNS cache needs specific domain
         let cols = vec![

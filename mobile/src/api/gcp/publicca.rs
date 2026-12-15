@@ -3,7 +3,7 @@
 //! Handles External Account Key creation for ACME External Account Binding (EAB).
 //! API Documentation: https://cloud.google.com/certificate-manager/docs/public-ca
 
-use crate::{dure_debug, dure_error, dure_info};
+use crate::{dure_debug, dure_info};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 

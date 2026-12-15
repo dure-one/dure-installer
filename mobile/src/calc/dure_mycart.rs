@@ -249,14 +249,22 @@ pub async fn install_dure_with_config(
         match git_result {
             Ok(output) => {
                 if output.contains("not installed") {
-                    let err_msg =
-                        " Git is not installed on remote host. Install with: apt install git"
-                            .to_string();
-                    progress.push(err_msg.clone());
-                    dure_error!("{}", err_msg);
-                    return Err(anyhow::anyhow!(err_msg));
+                    progress.push(" Git not found — installing...".to_string());
+                    dure_info!(
+                        "Git not found, auto-installing via {}",
+                        host_config.distro.package_manager()
+                    );
+                    let install_cmd = format!(
+                        "sudo {} install -y git",
+                        host_config.distro.package_manager()
+                    );
+                    ssh::execute_command(host_config, &install_cmd, profile_keyring)
+                        .await
+                        .context("Failed to auto-install git")?;
+                    progress.push(" Git installed".to_string());
+                } else {
+                    progress.push(format!(" Git: {}", output.trim()));
                 }
-                progress.push(format!(" Git: {}", output.trim()));
                 dure_info!("Git check: {}", output.trim());
             }
             Err(e) => {
@@ -454,6 +462,31 @@ pub async fn install_dure_with_config(
                     progress.push(output_trimmed.to_string());
                 }
 
+                // Wait for horust to launch xmpp-proxy inside dure-mycart (health check
+                // only tells us horust itself is up, not that it has started services yet)
+                progress.push("Waiting for xmpp-proxy to start inside dure-mycart...".to_string());
+                let mut retries = 15u32; // 15 * 2s = 30s (debug: reduce for faster iteration)
+                let mut services_started = false;
+                while retries > 0 {
+                    let check = "docker exec dure-mycart /bin/busybox sh -c \
+                        '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q xmpp-proxy' \
+                        2>/dev/null && echo running || echo waiting";
+                    if let Ok(out) = ssh::execute_command(host_config, check, profile_keyring).await
+                    {
+                        if out.trim() == "running" {
+                            progress.push(" xmpp-proxy started".to_string());
+                            services_started = true;
+                            break;
+                        }
+                    }
+                    smol::Timer::after(std::time::Duration::from_secs(2)).await;
+                    retries -= 1;
+                }
+                if !services_started {
+                    progress
+                        .push(" xmpp-proxy not started after 30s, continuing anyway".to_string());
+                }
+
                 // Post-install: Initialize dure-mycart and register prosody admins
                 run_post_install_commands(host_config, env_fields, profile_keyring, &mut progress)
                     .await?;
@@ -501,21 +534,28 @@ async fn run_post_install_commands(
     let email = admin_email.unwrap();
     let password = admin_password.unwrap();
 
-    // Wait for containers to be ready (max 30 seconds)
+    // Wait for containers to be healthy (max 60 seconds)
     progress.push("Waiting for containers to be ready...".to_string());
-    let mut retries = 15; // 15 * 2s = 30s
+    let mut retries = 30; // 30 * 2s = 60s
     let mut containers_ready = false;
 
     while retries > 0 {
-        let check_cmd = "cd /srv/dure-mycart/prosody-mycart-stack && docker compose ps --format '{{.State}}' 2>/dev/null";
+        let check_cmd = "cd /srv/dure-mycart/prosody-mycart-stack && docker compose ps --format '{{.Status}}' 2>/dev/null";
         if let Ok(output) = ssh::execute_command(host_config, check_cmd, profile_keyring).await {
-            // Check if all containers are "running"
-            let all_running = output
-                .lines()
-                .filter(|line| !line.trim().is_empty())
-                .all(|line| line.trim().to_lowercase().contains("running"));
+            let trimmed = output.trim();
+            let lower = trimmed.to_lowercase();
+            // All containers up and no health check still in "starting" state
+            let all_up = !trimmed.is_empty()
+                && trimmed
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .all(|line| {
+                        let l = line.trim().to_lowercase();
+                        l.contains("up") || l.contains("running")
+                    })
+                && !lower.contains("starting");
 
-            if all_running && !output.trim().is_empty() {
+            if all_up {
                 containers_ready = true;
                 break;
             }
@@ -649,33 +689,49 @@ pub async fn install_dure_mycart(
                 .context("Failed to stash local changes")?;
         }
 
-        let git_pull = "cd /srv/dure-mycart && git pull";
+        let git_pull = "cd /srv/dure-mycart && sudo git pull";
         ssh::execute_command(host_config, git_pull, profile_keyring)
             .await
             .context("Failed to update repository")?;
         progress.push("Repository updated successfully".to_string());
     } else {
-        // Step 1: Get latest tag
+        // Step 1: Ensure git is installed
+        progress.push("Ensuring git is installed...".to_string());
+        let install_git = if host_config.distro.uses_rpm() {
+            "sudo dnf install -y git 2>/dev/null || true"
+        } else {
+            "DEBIAN_FRONTEND=noninteractive sudo apt-get install -y -q git 2>/dev/null || true"
+        };
+        let _ = ssh::execute_command(host_config, install_git, profile_keyring).await;
+        // Verify git is available after install
+        ssh::execute_command(host_config, "git --version", profile_keyring)
+            .await
+            .context("git not available after install attempt")?;
+
+        // Step 2: Get latest tag via GitHub API (curl is always available; avoids git ls-remote)
         progress.push("Detecting latest dure-mycart version...".to_string());
-        let tag_cmd = "git ls-remote --tags --sort=\"v:refname\" https://github.com/dure-one/dure-mycart.git | tail -n1 | sed 's/.*\\///; s/\\^{}//'";
+        let tag_cmd = "curl -sf https://api.github.com/repos/dure-one/dure-mycart/releases/latest 2>/dev/null | grep '\"tag_name\"' | head -1 | sed 's/.*\"tag_name\": \"//; s/\".*//'";
         let tag = ssh::execute_command(host_config, tag_cmd, profile_keyring)
             .await
-            .context("Failed to detect latest tag")?
+            .unwrap_or_default()
             .trim()
             .to_string();
 
-        if tag.is_empty() {
-            anyhow::bail!("No tags found in repository");
-        }
+        let branch = if tag.is_empty() {
+            "main".to_string()
+        } else {
+            tag.clone()
+        };
+        dure_info!("Detected version: {}", branch);
+        progress.push(format!("Latest version: {}", branch));
 
-        dure_info!("Detected version: {}", tag);
-        progress.push(format!("Latest version: {}", tag));
-
-        // Step 2: Clone repository
-        progress.push(format!("Cloning dure-mycart {}...", tag));
+        // Step 3: Clone repository (sudo handles /srv being root-owned on non-root users)
+        progress.push(format!("Cloning dure-mycart {}...", branch));
         let clone_cmd = format!(
-            "cd /srv && git clone --branch {} --single-branch --depth 1 https://github.com/dure-one/dure-mycart.git",
-            tag
+            "sudo mkdir -p /srv && \
+             sudo git clone --branch {} --single-branch --depth 1 https://github.com/dure-one/dure-mycart.git /srv/dure-mycart && \
+             sudo chown -R $(id -un):$(id -gn) /srv/dure-mycart",
+            branch
         );
         ssh::execute_command(host_config, &clone_cmd, profile_keyring)
             .await
@@ -737,6 +793,17 @@ pub async fn install_dure_mycart(
             .context("Failed to replace domain")?;
     }
 
+    // Step 5b: Ensure compose interpolation vars have values (init scripts exit 2 when blank)
+    let ensure_compose_vars = format!(
+        "cd /srv/dure-mycart/prosody-mycart-stack && \
+         grep -q '^username=' .env || echo 'username=admin' >> .env && \
+         grep -q '^host=' .env || echo 'host={}' >> .env",
+        domain
+    );
+    ssh::execute_command(host_config, &ensure_compose_vars, profile_keyring)
+        .await
+        .context("Failed to ensure compose vars")?;
+
     progress.push(format!("Environment configured for domain: {}", domain));
 
     // Step 6: Stop existing containers and clean up
@@ -781,7 +848,8 @@ pub async fn install_dure_mycart(
     let compose_up = if use_dev {
         "cd /srv/dure-mycart/prosody-mycart-stack && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d"
     } else {
-        "cd /srv/dure-mycart/prosody-mycart-stack && docker compose -f docker-compose.yml up -d"
+        // No explicit -f: compose auto-reads docker-compose.yml + docker-compose.override.yml if present
+        "cd /srv/dure-mycart/prosody-mycart-stack && docker compose up -d"
     };
 
     match ssh::execute_command(host_config, compose_up, profile_keyring).await {
@@ -791,21 +859,52 @@ pub async fn install_dure_mycart(
                 progress.push(format!("  {}", line));
             }
             progress.push("Dure-mycart installed and started".to_string());
+            // Wait for horust to launch fail2ban-rs inside dure-mycart (reliable service)
+            progress.push("Waiting for fail2ban-rs to start inside dure-mycart...".to_string());
+            let mut retries = 60u32; // 60 * 2s = 120s
+            let mut services_started = false;
+            while retries > 0 {
+                let check = "docker exec dure-mycart /bin/busybox sh -c \
+                    '/bin/busybox ps | /bin/busybox grep -v grep | /bin/busybox grep -q fail2ban' \
+                    2>/dev/null && echo running || echo waiting";
+                if let Ok(out) = ssh::execute_command(host_config, check, profile_keyring).await {
+                    if out.trim() == "running" {
+                        progress.push(" fail2ban-rs started".to_string());
+                        services_started = true;
+                        break;
+                    }
+                }
+                smol::Timer::after(std::time::Duration::from_secs(2)).await;
+                retries -= 1;
+            }
+            if !services_started {
+                progress.push(" fail2ban-rs not started after 120s".to_string());
+            }
         }
         Err(e) => {
-            // Provide more context about the failure
             let error_msg = e.to_string();
-            let check_env_vars = "cd /srv/dure-mycart/prosody-mycart-stack && cat .env | head -20";
-            let env_preview = ssh::execute_command(host_config, check_env_vars, profile_keyring)
-                .await
-                .unwrap_or_else(|_| "Could not read .env".to_string());
+            // Diagnose docker daemon access
+            let docker_info =
+                ssh::execute_command(host_config, "docker info 2>&1 | head -5", profile_keyring)
+                    .await
+                    .unwrap_or_else(|_| "docker info unavailable".to_string());
+            dure_debug!("[install_dure_mycart] docker info:\n{}", docker_info);
+            // Show .env for debugging
+            let env_preview = ssh::execute_command(
+                host_config,
+                "cd /srv/dure-mycart/prosody-mycart-stack && head -20 .env 2>&1",
+                profile_keyring,
+            )
+            .await
+            .unwrap_or_else(|_| "Could not read .env".to_string());
+            dure_debug!("[install_dure_mycart] .env preview:\n{}", env_preview);
 
-            progress.push("Docker compose failed. .env preview:".to_string());
-            for line in env_preview.lines().take(10) {
-                progress.push(format!("  {}", line));
-            }
-
-            return Err(e).context(format!("Failed to start docker compose: {}", error_msg));
+            return Err(anyhow::anyhow!(
+                "Failed to start docker compose: {}\ndocker info: {}\n.env head: {}",
+                error_msg,
+                docker_info.lines().next().unwrap_or(""),
+                env_preview.lines().next().unwrap_or("")
+            ));
         }
     }
 

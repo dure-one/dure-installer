@@ -579,6 +579,123 @@ ssh-error-save-config = 구성 저장 실패: { $error }
 ssh-error-host-exists = 호스트 { $host }이(가) 이미 존재합니다
 ssh-error-invalid-port = 유효하지 않은 포트 '{ $port }': { $error }
 ssh-error-no-profile = 활성 프로필이 없습니다 - 먼저 프로필을 선택하거나 생성하세요
+
+# Common actions
+action-cannot-be-undone = 이 작업은 되돌릴 수 없습니다!
+button-restart = 재시작
+button-edit = 편집
+button-create = 생성
+
+# Platform Tab - Firewall Dialog
+platform-firewall-dialog-title = 방화벽 규칙 관리
+platform-firewall-current-ip = 현재 IP: { $ip }
+platform-firewall-fetching-ip = 현재 IP 가져오는 중...
+platform-firewall-no-rules = 방화벽 규칙이 없습니다
+platform-firewall-rules-count = { $count }개의 방화벽 규칙
+platform-firewall-direction-priority = 방향: { $direction } | 우선순위: { $priority }
+platform-firewall-sources = 소스: { $sources }
+platform-firewall-allowed-list = 허용됨: { $allowed }
+platform-firewall-whitelisted =  허용됨 ({ $ip })
+platform-firewall-not-whitelisted =  허용되지 않음 ({ $ip })
+platform-firewall-not-whitelisted-simple =  허용되지 않음
+platform-firewall-status-unknown = ? 상태 알 수 없음
+platform-firewall-ip-failed = ? IP 가져오기 실패
+platform-firewall-not-connected = 연결되지 않음
+
+# Platform Tab - Add/Edit Firewall Rule Dialog
+platform-firewall-edit-title = 방화벽 규칙 편집
+platform-firewall-updating = 방화벽 규칙 업데이트 중...
+platform-firewall-creating = 방화벽 규칙 생성 중...
+platform-firewall-field-name = 이름 *
+platform-firewall-field-name-hint = 예: allow-ssh-from-office
+platform-firewall-field-name-error = 이름이 필요합니다
+platform-firewall-field-network = 네트워크 *
+platform-firewall-field-network-hint = 예: default
+platform-firewall-field-network-error = 네트워크가 필요합니다
+platform-firewall-field-direction = 방향 *
+platform-firewall-field-direction-hint = INGRESS 또는 EGRESS
+platform-firewall-field-direction-error = INGRESS 또는 EGRESS여야 합니다
+platform-firewall-field-priority = 우선순위 (예: 1000 - 낮을수록 높은 우선순위)
+platform-firewall-field-src-ranges = 소스 IP 범위 (예: 203.0.113.0/24, 198.51.100.42/32)
+platform-firewall-field-dest-ranges = 목적지 범위 (예: 0.0.0.0/0)
+platform-firewall-field-allowed = 허용 프로토콜 *
+platform-firewall-field-allowed-hint = 예: tcp:22, tcp:80, tcp:443, icmp
+platform-firewall-field-allowed-error = 허용 또는 거부 규칙이 필요합니다
+platform-firewall-field-allowed-format-error = 잘못된 형식: 프로토콜 또는 프로토콜:포트 사용 (예: tcp:22, icmp, 6, udp:80-443)
+platform-firewall-field-denied = 거부 프로토콜
+platform-firewall-field-denied-hint = 예: tcp:23 — 선택 사항
+platform-firewall-field-src-tags = 소스 태그 (예: web-server, api-backend)
+platform-firewall-field-src-svc = 소스 서비스 계정 (예: app@project.iam.gserviceaccount.com)
+platform-firewall-field-target-tags = 대상 태그 (예: http-server, https-server)
+platform-firewall-field-target-svc = 대상 서비스 계정 (예: vm@project.iam.gserviceaccount.com)
+
+# Platform Tab - VM Hover Tooltips
+platform-hover-manage-firewall = 방화벽 규칙 관리
+platform-hover-restart-vm = VM 재시작
+platform-hover-delete-vm = VM 삭제
+
+# Platform Tab - Restart VM Confirm Dialog
+platform-restart-vm-title = 재시작 확인
+platform-restart-vm-question = VM '{ $name }'을(를) 재시작하시겠습니까?
+platform-restart-vm-warning = 재시작하는 동안 VM을 일시적으로 사용할 수 없습니다.
+
+# Platform Tab - Delete VM Dialog
+platform-delete-vm-dialog-title = VM 삭제
+platform-delete-vm-hard-delete = 정상 종료 건너뛰기
+platform-delete-vm-hard-delete-desc = VM이 정상 종료 없이 즉시 종료됩니다
+
+# Platform Tab - Delete Platform Dialog
+platform-delete-platform-question = 플랫폼 '{ $name }'을(를) 삭제하시겠습니까?
+platform-delete-platform-vm-count = 구성에서 { $count }개의 VM도 제거됩니다!
+platform-delete-platform-vm-note = 참고: VM은 구성에서 제거되지만 GCP에서는 삭제되지 않습니다.
+platform-delete-platform-delete-vms = GCP에서 VM 삭제
+platform-delete-platform-delete-project = GCP 프로젝트 삭제
+
+# Platform Tab - SSH Entry Notification
+platform-ssh-created-title = SSH 항목 생성됨
+platform-ssh-created-text = VM 스캔에서 { $count }개의 새 SSH 항목 생성됨
+
+# DNS Wizard - CDN Mode Step
+dns-wizard-cdn-behind-title = CDN 사용
+dns-wizard-cdn-behind-subtitle = 프록시된 A 레코드만 — 서버 IP 숨김, XMPP 작동 안 함
+dns-wizard-cdn-bare-title = 직접 연결
+dns-wizard-cdn-bare-subtitle = 전체 XMPP 레코드, fail2ban/WAF 보호, 서버 IP 노출
+
+# SSH Drawer - Status Tab Labels
+ssh-drawer-check-host = 호스트 확인
+ssh-drawer-check-docker = Docker 확인
+ssh-drawer-check-dure = Dure 확인
+ssh-drawer-status-succeed = 성공
+ssh-drawer-status-failed-simple = 실패
+ssh-drawer-status-cant-connect = 연결 불가 ({ $error })
+ssh-drawer-tunnel = 터널
+ssh-drawer-tunnel-incomplete = 활성화됨 (구성 불완전)
+
+# SSH Tab - Tunnel Toggle Button
+ssh-tunnel-on = 터널: ON
+ssh-tunnel-off = 터널: OFF
+ssh-tunnel-toggle-tooltip = SSH 터널 전환
+
+# SSH - Remove Docker Confirm Dialog
+ssh-remove-docker-title = Docker 제거 확인
+ssh-remove-docker-question = 호스트 '{ $host }'에서 Docker를 제거하시겠습니까?
+ssh-remove-docker-warning = Docker와 모든 컨테이너가 제거됩니다. 이 작업은 되돌릴 수 없습니다.
+
+# SSH - Remove Dure Dialog
+ssh-remove-dure-title = Dure 제거
+ssh-remove-dure-question = 호스트에서 Dure 제거: { $host }
+ssh-remove-dure-delete-data = 데이터 디렉토리 삭제 (/srv/dure-mycart 및 /srv/data)
+ssh-remove-dure-warning = 경고: 데이터 삭제는 되돌릴 수 없습니다!
+
+# Mycart - Crontab Dialog
+mycart-crontab-title = Crontab 작업 관리
+mycart-crontab-site = 사이트:
+mycart-crontab-error = 오류: { $error }
+mycart-crontab-loading = Crontab 작업 로드 중...
+mycart-crontab-empty = Crontab 작업이 없습니다.
+
+# Mycart - Operation States
+mycart-checking-mycart = DureMycart 확인 중
 ssh-error-wasm-not-supported = WASM에서는 SSH 관리를 사용할 수 없습니다
 ssh-error-wasm = WASM에서는 SSH 관리를 사용할 수 없습니다
 ssh-error-unknown = 알 수 없는 오류
@@ -896,14 +1013,14 @@ dns-status-settings-check = 설정 확인
 dns-status-https-check = HTTPS 확인
 dns-status-not-bound = 바인딩되지 않음
 dns-status-not-checked = 확인되지 않음
-dns-status-using-cloudflare = ✓ Cloudflare 사용 중 - { $nameservers }
-dns-status-not-using-cloudflare = ✗ Cloudflare 미사용
-dns-status-all-records-configured = ✓ 모든 레코드 구성됨
-dns-status-missing-records = ✗ { $count }개 레코드 누락 - { $list }
-dns-status-resolves-to-vm = ✓ { $ip }(VM IP)로 해석됨
-dns-status-resolves-correctly = ✓ 올바르게 해석됨
-dns-status-resolves-mismatch = ✗ { $resolved }로 해석됨 (예상: { $expected })
-dns-status-not-resolve-to-vm = ✗ VM으로 해석되지 않음
+dns-status-using-cloudflare = Cloudflare 사용 중 - { $nameservers }
+dns-status-not-using-cloudflare = Cloudflare 미사용
+dns-status-all-records-configured = 모든 레코드 구성됨
+dns-status-missing-records = { $count }개 레코드 누락 - { $list }
+dns-status-resolves-to-vm = { $ip }(VM IP)로 해석됨
+dns-status-resolves-correctly = 올바르게 해석됨
+dns-status-resolves-mismatch = { $resolved }로 해석됨 (예상: { $expected })
+dns-status-not-resolve-to-vm = VM으로 해석되지 않음
 dns-logs-heading = DNS 작업 로그
 
 ## DNS Operations Column - Refresh Button

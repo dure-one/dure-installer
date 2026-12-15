@@ -85,6 +85,8 @@ pub enum PlatformCommand {
         vm_name: String,
         zone: String,
         machine_type: String,
+        /// GCP image self-link or family URL; None defaults to debian-12.
+        source_image: Option<String>,
     },
     DeleteVM {
         profile_config_path: std::path::PathBuf,

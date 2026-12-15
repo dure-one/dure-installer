@@ -5,11 +5,9 @@ use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{dialog, MaterialButton};
 use serde::{Deserialize, Serialize};
-use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use crate::config::{AppConfig, SshHostConfig};
-use crate::ui_components::drawer::{LogsRenderer, OperationsRenderer};
 use crate::ui_dlg::ssh::{AddHostDialog, EditHostDialog, RemoveDureDialog, SshErrorDialog};
 use crate::viewmodel::ssh::{DrawerState, DrawerTab};
 
@@ -18,8 +16,9 @@ const BUTTON_VERTICAL_SPACING: f32 = 4.0;
 const BUTTON_HORIZONTAL_SPACING: f32 = 4.0;
 
 /// Operation state for visual feedback with timestamps
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum OperationState {
+    #[default]
     Idle,
     InProgress {
         operation: String,
@@ -69,12 +68,6 @@ impl OperationState {
 
     pub fn reset(&mut self) {
         *self = Self::Idle;
-    }
-}
-
-impl Default for OperationState {
-    fn default() -> Self {
-        Self::Idle
     }
 }
 
@@ -141,6 +134,8 @@ pub struct SshRow {
 
     // Operation state tracking
     pub operation_state: OperationState,
+    // True while a full Refresh is in flight; suppresses intermediate saves
+    pub is_refreshing: bool,
 
     // Last check results
     pub last_ssh_check: Option<SshCheckResult>,
@@ -180,8 +175,6 @@ fn render_operations_column(
     row: &SshRow,
     action_trigger: &mut Option<SshAction>,
 ) {
-    use egui_material3::linear_progress;
-
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
         ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
@@ -190,8 +183,9 @@ fn render_operations_column(
             matches!(row.operation_state, OperationState::InProgress { .. });
         let overlay_pos = ui.cursor().min;
         let column_width = ui.available_width();
+        let ssh_ok = row.ssh_connected;
 
-        // Row 1: Basic operations
+        // Row 1: Basic operations (always enabled — needed to reconnect)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
 
@@ -228,138 +222,144 @@ fn render_operations_column(
             }
 
             // Tunnel toggle
-            let tunnel_label = if row.tunnel_enabled {
-                "Tunnel: ON"
+            let tunnel_label: String = if row.tunnel_enabled {
+                tr!("ssh-tunnel-on")
             } else {
-                "Tunnel: OFF"
+                tr!("ssh-tunnel-off")
             };
             let tunnel_button = if row.tunnel_enabled {
-                MaterialButton::filled(tunnel_label).small()
+                MaterialButton::filled(&tunnel_label).small()
             } else {
-                MaterialButton::outlined(tunnel_label).small()
+                MaterialButton::outlined(&tunnel_label).small()
             };
             if ui
                 .add(tunnel_button)
-                .on_hover_text("Toggle SSH tunnel")
+                .on_hover_text(tr!("ssh-tunnel-toggle-tooltip"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::ToggleTunnel(row.host.clone()));
             }
         });
 
-        // Row 2: Host and Docker
+        // Row 2: Host and Docker (disabled when SSH not connected)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
 
-            // Check Host (always)
             if ui
-                .add(MaterialButton::outlined(tr!("ssh-button-check-host")).small())
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-check-host")).small(),
+                )
                 .on_hover_text(tr!("ssh-button-check-host-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::CheckHost(row.host.clone()));
             }
 
-            // Install Host (only when NOT installed)
-            if !row.host_installed {
-                if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-install-host")).small())
+            if !row.host_installed
+                && ui
+                    .add_enabled(
+                        ssh_ok,
+                        MaterialButton::outlined(tr!("ssh-button-install-host")).small(),
+                    )
                     .on_hover_text(tr!("ssh-button-install-host-tooltip"))
+                    .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                     .clicked()
-                {
-                    *action_trigger = Some(SshAction::InstallHost(row.host.clone()));
-                }
+            {
+                *action_trigger = Some(SshAction::InstallHost(row.host.clone()));
             }
 
-            // Check Docker (always)
             if ui
-                .add(MaterialButton::outlined(tr!("ssh-button-check-docker")).small())
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-check-docker")).small(),
+                )
                 .on_hover_text(tr!("ssh-button-check-docker-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::CheckDocker(row.host.clone()));
             }
 
-            // Install/Remove Docker (conditional)
             if !row.docker_installed {
                 if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-install-docker")).small())
+                    .add_enabled(
+                        ssh_ok,
+                        MaterialButton::outlined(tr!("ssh-button-install-docker")).small(),
+                    )
                     .on_hover_text(tr!("ssh-button-install-docker-tooltip"))
+                    .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                     .clicked()
                 {
                     *action_trigger = Some(SshAction::InstallDocker(row.host.clone()));
                 }
-            } else {
-                if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-remove-docker")).small())
-                    .on_hover_text(tr!("ssh-button-remove-docker-tooltip"))
-                    .clicked()
-                {
-                    *action_trigger = Some(SshAction::RemoveDocker(row.host.clone()));
-                }
+            } else if ui
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-remove-docker")).small(),
+                )
+                .on_hover_text(tr!("ssh-button-remove-docker-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
+                .clicked()
+            {
+                *action_trigger = Some(SshAction::RemoveDocker(row.host.clone()));
             }
         });
 
-        // Row 3: Dure operations
+        // Row 3: Dure operations (disabled when SSH not connected)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
 
-            // Check Dure (always)
             if ui
-                .add(MaterialButton::outlined(tr!("ssh-button-check-dure")).small())
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-check-dure")).small(),
+                )
                 .on_hover_text(tr!("ssh-button-check-dure-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                 .clicked()
             {
                 *action_trigger = Some(SshAction::CheckDure(row.host.clone()));
             }
 
-            // Install/Remove Dure (conditional)
             if !row.dure_installed {
                 if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-install-dure")).small())
+                    .add_enabled(
+                        ssh_ok,
+                        MaterialButton::outlined(tr!("ssh-button-install-dure")).small(),
+                    )
                     .on_hover_text(tr!("ssh-button-install-dure-tooltip"))
+                    .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
                     .clicked()
                 {
                     *action_trigger = Some(SshAction::InstallDure(row.host.clone()));
                 }
-            } else {
-                if ui
-                    .add(MaterialButton::outlined(tr!("ssh-button-remove-dure")).small())
-                    .on_hover_text(tr!("ssh-button-remove-dure-tooltip"))
-                    .clicked()
-                {
-                    *action_trigger = Some(SshAction::RemoveDure(row.host.clone()));
-                }
+            } else if ui
+                .add_enabled(
+                    ssh_ok,
+                    MaterialButton::outlined(tr!("ssh-button-remove-dure")).small(),
+                )
+                .on_hover_text(tr!("ssh-button-remove-dure-tooltip"))
+                .on_disabled_hover_text(tr!("ssh-button-disabled-no-connection"))
+                .clicked()
+            {
+                *action_trigger = Some(SshAction::RemoveDure(row.host.clone()));
             }
         });
 
-        // Overlay progress on foreground layer
         if operation_in_progress {
-            let current_area_id = ui.layer_id().id;
-            let foreground_layer = egui::LayerId::new(egui::Order::Foreground, current_area_id);
-
-            ui.with_layer_id(foreground_layer, |ui| {
-                use egui_material3::theme::get_global_color;
-                let progress_rect =
-                    egui::Rect::from_min_size(overlay_pos, egui::vec2(column_width, 30.0));
-                let overlay_color = get_global_color("surfaceContainer");
-                ui.painter()
-                    .rect_filled(progress_rect, egui::Rounding::same(4), overlay_color);
-
-                ui.allocate_ui_at_rect(progress_rect, |ui| {
-                    ui.add_space(2.0);
-                    if let OperationState::InProgress { operation, .. } = &row.operation_state {
-                        ui.label(operation);
-                    }
-                    ui.add(
-                        linear_progress()
-                            .indeterminate(true)
-                            .width(column_width - 20.0)
-                            .height(4.0)
-                            .four_color_enabled(true),
-                    );
-                });
-            });
+            let label = if let OperationState::InProgress { operation, .. } = &row.operation_state {
+                operation.as_str()
+            } else {
+                ""
+            };
+            crate::ui_components::progress_overlay::operation_overlay(
+                ui,
+                overlay_pos,
+                column_width,
+                label,
+            );
         }
     });
 }
@@ -373,7 +373,7 @@ fn render_host_column(ui: &mut egui::Ui, row: &SshRow) {
 
         // Extract IP for display (username@ip → ip)
         let host_display = if row.host.contains('@') {
-            row.host.split('@').last().unwrap_or(&row.host)
+            row.host.split('@').next_back().unwrap_or(&row.host)
         } else {
             &row.host
         };
@@ -544,17 +544,30 @@ fn load_config(
 impl SshTab {
     /// Load SSH hosts from config and build row data
     fn load_rows(&mut self, profile: &Option<crate::calc::profile::ProfileContext>) {
-        // Preserve existing drawer states and open status before clearing rows
-        let mut existing_drawer_states: std::collections::HashMap<String, (DrawerState, bool)> =
-            self.rows
-                .iter()
-                .map(|row| {
+        // Preserve transient row state across config reloads
+        let mut existing_row_states: std::collections::HashMap<
+            String,
+            (DrawerState, bool, OperationState, bool),
+        > = self
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row.host.clone(),
                     (
-                        row.host.clone(),
-                        (row.drawer_state.clone(), row.drawer_open),
-                    )
-                })
-                .collect();
+                        row.drawer_state.clone(),
+                        row.drawer_open,
+                        // Only keep InProgress state; completed/failed states are stale after reload
+                        if matches!(row.operation_state, OperationState::InProgress { .. }) {
+                            row.operation_state.clone()
+                        } else {
+                            OperationState::Idle
+                        },
+                        row.is_refreshing,
+                    ),
+                )
+            })
+            .collect();
 
         self.rows.clear();
         self.error_dialog.close();
@@ -586,14 +599,15 @@ impl SshTab {
                     }
 
                     for host_config in &app_config.ssh_hosts {
-                        // Reuse existing drawer_state and drawer_open if available
-                        let (drawer_state, drawer_open) = existing_drawer_states
-                            .remove(&host_config.host)
-                            .unwrap_or_else(|| {
-                                let mut state = DrawerState::new();
-                                state.set_ssh_host(host_config.host.clone());
-                                (state, false)
-                            });
+                        // Reuse existing transient state if available
+                        let (drawer_state, drawer_open, operation_state, is_refreshing) =
+                            existing_row_states
+                                .remove(&host_config.host)
+                                .unwrap_or_else(|| {
+                                    let mut state = DrawerState::new();
+                                    state.set_ssh_host(host_config.host.clone());
+                                    (state, false, OperationState::Idle, false)
+                                });
 
                         // Extract username and domain/IP from host config
                         let (username, domain) = if host_config.host.contains('@') {
@@ -621,18 +635,31 @@ impl SshTab {
                             keyring_domain: host_config.keyring_domain.clone(),
                             username,
                             domain,
-                            ssh_connected: false,
-                            host_installed: false,
-                            docker_installed: false,
-                            dure_installed: false,
+                            ssh_connected: host_config
+                                .last_ssh_check
+                                .as_ref()
+                                .is_some_and(|c| c.connected),
+                            host_installed: host_config
+                                .last_host_check
+                                .as_ref()
+                                .is_some_and(|c| c.installed),
+                            docker_installed: host_config
+                                .last_docker_check
+                                .as_ref()
+                                .is_some_and(|c| c.installed),
+                            dure_installed: host_config
+                                .last_dure_check
+                                .as_ref()
+                                .is_some_and(|c| c.installed),
                             ssh_private_key: host_config.private_key_path.clone(),
                             drawer_open,
                             drawer_state,
-                            operation_state: OperationState::Idle,
-                            last_ssh_check: None,
-                            last_host_check: None,
-                            last_docker_check: None,
-                            last_dure_check: None,
+                            operation_state,
+                            is_refreshing,
+                            last_ssh_check: host_config.last_ssh_check.clone(),
+                            last_host_check: host_config.last_host_check.clone(),
+                            last_docker_check: host_config.last_docker_check.clone(),
+                            last_dure_check: host_config.last_dure_check.clone(),
                             tunnel_enabled,
                             tunnel_local_port: host_config.tunnel_local_port,
                             tunnel_remote_host: host_config.tunnel_remote_host.clone(),
@@ -779,7 +806,7 @@ impl SshTab {
         use crate::config::AppConfig;
 
         // Extract IP from host (format: "user@ip" or "ip")
-        let ip = host.split('@').last().unwrap_or(host);
+        let ip = host.split('@').next_back().unwrap_or(host);
 
         // Load config
         let config = AppConfig::load(config_path).ok()?;
@@ -899,6 +926,7 @@ impl SshTab {
                             operation: tr!("ssh-operation-refresh"),
                             completed_at: now,
                         };
+                        row.is_refreshing = false;
 
                         // Update cache from refresh results
                         row.last_ssh_check = Some(SshCheckResult {
@@ -1001,12 +1029,16 @@ impl SshTab {
                                 }
                             };
                         }
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1073,12 +1105,16 @@ impl SshTab {
                                 completed_at: chrono::Utc::now().timestamp(),
                             };
                         }
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1164,12 +1200,16 @@ impl SshTab {
                                 completed_at: chrono::Utc::now().timestamp(),
                             };
                         }
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1303,12 +1343,16 @@ impl SshTab {
                             };
                         }
                         row.drawer_state.dure_containers = containers.clone();
-                        Some((
-                            row.last_ssh_check.clone(),
-                            row.last_host_check.clone(),
-                            row.last_docker_check.clone(),
-                            row.last_dure_check.clone(),
-                        ))
+                        if row.is_refreshing {
+                            None
+                        } else {
+                            Some((
+                                row.last_ssh_check.clone(),
+                                row.last_host_check.clone(),
+                                row.last_docker_check.clone(),
+                                row.last_dure_check.clone(),
+                            ))
+                        }
                     } else {
                         None
                     }
@@ -1584,6 +1628,11 @@ impl SshTab {
             }
         }
 
+        if profile.is_none() {
+            ui.label(tr!("no-profile-selected"));
+            return;
+        }
+
         // Load rows on first render
         if !self.loaded {
             self.load_rows(profile);
@@ -1601,7 +1650,7 @@ impl SshTab {
         // Drain auto-refresh requests from install completions
         if !self.pending_refreshes.is_empty() {
             if let Some(ref vm) = vm {
-                let hosts: Vec<String> = self.pending_refreshes.drain(..).collect();
+                let hosts: Vec<String> = std::mem::take(&mut self.pending_refreshes);
                 for h in hosts {
                     let _ = vm.refresh_ssh_host(h, (*current_profile_kdbx).clone());
                 }
@@ -1610,11 +1659,20 @@ impl SshTab {
 
         // Add host dialog
         use crate::ui_dlg::ssh::AddHostAction;
-        match self
+        if let AddHostAction::Add {
+            host,
+            port,
+            use_password,
+            password_keyring_domain,
+            use_private_key,
+            keyring_domain,
+            su_keyring_domain,
+        } = self
             .add_dialog
             .show(ui.ctx(), current_profile_kdbx.as_deref())
         {
-            AddHostAction::Add {
+            self.handle_add_host(
+                profile,
                 host,
                 port,
                 use_password,
@@ -1622,28 +1680,26 @@ impl SshTab {
                 use_private_key,
                 keyring_domain,
                 su_keyring_domain,
-            } => {
-                self.handle_add_host(
-                    profile,
-                    host,
-                    port,
-                    use_password,
-                    password_keyring_domain,
-                    use_private_key,
-                    keyring_domain,
-                    su_keyring_domain,
-                );
-            }
-            _ => {}
+            );
         }
 
         // Edit host dialog
         use crate::ui_dlg::ssh::EditHostAction;
-        match self
+        if let EditHostAction::Save {
+            original_host,
+            host,
+            port,
+            use_password,
+            password_keyring_domain,
+            use_private_key,
+            keyring_domain,
+            su_keyring_domain,
+        } = self
             .edit_dialog
             .show(ui.ctx(), current_profile_kdbx.as_deref())
         {
-            EditHostAction::Save {
+            self.handle_edit_host(
+                profile,
                 original_host,
                 host,
                 port,
@@ -1652,20 +1708,7 @@ impl SshTab {
                 use_private_key,
                 keyring_domain,
                 su_keyring_domain,
-            } => {
-                self.handle_edit_host(
-                    profile,
-                    original_host,
-                    host,
-                    port,
-                    use_password,
-                    password_keyring_domain,
-                    use_private_key,
-                    keyring_domain,
-                    su_keyring_domain,
-                );
-            }
-            _ => {}
+            );
         }
 
         // Install Dure dialog
@@ -1673,7 +1716,7 @@ impl SshTab {
 
         // Install Dure wizard dialog
         if let Some(dialog) = &mut self.install_dure_dialog {
-            dialog.show(ui.ctx(), vm.as_deref_mut());
+            dialog.show(ui.ctx(), vm);
 
             // Mirror refresh progress bar: show InProgress overlay while install runs
             use crate::ui_dlg::ssh::install_dure_stt::InstallStep;
@@ -1693,11 +1736,10 @@ impl SshTab {
 
         // Remove Dure dialog
         use crate::ui_dlg::ssh::RemoveDureAction;
-        match self.remove_dure_dialog.show(ui.ctx()) {
-            RemoveDureAction::Remove { host, delete_data } => {
-                self.handle_remove_dure(profile, host, delete_data, ui);
-            }
-            _ => {}
+        if let RemoveDureAction::Remove { host, delete_data } =
+            self.remove_dure_dialog.show(ui.ctx())
+        {
+            self.handle_remove_dure(profile, host, delete_data, ui);
         }
     }
 
@@ -1730,11 +1772,11 @@ impl SshTab {
         for row in self.rows.iter() {
             let row_for_cells = row.clone();
             let row_for_drawer = row.clone();
-            let row_for_actions = row.clone();
+            let _row_for_actions = row.clone();
 
             let row_for_ops = row.clone();
             let kdbx_for_drawer = current_profile_kdbx.clone();
-            let mut action_trigger: Option<SshAction> = None;
+            let _action_trigger: Option<SshAction> = None;
 
             table = table.row(move |r| {
                 r.cell_widget(move |ui| {
@@ -1803,6 +1845,32 @@ impl SshTab {
             crate::ui_components::drawer::finish_log_fetch(ui, &key, received);
         }
 
+        // Periodic log refresh: consume trigger set by LogsRenderer every ~1 second
+        let log_refresh_hosts: Vec<String> = self
+            .rows
+            .iter()
+            .filter(|r| matches!(r.drawer_state.active_tab, DrawerTab::Logs))
+            .filter_map(|r| {
+                let host_key = r
+                    .drawer_state
+                    .ssh_host
+                    .clone()
+                    .unwrap_or_else(|| r.host.clone());
+                let trigger_id = egui::Id::new("ssh_drawer_action_refresh_logs").with(&host_key);
+                if ui.data(|d| d.get_temp::<()>(trigger_id)).is_some() {
+                    ui.data_mut(|d| d.remove::<()>(trigger_id));
+                    Some(r.host.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        for host in log_refresh_hosts {
+            if let Some(ref vm) = vm {
+                let _ = vm.get_ssh_logs(host);
+            }
+        }
+
         // Drawer action: load older lines of a Dure container log
         if let Some((host, container, limit)) = ui.data(|d| {
             d.get_temp::<(String, String, usize)>(egui::Id::new(
@@ -1831,10 +1899,10 @@ impl SshTab {
                     // Set operation state to InProgress before starting
                     if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
                         row.operation_state = OperationState::start(tr!("ssh-operation-refresh"));
+                        row.is_refreshing = true;
                     }
                     if let Some(ref vm) = vm {
                         let _ = vm.refresh_ssh_host(host.clone(), (*current_profile_kdbx).clone());
-                        dure_info!(project_id = host, "Refresh triggered for {}", host);
                     }
                 }
                 SshAction::SshCheck(host) => {
@@ -1861,7 +1929,6 @@ impl SshTab {
                     }
                     if let Some(ref vm) = vm {
                         let _ = vm.check_host(host.clone(), (*current_profile_kdbx).clone());
-                        dure_info!(project_id = host, "Host check triggered for {}", host);
                     }
                 }
                 SshAction::InstallHost(host) => {
@@ -2117,22 +2184,21 @@ impl SshTab {
         }
 
         // Remove Docker confirmation dialog
-        match self.remove_docker_confirm_dialog.show(ui.ctx()) {
-            crate::ui_dlg::ssh::RemoveDockerConfirmAction::Remove { host } => {
-                dure_info!("Remove Docker confirmed for host '{}'", host);
+        if let crate::ui_dlg::ssh::RemoveDockerConfirmAction::Remove { host } =
+            self.remove_docker_confirm_dialog.show(ui.ctx())
+        {
+            dure_info!("Remove Docker confirmed for host '{}'", host);
 
-                // Set operation state to InProgress
-                if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
-                    row.operation_state = OperationState::start(tr!("ssh-operation-remove-docker"));
-                }
-
-                // Execute docker removal
-                if let Some(ref vm) = vm {
-                    let _ = vm.remove_docker(host.clone(), (*current_profile_kdbx).clone());
-                    dure_info!(project_id = host, "Docker removal triggered for {}", host);
-                }
+            // Set operation state to InProgress
+            if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
+                row.operation_state = OperationState::start(tr!("ssh-operation-remove-docker"));
             }
-            _ => {}
+
+            // Execute docker removal
+            if let Some(ref vm) = vm {
+                let _ = vm.remove_docker(host.clone(), (*current_profile_kdbx).clone());
+                dure_info!(project_id = host, "Docker removal triggered for {}", host);
+            }
         }
 
         // Handle drawer tab switch
@@ -2268,6 +2334,11 @@ impl SshTab {
                     }
 
                     dure_info!("SSH host '{}' added successfully", host);
+                    crate::viewmodel::logs::append_log(
+                        Some(host.clone()),
+                        crate::viewmodel::logs::LogLevel::Info,
+                        format!("▶ Host {} added", host),
+                    );
                     self.loaded = false;
                 }
                 Err(e) => {
@@ -2429,7 +2500,7 @@ impl SshTab {
             use crate::storage::models::opslog::list_by_project;
 
             // Use SSH host as project_id for filtering
-            if let Ok(mut conn) = std::panic::catch_unwind(|| db::establish_connection()) {
+            if let Ok(mut conn) = std::panic::catch_unwind(db::establish_connection) {
                 if let Ok(ops) = list_by_project(&mut conn, host, 50) {
                     if let Some(row) = self.rows.iter_mut().find(|r| r.host == host) {
                         row.drawer_state.set_operations(ops);
@@ -2471,7 +2542,7 @@ impl SshTab {
     fn render_install_dure_dialog(
         &mut self,
         ui: &mut egui::Ui,
-        profile: &Option<crate::calc::profile::ProfileContext>,
+        _profile: &Option<crate::calc::profile::ProfileContext>,
     ) {
         if !self.show_install_dure_dialog {
             return;
@@ -2686,8 +2757,8 @@ mod operation_state_tests {
 
         assert!(!result.installed);
         assert_eq!(result.missing_packages.len(), 2);
-        assert!(result.missing_packages.contains(&"curl".to_string()));
-        assert!(result.missing_packages.contains(&"jq".to_string()));
+        assert!(result.missing_packages.iter().any(|i| i == "curl"));
+        assert!(result.missing_packages.iter().any(|i| i == "jq"));
     }
 
     #[test]
@@ -2728,7 +2799,7 @@ mod operation_state_tests {
         assert!(result.installed);
         assert!(result.running);
         assert_eq!(result.services.len(), 2);
-        assert!(result.services.contains(&"api".to_string()));
+        assert!(result.services.iter().any(|i| i == "api"));
     }
 
     #[test]
@@ -2773,6 +2844,7 @@ mod operation_state_tests {
             tunnel_remote_host: None,
             tunnel_remote_port: None,
             tunnel_status: crate::viewmodel::ssh::TunnelStatus::Inactive,
+            is_refreshing: false,
         };
 
         assert_eq!(row.host, "root@192.168.1.1");
@@ -2826,6 +2898,7 @@ mod operation_state_tests {
             tunnel_remote_host: None,
             tunnel_remote_port: None,
             tunnel_status: crate::viewmodel::ssh::TunnelStatus::Inactive,
+            is_refreshing: false,
         };
 
         assert!(row.last_ssh_check.is_some());
@@ -2955,6 +3028,7 @@ mod operation_state_tests {
             tunnel_remote_host: None,
             tunnel_remote_port: None,
             tunnel_status: crate::viewmodel::ssh::TunnelStatus::Inactive,
+            is_refreshing: false,
         };
 
         // Host field must keep "username@ip" format (not just "ip")
@@ -2971,7 +3045,7 @@ mod operation_state_tests {
         // Display should show IP only (extracted from "username@ip")
         let host_full = "root@35.212.193.170";
         let host_display = if host_full.contains('@') {
-            host_full.split('@').last().unwrap_or(host_full)
+            host_full.split('@').next_back().unwrap_or(host_full)
         } else {
             host_full
         };
@@ -2981,7 +3055,7 @@ mod operation_state_tests {
         // Test without username
         let host_ip_only = "192.168.1.1";
         let host_display2 = if host_ip_only.contains('@') {
-            host_ip_only.split('@').last().unwrap_or(host_ip_only)
+            host_ip_only.split('@').next_back().unwrap_or(host_ip_only)
         } else {
             host_ip_only
         };

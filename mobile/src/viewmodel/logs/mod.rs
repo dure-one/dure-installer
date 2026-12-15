@@ -85,7 +85,7 @@ impl LogRouter {
 static LOG_ROUTER: Mutex<LogRouter> = Mutex::new(LogRouter::new());
 
 thread_local! {
-    static HOST_CONTEXT: RefCell<Option<String>> = RefCell::new(None);
+    static HOST_CONTEXT: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 pub fn init_log_sender(sender: Sender<LogCommand>) -> u64 {

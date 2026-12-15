@@ -796,7 +796,7 @@ pub fn set_error_message(
 mod tests {
     use super::*;
     use crate::calc::db;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::AtomicU32;
 
     static TEST_COUNTER: AtomicU32 = AtomicU32::new(0);
 

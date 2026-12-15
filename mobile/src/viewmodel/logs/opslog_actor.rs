@@ -4,7 +4,7 @@ use super::opslog_commands::{LogStatus, LogsCommand, StatsPeriod};
 use super::opslog_events::{LogStats, LogsEvent, OperationLog};
 use crate::storage::models::opslog;
 use crate::viewmodel::{runtime, ViewModelEvent};
-use crate::{dure_debug, dure_error, dure_info};
+use crate::{dure_error, dure_info};
 use smol::channel::{Receiver, Sender};
 
 pub struct OpsLogActor {

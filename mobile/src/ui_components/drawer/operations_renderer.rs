@@ -1,4 +1,4 @@
-use crate::storage::models::opslog::{OperationLog, OperationStatus};
+use crate::storage::models::opslog::OperationLog;
 use eframe::egui::{self, Ui};
 use egui_i18n::tr;
 
@@ -124,6 +124,7 @@ impl Default for OperationsRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::models::opslog::OperationStatus;
 
     /// Helper to create a test OperationLog
     fn create_test_op(
@@ -284,7 +285,7 @@ mod tests {
 
     #[test]
     fn test_multiple_operations() {
-        let ops = vec![
+        let ops = [
             create_test_op(1, "create_vm", OperationStatus::Success, "gcp"),
             create_test_op(2, "update_firewall", OperationStatus::Running, "gcp"),
             create_test_op(3, "delete_instance", OperationStatus::Failed, "gcp"),

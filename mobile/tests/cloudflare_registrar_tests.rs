@@ -60,7 +60,7 @@ fn test_domain_without_cloudflare_nameservers() {
 
 #[test]
 fn test_nameserver_list_formatting() {
-    let nameservers = vec![
+    let nameservers = [
         "ns1.cloudflare.com".to_string(),
         "ns2.cloudflare.com".to_string(),
     ];

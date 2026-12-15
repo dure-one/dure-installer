@@ -175,7 +175,7 @@ pub fn update_site_status(conn: &mut SqliteConnection, domain: &str, status: &st
 mod tests {
     use super::*;
     use crate::calc::db;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::AtomicU32;
 
     static TEST_COUNTER: AtomicU32 = AtomicU32::new(0);
 

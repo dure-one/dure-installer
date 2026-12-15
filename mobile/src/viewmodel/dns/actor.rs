@@ -1,7 +1,7 @@
 //! DNS actor implementation
 
 use super::commands::{DnsCommand, RecordType};
-use super::events::{DnsEvent, DnsRecord, SrvRecord, Zone};
+use super::events::{DnsEvent, DnsRecord, Zone};
 use crate::viewmodel::common::ViewModelEvent;
 use crate::viewmodel::runtime;
 use crate::{dure_debug, dure_error, dure_info};

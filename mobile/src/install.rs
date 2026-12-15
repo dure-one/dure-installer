@@ -1183,16 +1183,14 @@ fn walkdir(dir: &PathBuf) -> impl Iterator<Item = Result<fs::DirEntry, io::Error
             }
 
             // Otherwise, get the next directory from the stack
-            if let Some(current_dir) = stack.pop() {
+            {
+                let current_dir = stack.pop()?;
                 if let Ok(entries) = fs::read_dir(&current_dir) {
                     // Collect all entries from this directory
                     current_entries = entries.collect();
                     // Reverse so we pop in the correct order
                     current_entries.reverse();
                 }
-            } else {
-                // No more directories to process
-                return None;
             }
         }
     })

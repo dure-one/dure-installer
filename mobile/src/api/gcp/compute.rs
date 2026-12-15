@@ -314,6 +314,7 @@ pub struct ImageList {
 /// GCP Compute Engine image metadata
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[derive(Default)]
 pub struct Image {
     pub name: String,
     pub description: Option<String>,
@@ -322,20 +323,6 @@ pub struct Image {
     pub architecture: Option<String>,
     pub family: Option<String>,
     pub deprecated: Option<DeprecatedStatus>,
-}
-
-impl Default for Image {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            description: None,
-            self_link: String::new(),
-            creation_timestamp: String::new(),
-            architecture: None,
-            family: None,
-            deprecated: None,
-        }
-    }
 }
 
 impl Image {
@@ -365,6 +352,7 @@ impl Image {
             Some("debian-12") => "Debian 12".to_string(),
             Some("ubuntu-2404-lts") => "Ubuntu 24.04 LTS".to_string(),
             Some("ubuntu-2204-lts") => "Ubuntu 22.04 LTS".to_string(),
+            Some("rocky-linux-10") => "Rocky Linux 10".to_string(),
             Some(other) => other.replace('-', " ").to_uppercase(),
             None => self.name.clone(),
         }
@@ -768,7 +756,7 @@ impl GcpRestClient {
                 (proto == "tcp"
                     && a.ports
                         .as_ref()
-                        .map_or(false, |ports| ports.iter().any(|p| p == "22")))
+                        .is_some_and(|ports| ports.iter().any(|p| p == "22")))
                     || proto == "all"
             });
 
@@ -835,7 +823,7 @@ impl GcpRestClient {
                 (proto == "tcp"
                     && a.ports
                         .as_ref()
-                        .map_or(false, |ports| ports.iter().any(|p| p == "22")))
+                        .is_some_and(|ports| ports.iter().any(|p| p == "22")))
                     || proto == "all"
             });
 
@@ -1017,7 +1005,20 @@ impl GcpRestClient {
             }
         }
 
-        // If both failed, return error
+        // Fetch Rocky Linux images
+        match self.list_images("rocky-linux-cloud") {
+            Ok(list) => {
+                dure_info!("Fetched {} Rocky Linux images", list.items.len());
+                all_images.extend(list.items);
+            }
+            Err(e) => {
+                let err_msg = format!("Failed to fetch Rocky Linux images: {}", e);
+                dure_warn!("{}", err_msg);
+                errors.push(err_msg);
+            }
+        }
+
+        // If all failed, return error
         if all_images.is_empty() && !errors.is_empty() {
             return Err(anyhow::anyhow!(
                 "Failed to fetch images: {}",
@@ -1205,6 +1206,12 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(ubuntu.family_group(), "Ubuntu 24.04 LTS");
+
+        let rocky = Image {
+            family: Some("rocky-linux-10".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(rocky.family_group(), "Rocky Linux 10");
 
         let unknown = Image {
             family: Some("custom-os-v1".to_string()),

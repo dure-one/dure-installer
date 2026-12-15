@@ -1,41 +1,84 @@
-//! Ordered shell steps for installing Docker on a Debian host.
+//! Ordered shell steps for installing Docker on a Linux host.
 
-/// `(progress message, shell command)` in execution order.
-///
-/// `apt update` runs first so stale package indexes (404s on fresh images)
-/// cannot break the `extrepo` install, and again after enabling the docker repo.
-pub fn docker_install_steps() -> &'static [(&'static str, &'static str)] {
-    &[
-        ("Updating package lists...", "apt update -y"),
-        ("Installing extrepo...", "apt install -y extrepo"),
-        (
-            "Enabling docker-ce in extrepo...",
-            "extrepo enable docker-ce",
-        ),
-        ("Updating package lists (docker repo)...", "apt update -y"),
-        ("Installing docker-ce...", "apt install -y docker-ce"),
-        (
-            "Enabling containerd and docker...",
-            "systemctl enable containerd docker",
-        ),
-        (
-            "Starting containerd and docker...",
-            "systemctl start containerd docker",
-        ),
-    ]
+use crate::config::LinuxDistro;
+
+static DEBIAN_STEPS: &[(&str, &str)] = &[
+    ("Updating package lists...", "apt update -y"),
+    ("Installing extrepo...", "apt install -y extrepo"),
+    (
+        "Enabling docker-ce in extrepo...",
+        "extrepo enable docker-ce",
+    ),
+    ("Updating package lists (docker repo)...", "apt update -y"),
+    ("Installing docker-ce...", "apt install -y docker-ce"),
+    (
+        "Enabling containerd and docker...",
+        "systemctl enable containerd docker",
+    ),
+    (
+        "Starting containerd and docker...",
+        "systemctl start containerd docker",
+    ),
+];
+
+static ROCKY_STEPS: &[(&str, &str)] = &[
+    ("Installing dnf-plugins-core...", "dnf install -y dnf-plugins-core"),
+    (
+        "Adding Docker repo...",
+        "dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo",
+    ),
+    (
+        "Installing docker-ce...",
+        "dnf install -y --setopt=max_parallel_downloads=10 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
+    ),
+    (
+        "Enabling Docker units...",
+        "systemctl enable containerd docker docker.socket",
+    ),
+    ("Starting containerd...", "systemctl start containerd"),
+    (
+        "Starting Docker socket and daemon...",
+        "systemctl start docker.socket && systemctl start docker",
+    ),
+    (
+        "Waiting for Docker socket...",
+        "timeout 30 bash -c 'until [ -S /var/run/docker.sock ]; do sleep 1; done' && echo docker_ready",
+    ),
+];
+
+/// Returns `(progress message, shell command)` pairs in execution order for the given distro.
+/// Unknown distro falls back to Debian steps.
+pub fn docker_install_steps(distro: &LinuxDistro) -> &'static [(&'static str, &'static str)] {
+    if distro.uses_rpm() {
+        ROCKY_STEPS
+    } else {
+        DEBIAN_STEPS
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn cmds() -> Vec<&'static str> {
-        docker_install_steps().iter().map(|(_, c)| *c).collect()
+    fn debian_cmds() -> Vec<&'static str> {
+        docker_install_steps(&LinuxDistro::Debian)
+            .iter()
+            .map(|(_, c)| *c)
+            .collect()
     }
+
+    fn rocky_cmds(distro: LinuxDistro) -> Vec<&'static str> {
+        docker_install_steps(&distro)
+            .iter()
+            .map(|(_, c)| *c)
+            .collect()
+    }
+
+    // --- Debian ---
 
     #[test]
     fn apt_update_precedes_extrepo_install() {
-        let c = cmds();
+        let c = debian_cmds();
         let update = c.iter().position(|x| x.contains("apt update")).unwrap();
         let extrepo = c
             .iter()
@@ -46,7 +89,7 @@ mod tests {
 
     #[test]
     fn apt_update_again_after_enabling_repo() {
-        let c = cmds();
+        let c = debian_cmds();
         let enable = c.iter().position(|x| x.contains("extrepo enable")).unwrap();
         let docker = c
             .iter()
@@ -58,8 +101,67 @@ mod tests {
     }
 
     #[test]
-    fn services_started_last() {
-        let c = cmds();
+    fn debian_services_started_last() {
+        let c = debian_cmds();
         assert!(c.last().unwrap().contains("systemctl start"));
+    }
+
+    // --- Rocky ---
+
+    #[test]
+    fn rocky_steps_use_dnf() {
+        for distro in [LinuxDistro::Rocky9, LinuxDistro::Rocky10] {
+            let c = rocky_cmds(distro);
+            for cmd in &c {
+                assert!(
+                    cmd.contains("dnf")
+                        || cmd.contains("systemctl")
+                        || cmd.contains("timeout")
+                        || cmd.contains("bash"),
+                    "unexpected command in Rocky steps: {}",
+                    cmd
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn rocky_steps_no_extrepo() {
+        for distro in [LinuxDistro::Rocky9, LinuxDistro::Rocky10] {
+            let c = rocky_cmds(distro);
+            assert!(
+                !c.iter().any(|x| x.contains("extrepo")),
+                "Rocky steps must not use extrepo"
+            );
+        }
+    }
+
+    #[test]
+    fn rocky_socket_wait_is_last() {
+        for distro in [LinuxDistro::Rocky9, LinuxDistro::Rocky10] {
+            let c = rocky_cmds(distro);
+            assert!(
+                c.last().unwrap().contains("docker.sock"),
+                "last Rocky step must wait for docker socket"
+            );
+        }
+    }
+
+    #[test]
+    fn rocky_socket_unit_enabled() {
+        for distro in [LinuxDistro::Rocky9, LinuxDistro::Rocky10] {
+            let c = rocky_cmds(distro);
+            assert!(
+                c.iter().any(|x| x.contains("docker.socket")),
+                "Rocky steps must enable/start docker.socket"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_distro_falls_back_to_debian() {
+        let unknown = docker_install_steps(&LinuxDistro::Unknown);
+        let debian = docker_install_steps(&LinuxDistro::Debian);
+        assert_eq!(unknown, debian);
     }
 }

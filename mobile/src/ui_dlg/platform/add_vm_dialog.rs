@@ -40,7 +40,7 @@
 //! }
 //! ```
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
+use crate::{dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::{
@@ -48,30 +48,24 @@ use egui_material3::{
 };
 use poll_promise::Promise;
 use serde::{Deserialize, Serialize};
-use std::cell::Cell;
 
 use crate::api::gcp::compute::{Image, InstanceRequest, Metadata, MetadataItem};
 use crate::api::gcp::oauth::OAuthResult;
 use crate::api::gcp::GcpRestClient;
 use crate::calc::gcp::{get_common_machine_types, Instance, MachineType, Region};
 use crate::calc::keyring;
-use crate::config::{AppConfig, CloudPlatformConfig};
+use crate::config::AppConfig;
 
 #[cfg(not(target_arch = "wasm32"))]
 use base64::Engine;
 
 /// External IP option for VM creation
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 enum IpOption {
+    #[default]
     Ephemeral,
     Reserved(usize), // Index into available_reserved_ips
-}
-
-impl Default for IpOption {
-    fn default() -> Self {
-        IpOption::Ephemeral
-    }
 }
 
 /// Add VM dialog state machine
@@ -354,7 +348,6 @@ impl AddVmDialog {
 
         MaterialDialog::new(egui::Id::new("add_vm_dialog"), "Add VM", &mut open)
             .max_height(h)
-            .min_height(h)
             .scrollable(true)
             .dialog_type(DialogType::Form)
             .content(|ui, _open| {
@@ -772,6 +765,10 @@ impl AddVmDialog {
                 match result {
                     Ok(instance) => {
                         self.created_instance = Some(instance.clone());
+                        // Save to config NOW — before needs_refresh triggers load_rows.
+                        // render_complete runs after load_rows in the same frame, so
+                        // deferring save_vm_to_config there causes load_rows to see no VM.
+                        self.save_vm_to_config();
                         self.progress_log
                             .push(" Server created successfully!".to_string());
                         self.state = DialogState::Complete;
@@ -850,7 +847,7 @@ impl AddVmDialog {
                 }
             });
 
-            // Save VM to config (do this once when state transitions to Complete)
+            // Fallback: save again if the promise-time save failed (no-op if already saved).
             self.save_vm_to_config();
 
             ui.add_space(12.0);
@@ -915,8 +912,8 @@ impl AddVmDialog {
                         // Extract region from zone (e.g., "us-central1-a" -> "us-central1")
                         let region = self
                             .selected_zone
-                            .rsplitn(2, '-')
-                            .nth(1)
+                            .rsplit_once('-')
+                            .map(|x| x.0)
                             .unwrap_or(&self.selected_zone)
                             .to_string();
 
@@ -1655,15 +1652,20 @@ impl AddVmDialog {
         {
             let domain = format!("gcp.{}.{}", platform_name, instance_name);
             let username = "root";
+            let key_bytes = private_key.as_bytes();
 
-            // Store SSH key as binary attachment using profile's keyring handle
+            // Delete all existing entries for this domain (cleans up duplicates accumulated
+            // before this fix), then add one fresh entry. Using update+add instead would
+            // update the first entry while rev().find() reads the last — different slots
+            // when duplicates exist, causing the stale key to be returned.
+            let _ = keyring::delete_key_from_handle(kdbx_handle, &domain);
             keyring::add_key_to_handle(
                 kdbx_handle,
                 &domain,
                 username,
-                "",                             // Empty password field
-                Some(private_key.as_bytes()),   // SSH key as binary attachment
-                Some("GCP VM SSH private key"), // Notes
+                "",
+                Some(key_bytes),
+                Some("GCP VM SSH private key"),
             )
             .map_err(|e| format!("Failed to store SSH key: {}", e))?;
 

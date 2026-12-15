@@ -32,12 +32,14 @@ impl PlatformCliRunner {
                 vm_name,
                 zone,
                 machine_type,
+                source_image,
             } => {
                 self.vm.create_vm(
                     platform_name.clone(),
                     vm_name.clone(),
                     zone.clone(),
                     machine_type.clone(),
+                    source_image.clone(),
                 )?;
             }
             PlatformCommand::DeleteVM {

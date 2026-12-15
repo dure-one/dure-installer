@@ -19,8 +19,8 @@ pub fn execute_dns_list(profile: &ProfileContext) -> Result<()> {
     }
 
     println!(
-        "{:<30} {:<12} {:<20} {}",
-        "Domain", "Provider", "Platform", "Zone ID"
+        "{:<30} {:<12} {:<20} Zone ID",
+        "Domain", "Provider", "Platform"
     );
     println!("{:-<80}", "");
 
@@ -89,9 +89,7 @@ pub fn execute_dns_add(
         oauth_access_token: Some(oauth.access_token),
         oauth_refresh_token: oauth.refresh_token,
         oauth_token_expiry: Some(oauth.expires_at),
-        last_ns_check: None,
-        last_settings_check: None,
-        last_https_check: None,
+        ..Default::default()
     };
 
     config.dns_domains.push(entry);

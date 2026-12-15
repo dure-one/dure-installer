@@ -16,7 +16,6 @@
 //!
 //! Reference: docs/MSG_EXCHANGE.md section "X25519 + ChaCha20-Poly1305"
 
-use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use anyhow::{Context, Result};
 use chacha20poly1305::{
     aead::{Aead, KeyInit, OsRng},

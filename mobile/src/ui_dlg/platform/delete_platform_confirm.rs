@@ -50,21 +50,18 @@ impl DeletePlatformConfirmDialog {
             ui.heading(tr!("delete-platform-heading"));
             ui.add_space(12.0);
 
-            ui.label(format!(
-                "Are you sure you want to delete platform '{}'?",
-                self.platform_name
-            ));
+            ui.label(tr!("platform-delete-platform-question", {name: &self.platform_name}));
             ui.add_space(8.0);
 
             if self.vm_count > 0 {
                 ui.colored_label(
                     egui_material3::theme::get_global_color("error"),
-                    format!("This will also remove {} VM(s) from config!", self.vm_count),
+                    tr!("platform-delete-platform-vm-count", {count: self.vm_count}),
                 );
                 ui.add_space(4.0);
                 ui.colored_label(
                     egui::Color32::from_rgb(255, 193, 7), // Warning amber
-                    "Note: VMs will be removed from config but NOT deleted from GCP.",
+                    tr!("platform-delete-platform-vm-note"),
                 );
             } else {
                 ui.colored_label(
@@ -76,14 +73,20 @@ impl DeletePlatformConfirmDialog {
             ui.add_space(8.0);
             ui.colored_label(
                 egui_material3::theme::get_global_color("error"),
-                "This action cannot be undone!",
+                tr!("action-cannot-be-undone"),
             );
 
             ui.add_space(12.0);
 
             // Delete options
-            ui.checkbox(&mut self.delete_vms, "Delete VMs from GCP");
-            ui.checkbox(&mut self.delete_project, "Delete GCP project");
+            ui.checkbox(
+                &mut self.delete_vms,
+                tr!("platform-delete-platform-delete-vms"),
+            );
+            ui.checkbox(
+                &mut self.delete_project,
+                tr!("platform-delete-platform-delete-project"),
+            );
 
             ui.add_space(12.0);
         })

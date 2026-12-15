@@ -133,10 +133,10 @@ fn validate_translations() {
     // Scan source files for tr!() calls
     let mut missing_keys = Vec::new();
     if let Ok(entries) = glob::glob("src/**/*.rs") {
+        // Match tr!("key") and tr!("key", ...) - must start with "tr!"
+        let re = regex::Regex::new(r#"\btr!\s*\(\s*"([^"]+)""#).unwrap();
         for entry in entries.flatten() {
             if let Ok(content) = std::fs::read_to_string(&entry) {
-                // Match tr!("key") and tr!("key", ...) - must start with "tr!"
-                let re = regex::Regex::new(r#"\btr!\s*\(\s*"([^"]+)""#).unwrap();
                 for cap in re.captures_iter(&content) {
                     let key = &cap[1];
                     // Skip file paths (contain / or .)
