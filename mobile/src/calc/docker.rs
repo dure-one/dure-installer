@@ -117,8 +117,7 @@ pub async fn install_docker_daemon(
 
 /// Returns true for commands that install packages (dnf install / apt install).
 fn is_package_install_cmd(cmd: &str) -> bool {
-    let c = cmd.trim_start();
-    c.starts_with("dnf install") || c.starts_with("apt install") || c.starts_with("apt-get install")
+    cmd.contains("dnf install") || cmd.contains("apt install") || cmd.contains("apt-get install")
 }
 
 /// Execute a single Docker installation step on the remote host.
