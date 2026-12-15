@@ -121,7 +121,7 @@ impl SellerInfoTab {
                 .column(&tr!("col-representative"), col_width, false)
                 .column(&tr!("col-reg-no"), col_width, false)
                 .column(&tr!("col-domain"), col_width, false)
-                .column(&tr!("col-actions"), actions_width, false);
+                .column(&tr!("col-operations"), actions_width, false);
 
             for row in self.rows.iter() {
                 let id = row.id.clone();

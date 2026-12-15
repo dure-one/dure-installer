@@ -59,6 +59,10 @@ pub struct InstallDureState {
     #[serde(skip)]
     pub replacement_domain: Option<String>,
 
+    // Seller info to pre-fill env fields
+    #[serde(skip)]
+    pub seller_info: Option<crate::config::SellerInfoConfig>,
+
     // ACME provider configuration
     #[serde(default)]
     pub acme_provider: AcmeProvider,
@@ -102,6 +106,7 @@ impl InstallDureState {
             image_tag: "latest".to_string(),
             download_env_promise: None,
             replacement_domain: None,
+            seller_info: None,
             acme_provider: AcmeProvider::default(),
             fetch_eab_promise: None,
             eab_fetch_attempted: false,
@@ -139,10 +144,9 @@ impl InstallDureState {
             if let Some(result) = promise.ready() {
                 match result {
                     Ok(tags) => {
-                        // Extract tag names and add main/test branches
+                        // Extract tag names and add test branch (not main — unstable)
                         let mut versions: Vec<String> =
                             tags.iter().map(|t| t.name.clone()).collect();
-                        versions.push("main".to_string());
                         versions.push("test".to_string());
 
                         self.available_versions = versions;

@@ -2078,10 +2078,17 @@ impl SshTab {
                             })
                         });
 
+                    // Load first seller info entry for pre-fill
+                    let seller_info = profile.as_ref().and_then(|p| {
+                        let config = AppConfig::load_or_default(&p.config_file);
+                        config.seller_infos.into_iter().next()
+                    });
+
                     // Open new wizard dialog
                     let mut dlg = crate::ui_dlg::ssh::install_dure::InstallDure::new(host.clone())
                         .with_domain(platform_domain.clone())
-                        .with_keyring((*current_profile_kdbx).clone());
+                        .with_keyring((*current_profile_kdbx).clone())
+                        .with_seller_info(seller_info);
 
                     // Get GCP project ID and access token from platform config
                     #[cfg(not(target_arch = "wasm32"))]

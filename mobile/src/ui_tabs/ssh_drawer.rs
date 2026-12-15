@@ -248,6 +248,31 @@ fn render_status_tab(
         OperationState::Idle => {}
     }
 
+    // Copy admin password from keyring
+    if let Some(handle) = current_profile_kdbx {
+        let ip = extract_ip_from_host(&row.host);
+        let key = format!("mycart_admin@{}", ip);
+        let pw = crate::calc::keyring::list_keys_from_handle(handle)
+            .ok()
+            .and_then(|keys| keys.into_iter().find(|k| k.domain == key))
+            .map(|k| k.password);
+        ui.add_space(4.0);
+        let hover = match &pw {
+            Some(_) => format!("Copy mycart admin password for {}", ip),
+            None => "No admin password stored yet. Use 'Random PW' during installation.".to_string(),
+        };
+        if ui
+            .add_enabled(pw.is_some(), egui::Button::new("Copy Admin Password"))
+            .on_hover_text(hover)
+            .on_disabled_hover_text("No admin password stored yet. Use 'Random PW' during installation.")
+            .clicked()
+        {
+            if let Some(pw) = pw {
+                ui.ctx().copy_text(pw);
+            }
+        }
+    }
+
     // SSH action menu (copy key, etc.)
     if let Some(private_key) = &row.ssh_private_key {
         ui.add_space(8.0);

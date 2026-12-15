@@ -47,6 +47,14 @@ impl InstallDure {
         self
     }
 
+    pub fn with_seller_info(
+        mut self,
+        info: Option<crate::config::SellerInfoConfig>,
+    ) -> Self {
+        self.state.seller_info = info;
+        self
+    }
+
     pub fn should_close(&self) -> bool {
         self.state.should_close
     }
@@ -381,7 +389,9 @@ impl InstallDure {
     }
 
     fn render_config_edit(&mut self, ui: &mut egui::Ui) {
-        // ACME Provider selector
+        let mut generate_pw = false;
+
+        // ACME Provider selector + Apply Seller Info + Random PW
         ui.horizontal(|ui| {
             ui.label("ACME Provider:");
 
@@ -416,7 +426,64 @@ impl InstallDure {
                         self.update_env_fields_for_provider();
                     }
                 });
+
+            if self.state.seller_info.is_some()
+                && ui
+                    .button("Apply Seller Info")
+                    .on_hover_text("Fill seller info fields from the Seller Info tab")
+                    .clicked()
+            {
+                self.apply_seller_info();
+            }
+
+            if ui
+                .button("Random PW")
+                .on_hover_text("Generate random password for admin, prosody, and SQL fields")
+                .clicked()
+            {
+                generate_pw = true;
+            }
         });
+
+        if generate_pw {
+            let pw = Self::generate_random_password(16);
+            let admin_id = self
+                .state
+                .env_fields
+                .iter()
+                .find(|f| f.key == "MYCART_INITIAL_ADMIN_ID")
+                .map(|f| f.value.clone())
+                .unwrap_or_else(|| "admin".to_string());
+            // Always key by IP — consistent with drawer lookup regardless of domain
+            let ip = {
+                let host = &self.state.host;
+                host.split('@').nth(1).unwrap_or(host.as_str()).to_string()
+            };
+            self.set_env_field("MYCART_INITIAL_ADMIN_PW", &pw);
+            self.set_env_field("PROSODY_ADMIN_PW", &pw);
+            self.set_env_field("PROSODY_SQL_PASSWORD", &pw);
+            self.state.sync_form_to_editor();
+            if let Some(ref keyring) = self.profile_keyring {
+                let key = format!("mycart_admin@{}", ip);
+                if let Err(e) =
+                    crate::calc::keyring::upsert_key_to_handle(keyring, &key, &admin_id, &pw)
+                {
+                    dure_error!("[InstallDure] Failed to save admin password to keyring: {}", e);
+                } else {
+                    dure_info!("[InstallDure] Saved admin password to keyring: {}", key);
+                }
+            }
+        }
+
+        // Show which version was loaded
+        if let Some(idx) = self.state.selected_version {
+            if let Some(version) = self.state.available_versions.get(idx) {
+                ui.horizontal(|ui| {
+                    ui.label("Loaded:");
+                    ui.strong(version);
+                });
+            }
+        }
 
         ui.add_space(8.0);
 
@@ -517,10 +584,11 @@ impl InstallDure {
                     if let Some(ref msg) = error_msg {
                         input = input.is_error(true).error_text(msg);
                     }
-                    if let Some(ref hint) = field.description {
-                        input = input.helper_text(hint);
-                    }
                     ui.add(input);
+                    // Description below input with proper word wrap
+                    if let Some(ref hint) = field.description {
+                        ui.add(egui::Label::new(egui::RichText::new(hint).small().weak()));
+                    }
                 }
                 ControlType::Select { options } => {
                     let mut sel: Option<usize> = options.iter().position(|o| o == &field.value);
@@ -531,10 +599,11 @@ impl InstallDure {
                     for (i, opt) in options.iter().enumerate() {
                         s = s.option(i, opt.as_str());
                     }
-                    if let Some(ref hint) = field.description {
-                        s = s.helper_text(hint);
-                    }
                     ui.add(s);
+                    // Description below select with proper word wrap
+                    if let Some(ref hint) = field.description {
+                        ui.add(egui::Label::new(egui::RichText::new(hint).small().weak()));
+                    }
                     if field.enabled {
                         if let Some(idx) = sel {
                             if idx < options.len() {
@@ -599,12 +668,37 @@ impl InstallDure {
         }
     }
 
+    fn generate_random_password(length: usize) -> String {
+        use rand::Rng;
+        let chars: &[u8] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#%^&*";
+        let mut rng = rand::thread_rng();
+        (0..length)
+            .map(|_| chars[rng.gen_range(0..chars.len())] as char)
+            .collect()
+    }
+
     fn render_editor_tab(&mut self, ui: &mut egui::Ui) {
+        let theme =
+            egui_extras::syntax_highlighting::CodeTheme::from_memory(ui.ctx(), ui.style());
+        let mut layouter = |ui: &egui::Ui, string: &dyn egui::TextBuffer, wrap_width: f32| {
+            let mut layout_job = egui_extras::syntax_highlighting::highlight(
+                ui.ctx(),
+                ui.style(),
+                &theme,
+                string.as_str(),
+                "sh", // Shell script syntax — closest match for KEY=value .env format
+            );
+            layout_job.wrap.max_width = wrap_width;
+            ui.painter().layout_job(layout_job)
+        };
+
         ui.add(
             egui::TextEdit::multiline(&mut self.state.env_editor_text)
                 .code_editor()
                 .desired_width(ui.available_width() - 20.0)
-                .desired_rows(25),
+                .desired_rows(25)
+                .layouter(&mut layouter),
         );
     }
 
@@ -697,5 +791,25 @@ impl InstallDure {
     /// Remove an env field if it exists
     fn remove_env_field(&mut self, key: &str) {
         self.state.env_fields.retain(|f| f.key != key);
+    }
+
+    /// Apply seller info from state to matching .env fields
+    fn apply_seller_info(&mut self) {
+        let Some(ref info) = self.state.seller_info.clone() else {
+            return;
+        };
+        self.set_env_field("MYCART_SELLER_ENABLED", "true");
+        self.set_env_field("MYCART_SELLER_BUSINESS_NAME", &info.business_name);
+        self.set_env_field("MYCART_SELLER_REPRESENTATIVE", &info.representative);
+        self.set_env_field("MYCART_SELLER_CUSTOMER_SERVICE", &info.business_phone);
+        self.set_env_field(
+            "MYCART_SELLER_BUSINESS_REG_NUMBER",
+            &info.business_registration_no,
+        );
+        self.set_env_field("MYCART_SELLER_BUSINESS_ADDRESS", &info.business_address);
+        self.set_env_field("MYCART_SELLER_ECOMMERCE_LICENSE", &info.remote_sales_reg_no);
+        self.set_env_field("MYCART_SELLER_EMAIL", &info.business_email);
+        self.state.sync_form_to_editor();
+        dure_info!("[InstallDure] Applied seller info to env fields");
     }
 }

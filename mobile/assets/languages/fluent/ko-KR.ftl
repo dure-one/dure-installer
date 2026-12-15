@@ -1143,6 +1143,7 @@ col-business-name = 상호명
 col-representative = 대표자
 col-reg-no = 사업자등록번호
 col-actions = 작업
+col-operations = 운영
 col-domain = 도메인
 seller-delete-linked = 삭제 불가: 이 판매자는 도메인에 연결되어 있습니다.
 confirm-delete = 삭제 확인
