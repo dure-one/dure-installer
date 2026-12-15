@@ -567,14 +567,11 @@ impl MycartActor {
             .ok()
             .and_then(|b| String::from_utf8(b).ok())
             .unwrap_or_default();
-        let login_ok = crate::api::mycart::login_and_get_token(
-            &site.site_address,
-            &site.email,
-            &password,
-        )
-        .await
-        .map(|opt| opt.is_some())
-        .unwrap_or(false);
+        let login_ok =
+            crate::api::mycart::login_and_get_token(&site.site_address, &site.email, &password)
+                .await
+                .map(|opt| opt.is_some())
+                .unwrap_or(false);
         dure_info!("[MycartActor] Check Login: {}", login_ok);
         self.send_event(MycartEvent::LoginChecked {
             site_address: site_address.clone(),
