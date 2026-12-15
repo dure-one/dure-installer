@@ -237,7 +237,7 @@ pub fn execute_dns_checksettings(
 
     if is_cdn {
         println!("Mode: Behind CDN (proxied A records)");
-        match client.verify_cdn_records(zone_id, &domain, &vm_ip) {
+        match client.verify_cdn_records(zone_id, &domain, &vm_ip, None) {
             Ok(true) => println!(" CDN records correct"),
             Ok(false) => {
                 println!(" CDN records incomplete. Expected:");
@@ -252,7 +252,7 @@ pub fn execute_dns_checksettings(
         }
     } else {
         println!("Mode: Bare Host (full XMPP records)");
-        match client.verify_default_xmpp_records(zone_id, &domain, &vm_ip) {
+        match client.verify_default_xmpp_records(zone_id, &domain, &vm_ip, None) {
             Ok(true) => println!(" All XMPP records correct"),
             Ok(false) => {
                 println!(" Records incomplete. Expected:");

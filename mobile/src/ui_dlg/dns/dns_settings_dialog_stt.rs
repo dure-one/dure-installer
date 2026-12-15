@@ -30,6 +30,8 @@ pub struct DnsSettingsDialog {
     pub last_cdn_mode: Option<CdnMode>,
     pub dns_verified: Option<bool>,
     pub records_auto_detected: bool,
+    /// Pre-computed TXT record content for linked seller info (e.g. "dure-biz-kr=<z85>")
+    pub biz_txt: Option<String>,
 }
 
 impl Default for DnsSettingsDialog {
@@ -45,6 +47,7 @@ impl Default for DnsSettingsDialog {
             last_cdn_mode: None,
             dns_verified: None,
             records_auto_detected: false,
+            biz_txt: None,
         }
     }
 }

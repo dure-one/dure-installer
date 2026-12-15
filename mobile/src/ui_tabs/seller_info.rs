@@ -6,6 +6,7 @@ use egui_i18n::tr;
 use egui_material3::{data_table, MaterialButton};
 
 use crate::config::SellerInfoConfig;
+use std::collections::HashMap;
 use crate::ui_dlg::seller_info::{SellerInfoAction, SellerInfoDialog};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -36,6 +37,9 @@ pub struct SellerInfoTab {
     delete_confirm_id: Option<String>,
     #[cfg_attr(feature = "serde", serde(skip))]
     load_error: Option<String>,
+    /// seller_id → domain name
+    #[cfg_attr(feature = "serde", serde(skip))]
+    domain_map: HashMap<String, String>,
 }
 
 impl SellerInfoTab {
@@ -65,6 +69,11 @@ impl SellerInfoTab {
         if !self.loaded {
             let config = AppConfig::load_or_default(&config_path);
             self.rows = config.seller_infos.clone();
+            self.domain_map = config
+                .dns_domains
+                .iter()
+                .filter_map(|d| d.seller_info_id.as_ref().map(|id| (id.clone(), d.domain.clone())))
+                .collect();
             self.loaded = true;
         }
 
@@ -97,7 +106,7 @@ impl SellerInfoTab {
             let table_id = egui::Id::new("seller_info_table");
             let available_width = ui.available_width();
             let actions_width = 120.0_f32;
-            let col_width = ((available_width - actions_width) / 3.0).max(80.0);
+            let col_width = ((available_width - actions_width) / 4.0).max(80.0);
 
             let mut table = data_table()
                 .id(table_id)
@@ -107,6 +116,7 @@ impl SellerInfoTab {
                 .column(&tr!("col-business-name"), col_width, false)
                 .column(&tr!("col-representative"), col_width, false)
                 .column(&tr!("col-reg-no"), col_width, false)
+                .column(&tr!("col-domain"), col_width, false)
                 .column(&tr!("col-actions"), actions_width, false);
 
             for row in self.rows.iter() {
@@ -114,23 +124,34 @@ impl SellerInfoTab {
                 let business_name = row.business_name.clone();
                 let representative = row.representative.clone();
                 let reg_no = row.business_registration_no.clone();
+                let domain = self.domain_map.get(&row.id).cloned().unwrap_or_default();
                 let id_for_edit = id.clone();
                 let id_for_delete = id.clone();
 
                 table = table.row(move |r| {
                     r.cell_widget(move |ui| {
-                        ui.label(&business_name);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.label(&business_name);
+                        });
                     })
                     .cell_widget(move |ui| {
-                        ui.label(&representative);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.label(&representative);
+                        });
                     })
                     .cell_widget(move |ui| {
-                        ui.label(&reg_no);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.label(&reg_no);
+                        });
                     })
                     .cell_widget(move |ui| {
-                        ui.spacing_mut().item_spacing.y = BUTTON_VERTICAL_SPACING;
-                        ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
-                        ui.horizontal(|ui| {
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.label(&domain);
+                        });
+                    })
+                    .cell_widget(move |ui| {
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = BUTTON_HORIZONTAL_SPACING;
                             if ui.add(MaterialButton::text(tr!("edit")).small()).clicked() {
                                 ui.data_mut(|d| {
                                     d.insert_temp(
@@ -270,6 +291,11 @@ impl SellerInfoTab {
         } else {
             dure_info!("Seller info saved: {}", new_seller.business_name);
             self.rows = config.seller_infos;
+            self.domain_map = config
+                .dns_domains
+                .iter()
+                .filter_map(|d| d.seller_info_id.as_ref().map(|id| (id.clone(), d.domain.clone())))
+                .collect();
         }
     }
 

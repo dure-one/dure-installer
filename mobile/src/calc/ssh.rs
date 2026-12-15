@@ -174,11 +174,21 @@ mod desktop_impl {
         result
     }
 
-    /// Execute command over SSH
+    /// Execute command over SSH (10-minute timeout).
     pub async fn execute_command(
         host_config: &SshHostConfig,
         command: &str,
         profile_keyring: Option<&Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> Result<String> {
+        execute_command_timeout(host_config, command, profile_keyring, 600).await
+    }
+
+    /// Execute command over SSH with a custom timeout in seconds.
+    pub async fn execute_command_timeout(
+        host_config: &SshHostConfig,
+        command: &str,
+        profile_keyring: Option<&Arc<crate::calc::keyring::DatabaseHandle>>,
+        timeout_secs: u64,
     ) -> Result<String> {
         use std::time::Duration;
 
@@ -288,10 +298,16 @@ mod desktop_impl {
             Ok(output)
         });
 
-        // 10-minute timeout for command execution (docker compose pull can be slow)
-        let timeout_future = async {
-            smol::Timer::after(Duration::from_secs(600)).await;
-            anyhow::bail!("Command execution timeout (10 minutes)")
+        let mins = timeout_secs / 60;
+        let secs = timeout_secs % 60;
+        let label = if secs == 0 {
+            format!("{} minutes", mins)
+        } else {
+            format!("{} minutes {} seconds", mins, secs)
+        };
+        let timeout_future = async move {
+            smol::Timer::after(Duration::from_secs(timeout_secs)).await;
+            anyhow::bail!("Command execution timeout ({})", label)
         };
 
         smol::future::race(exec_future, timeout_future).await

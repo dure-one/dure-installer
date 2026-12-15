@@ -1097,6 +1097,7 @@ firewall-field-target-svc-acct = Target Service Accounts
 later = Later
 next = Next
 previous = Previous
+back = Back
 finish = Finish
 
 # Profile Management
@@ -1163,6 +1164,7 @@ col-business-name = Business Name
 col-representative = Representative
 col-reg-no = Registration No.
 col-actions = Actions
+col-domain = Domain
 seller-delete-linked = Cannot delete: this seller is linked to a domain.
 confirm-delete = Confirm Delete
 confirm-delete-seller = Delete this seller info? This cannot be undone.
@@ -1179,6 +1181,49 @@ seller-remote-sales-reg = Remote Sales Reg. No.
 seller-email = Business Email
 seller-domain = Linked Domain
 seller-required-fields-error = Business name, representative, and registration number are required.
+
+# Add VM Dialog
+add-vm-dialog-title = Add VM
+add-vm-step-configure = Configure
+add-vm-step-create = Create
+add-vm-step-done = Done
+add-vm-configure-heading = Configure Server
+add-vm-instance-name = Instance Name
+add-vm-name-valid = ✓ Valid name
+add-vm-name-invalid = Name must start with a letter; only lowercase letters, numbers, hyphens allowed
+add-vm-source-image = Source Image
+add-vm-loading-images = Loading images…
+add-vm-disk-size = Disk Size (GB)
+add-vm-disk-min = Minimum: 10 GB
+add-vm-swap-size = Swap Size (GB)
+add-vm-swap-auto-hint = Auto
+add-vm-swap-hint = Leave empty for automatic (0–8 GB)
+add-vm-region = Region
+add-vm-zone = Zone
+add-vm-machine-type = Machine Type
+add-vm-external-ip = External IP
+add-vm-ip-ephemeral = Ephemeral (auto-assigned)
+add-vm-complete-all-fields = Complete all fields to continue
+add-vm-creating-heading = Creating Server
+add-vm-creating-wait = Creating your GCP Compute Engine instance…
+add-vm-creating-time = This usually takes 1–2 minutes.
+add-vm-complete-heading = Setup Complete
+add-vm-complete-running = ✓ Instance is RUNNING and ready to use!
+add-vm-next-steps = Next steps
+add-vm-next-step-ssh = SSH key already configured for root access
+add-vm-next-step-firewall = Set up firewall rules if needed
+add-vm-next-step-app = Install your application
+add-vm-view-console = View in GCP Console
+add-vm-no-instance-info = Instance information not available
+add-vm-creation-failed-hint = The creation may have failed. Check the GCP Console.
+add-vm-error-heading = Error
+add-vm-fix-one-time = To fix this (one-time setup):
+add-vm-enable-api-step1 = Open the GCP Console link above
+add-vm-enable-api-step2 = Click "Enable API"
+add-vm-enable-api-step3 = Wait a few minutes for changes to propagate
+add-vm-enable-api-step4 = Return here and click "Create Server" again
+add-vm-enable-api-note = Note: This needs to be done once per GCP project.
+add-vm-start-over = ← Start Over
 
 # Install Env Dialog
 install-env-title = Configure Env — { $site }

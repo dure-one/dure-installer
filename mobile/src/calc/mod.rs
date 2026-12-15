@@ -1,6 +1,7 @@
 // controller for api, db, android  <-- calc --> ui.
 
 pub mod acme; // DNS provider utilities only (no CLI)
+pub mod biz_encode;
 pub mod audit;
 pub mod crypt;
 pub mod db;

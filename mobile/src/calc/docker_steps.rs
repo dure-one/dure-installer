@@ -28,8 +28,20 @@ static ROCKY_STEPS: &[(&str, &str)] = &[
         "dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo",
     ),
     (
+        "Importing Docker GPG key...",
+        "rpm --import https://download.docker.com/linux/centos/gpg",
+    ),
+    (
+        "Waiting for RPM lock...",
+        "timeout 300 bash -c 'while fuser /var/lib/rpm/.rpm.lock 2>/dev/null; do sleep 5; done' && echo lock_free",
+    ),
+    (
+        "Excluding container dirs from SELinux scan...",
+        "mkdir -p /var/lib/docker /var/lib/containers && grep -qxF '/var/lib/docker' /etc/selinux/fixfiles_exclude_dirs 2>/dev/null || printf '/var/lib/docker\\n/var/lib/containers\\n' >> /etc/selinux/fixfiles_exclude_dirs",
+    ),
+    (
         "Installing docker-ce...",
-        "dnf install -y --setopt=max_parallel_downloads=10 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
+        "dnf install -y --setopt=max_parallel_downloads=10 --setopt=timeout=180 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
     ),
     (
         "Enabling Docker units...",
@@ -115,9 +127,13 @@ mod tests {
             for cmd in &c {
                 assert!(
                     cmd.contains("dnf")
+                        || cmd.contains("rpm")
                         || cmd.contains("systemctl")
                         || cmd.contains("timeout")
-                        || cmd.contains("bash"),
+                        || cmd.contains("bash")
+                        || cmd.contains("mkdir")
+                        || cmd.contains("grep")
+                        || cmd.contains("printf"),
                     "unexpected command in Rocky steps: {}",
                     cmd
                 );

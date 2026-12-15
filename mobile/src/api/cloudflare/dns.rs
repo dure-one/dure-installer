@@ -700,6 +700,7 @@ impl CloudflareClient {
         zone_id: &str,
         domain: &str,
         server_ip: &str,
+        biz_txt: Option<&str>,
     ) -> Result<()> {
         dure_info!("Setting up default XMPP DNS records for domain: {}", domain);
         dure_debug!("Zone ID: {}, Server IP: {}", zone_id, server_ip);
@@ -763,6 +764,11 @@ impl CloudflareClient {
         )
         .context("Failed to upsert _xmpps-server SRV record")?;
 
+        if let Some(txt) = biz_txt {
+            self.upsert_record(zone_id, domain, "TXT", txt, Some(1), Some(false))
+                .context("Failed to upsert biz TXT record")?;
+        }
+
         dure_info!("Successfully set up all XMPP DNS records (7 records total)");
         Ok(())
     }
@@ -770,7 +776,13 @@ impl CloudflareClient {
     /// Create/update proxied A records for CDN mode (Behind CDN).
     /// Sets up 2 proxied A records: root domain and www subdomain.
     /// Uses upsert_proxied_a_record for correct proxy-aware logic per Cloudflare API.
-    pub fn create_cdn_records(&self, zone_id: &str, domain: &str, server_ip: &str) -> Result<()> {
+    pub fn create_cdn_records(
+        &self,
+        zone_id: &str,
+        domain: &str,
+        server_ip: &str,
+        biz_txt: Option<&str>,
+    ) -> Result<()> {
         dure_info!("Setting up CDN DNS records for domain: {}", domain);
 
         self.cleanup_bare_host_records(zone_id, domain)
@@ -783,13 +795,24 @@ impl CloudflareClient {
         self.upsert_proxied_a_record(zone_id, &www, server_ip)
             .context("Failed to upsert www proxied A record")?;
 
+        if let Some(txt) = biz_txt {
+            self.upsert_record(zone_id, domain, "TXT", txt, Some(1), Some(false))
+                .context("Failed to upsert biz TXT record")?;
+        }
+
         dure_info!("CDN DNS records ready (2 proxied A records)");
         Ok(())
     }
 
     /// Verify CDN mode records: checks that both root and www A records exist
     /// and are proxied (orange cloud enabled) pointing to the given server IP.
-    pub fn verify_cdn_records(&self, zone_id: &str, domain: &str, server_ip: &str) -> Result<bool> {
+    pub fn verify_cdn_records(
+        &self,
+        zone_id: &str,
+        domain: &str,
+        server_ip: &str,
+        biz_txt: Option<&str>,
+    ) -> Result<bool> {
         dure_debug!("Verifying CDN DNS records for domain: {}", domain);
 
         let records = self.get_records(zone_id)?;
@@ -801,15 +824,21 @@ impl CloudflareClient {
         let www_ok = records
             .iter()
             .any(|r| r.name == www && r.record_type == "A" && r.content == server_ip && r.proxied);
+        let txt_ok = biz_txt.map_or(true, |txt| {
+            records
+                .iter()
+                .any(|r| r.name == domain && r.record_type == "TXT" && r.content == txt)
+        });
 
-        let verified = root_ok && www_ok;
+        let verified = root_ok && www_ok && txt_ok;
         if verified {
-            dure_info!("CDN DNS records verified: both proxied A records correct");
+            dure_info!("CDN DNS records verified: proxied A records and TXT correct");
         } else {
             dure_warn!(
-                "CDN DNS records verification failed: root={} www={}",
+                "CDN DNS records verification failed: root={} www={} txt={}",
                 root_ok,
-                www_ok
+                www_ok,
+                txt_ok
             );
         }
         Ok(verified)
@@ -872,6 +901,7 @@ impl CloudflareClient {
         zone_id: &str,
         domain: &str,
         server_ip: &str,
+        biz_txt: Option<&str>,
     ) -> Result<bool> {
         dure_debug!("Verifying XMPP DNS records for domain: {}", domain);
 
@@ -908,6 +938,12 @@ impl CloudflareClient {
             .iter()
             .find(|r| r.name == format!("_xmpps-server._tcp.{}", domain) && r.record_type == "SRV");
 
+        let txt_ok = biz_txt.map_or(true, |txt| {
+            records
+                .iter()
+                .any(|r| r.name == domain && r.record_type == "TXT" && r.content == txt)
+        });
+
         // All records must exist for verification to pass
         let verified = root_a.is_some()
             && xmpp_a.is_some()
@@ -915,7 +951,8 @@ impl CloudflareClient {
             && srv_client.is_some()
             && srv_server.is_some()
             && srv_client_s.is_some()
-            && srv_server_s.is_some();
+            && srv_server_s.is_some()
+            && txt_ok;
 
         if verified {
             dure_info!("All XMPP DNS records verified successfully");
@@ -941,6 +978,9 @@ impl CloudflareClient {
             }
             if srv_server_s.is_none() {
                 dure_debug!("  Missing: _xmpps-server SRV record");
+            }
+            if !txt_ok {
+                dure_debug!("  Missing: {} TXT record (dure-biz-kr)", domain);
             }
         }
 

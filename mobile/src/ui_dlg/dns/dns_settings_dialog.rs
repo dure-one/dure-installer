@@ -53,8 +53,41 @@ impl DnsSettingsDialog {
             .result
             .as_ref()
             .map(|(r, _)| {
-                !r.fetched_records.is_empty()
-                    && records_match_mode(&r.fetched_records, self.cdn_mode())
+                // Trust the check's own verdict first
+                if !r.records_valid {
+                    return false;
+                }
+                if r.fetched_records.is_empty() {
+                    return false;
+                }
+                if !records_match_mode(&r.fetched_records, self.cdn_mode()) {
+                    return false;
+                }
+                // IP must match current vm_ip
+                if let Some(expected_ip) = &self.vm_ip {
+                    let ip_ok = r
+                        .fetched_records
+                        .iter()
+                        .filter(|rec| rec.record_type == "A")
+                        .any(|rec| &rec.value == expected_ip);
+                    if !ip_ok {
+                        return false;
+                    }
+                }
+                // biz TXT must match (if seller info is linked)
+                if let Some(expected_txt) = &self.biz_txt {
+                    let txt_ok = r
+                        .fetched_records
+                        .iter()
+                        .filter(|rec| {
+                            rec.record_type == "TXT" && rec.value.starts_with("dure-biz-kr=")
+                        })
+                        .any(|rec| &rec.value == expected_txt);
+                    if !txt_ok {
+                        return false;
+                    }
+                }
+                true
             })
             .unwrap_or(false);
 
@@ -93,6 +126,11 @@ impl DnsSettingsDialog {
                         .max_height(150.0)
                         .show(ui, |ui| {
                             for record in &check_result.fetched_records {
+                                if record.record_type == "TXT"
+                                    && !record.value.starts_with("dure-biz-kr=")
+                                {
+                                    continue;
+                                }
                                 let proxied = if record.proxied { " [proxied]" } else { "" };
                                 ui.monospace(format!(
                                     "{:<30} {:<8} {}{}",
@@ -138,6 +176,9 @@ impl DnsSettingsDialog {
                             ui.monospace(format!("_xmpps-client    SRV    5 5223 xmpp.{}", domain));
                             ui.monospace(format!("_xmpps-server    SRV    5 5270 xmpp.{}", domain));
                         }
+                    }
+                    if let Some(txt) = &self.biz_txt {
+                        ui.monospace(format!("{}    TXT    {}", domain, txt));
                     }
                 }
             });

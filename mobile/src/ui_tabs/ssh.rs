@@ -1718,15 +1718,40 @@ impl SshTab {
         if let Some(dialog) = &mut self.install_dure_dialog {
             dialog.show(ui.ctx(), vm);
 
-            // Mirror refresh progress bar: show InProgress overlay while install runs
+            // Mirror dialog step → row operation_state so the overlay tracks the wizard
+            // (the dialog consumes DureInstallCompleted via poll_events, so the main
+            //  event handler in this tab never sees it — we must mirror from dialog state)
             use crate::ui_dlg::ssh::install_dure_stt::InstallStep;
-            if matches!(dialog.state.step, InstallStep::Installing) {
-                if let Some(row) = self.rows.iter_mut().find(|r| r.host == dialog.state.host) {
-                    if !matches!(row.operation_state, OperationState::InProgress { .. }) {
-                        row.operation_state =
-                            OperationState::start(tr!("ssh-operation-install-dure"));
+            let dialog_host = dialog.state.host.clone();
+            match dialog.state.step.clone() {
+                InstallStep::Installing => {
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.host == dialog_host) {
+                        if !matches!(row.operation_state, OperationState::InProgress { .. }) {
+                            row.operation_state =
+                                OperationState::start(tr!("ssh-operation-install-dure"));
+                        }
                     }
                 }
+                InstallStep::Complete => {
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.host == dialog_host) {
+                        if matches!(row.operation_state, OperationState::InProgress { .. }) {
+                            row.dure_installed = true;
+                            let prev =
+                                std::mem::replace(&mut row.operation_state, OperationState::Idle);
+                            row.operation_state = prev.complete();
+                        }
+                    }
+                }
+                InstallStep::Error(err) => {
+                    if let Some(row) = self.rows.iter_mut().find(|r| r.host == dialog_host) {
+                        if matches!(row.operation_state, OperationState::InProgress { .. }) {
+                            let prev =
+                                std::mem::replace(&mut row.operation_state, OperationState::Idle);
+                            row.operation_state = prev.fail(err);
+                        }
+                    }
+                }
+                _ => {}
             }
 
             if dialog.should_close() {
