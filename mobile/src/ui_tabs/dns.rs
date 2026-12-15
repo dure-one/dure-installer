@@ -10,10 +10,10 @@ use crate::{dure_debug, dure_error, dure_info, dure_warn};
 use eframe::egui;
 use egui_i18n::tr;
 use egui_material3::datatable::data_table;
-use egui_material3::{badge, BadgeColor, BadgeSize, MaterialButton, MaterialDialog};
 use egui_material3::dialog::DialogType;
-use std::cell::Cell;
+use egui_material3::{badge, BadgeColor, BadgeSize, MaterialButton, MaterialDialog};
 use poll_promise::Promise;
+use std::cell::Cell;
 
 use crate::calc::profile::ProfileContext;
 use crate::storage::models::opslog::{NewOperationLog, OperationStatus};
@@ -1603,17 +1603,19 @@ impl DnsTab {
                 if is_last {
                     if can_next {
                         mat_dialog = mat_dialog
-                            .filled_action(&tr!("dns-wizard-button-add"), || finish_clicked.set(true));
+                            .filled_action(&tr!("dns-wizard-button-add"), || {
+                                finish_clicked.set(true)
+                            });
                     } else {
-                        mat_dialog = mat_dialog
-                            .filled_tonal_action(&tr!("dns-wizard-button-add"), || {});
+                        mat_dialog =
+                            mat_dialog.filled_tonal_action(&tr!("dns-wizard-button-add"), || {});
                     }
                 } else if can_next {
                     mat_dialog = mat_dialog
                         .filled_action(&tr!("dns-wizard-button-next"), || next_clicked.set(true));
                 } else {
-                    mat_dialog = mat_dialog
-                        .filled_tonal_action(&tr!("dns-wizard-button-next"), || {});
+                    mat_dialog =
+                        mat_dialog.filled_tonal_action(&tr!("dns-wizard-button-next"), || {});
                 }
 
                 mat_dialog.show(&ctx);

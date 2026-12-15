@@ -594,7 +594,6 @@ impl DnsWizard {
                 }
             }
         }
-
     }
 
     /// Step 2: Domain registration
@@ -616,6 +615,14 @@ impl DnsWizard {
                         let count = zones.len();
                         self.domains_list = zones.clone();
                         self.progress_log.push(format!("Loaded {} domains", count));
+                        // In reauth mode, auto-match the existing domain to get its zone_id
+                        if self.reauth_mode {
+                            if let Some(existing) = &self.existing_domain.clone() {
+                                if let Some(zone) = zones.iter().find(|z| &z.name == existing) {
+                                    self.selected_zone_id = Some(zone.id.clone());
+                                }
+                            }
+                        }
                         ui.ctx().request_repaint();
                     }
                     Err(err) => {
@@ -712,19 +719,13 @@ impl DnsWizard {
         ui.add_space(4.0);
 
         // Domain list from Cloudflare account
-        ui.horizontal(|ui| {
-            ui.label(tr!("dns-wizard-select-domain"));
-
-            ui.add_space(8.0);
-
-            if ui
-                .add(MaterialButton::outlined(&tr!("refresh")).small())
-                .clicked()
-            {
-                self.fetch_domains();
-                dure_info!("Refreshing domain list from Cloudflare");
-            }
-        });
+        if ui
+            .add(MaterialButton::outlined(&tr!("refresh")).small())
+            .clicked()
+        {
+            self.fetch_domains();
+            dure_info!("Refreshing domain list from Cloudflare");
+        }
         ui.add_space(4.0);
 
         // Compact outlined select for domain selection
@@ -758,7 +759,6 @@ impl DnsWizard {
                 }
             }
         }
-
     }
 
     /// Step 3: VM configuration
@@ -777,8 +777,7 @@ impl DnsWizard {
                 .max_height(300.0)
                 .show(ui, |ui| {
                     for platform in &self.available_platforms.clone() {
-                        let is_selected =
-                            self.selected_vm.as_ref() == Some(&platform.project_id);
+                        let is_selected = self.selected_vm.as_ref() == Some(&platform.project_id);
 
                         use egui_material3::theme::get_global_color;
                         let bg_color = if is_selected {

@@ -178,9 +178,7 @@ impl AddHostDialog {
                 } else if self.selected_key_domain == IMPORT_KEY_SENTINEL {
                     Some(import_idx)
                 } else {
-                    domains
-                        .iter()
-                        .position(|d| d == &self.selected_key_domain)
+                    domains.iter().position(|d| d == &self.selected_key_domain)
                 };
 
                 let mut sel = select(&mut key_idx)
