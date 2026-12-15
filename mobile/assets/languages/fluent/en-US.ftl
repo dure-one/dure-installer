@@ -270,6 +270,7 @@ switch-blacklist = Blacklist
 
 # Navigation Tabs (dure.rs)
 tab-platform = Platform
+tab-seller-info = Seller Info
 tab-server = Server
 tab-ssh = SSH
 tab-domain = Domain

@@ -270,6 +270,7 @@ switch-blacklist = 차단
 
 # Navigation Tabs (dure.rs)
 tab-platform = 플랫폼
+tab-seller-info = 판매자 정보
 tab-server = 서버
 tab-ssh = SSH
 tab-domain = 도메인

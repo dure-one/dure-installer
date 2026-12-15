@@ -640,6 +640,7 @@ impl DureApp {
             tabs_primary(&mut self.scrolling_selected)
                 .id_salt("scrolling_primary")
                 .tab(tr!("tab-platform"))
+                .tab(tr!("tab-seller-info"))
                 .tab(tr!("tab-domain"))
                 .tab(tr!("tab-ssh"))
                 .tab(tr!("tab-mycart")),
@@ -649,9 +650,10 @@ impl DureApp {
         use crate::ui_tabs::Tab;
         self.active_tab = match self.scrolling_selected {
             0 => Tab::Platform,
-            1 => Tab::Dns,
-            2 => Tab::Ssh,
-            3 => Tab::Mycart,
+            1 => Tab::SellerInfo,
+            2 => Tab::Dns,
+            3 => Tab::Ssh,
+            4 => Tab::Mycart,
             _ => Tab::Platform,
         };
 
