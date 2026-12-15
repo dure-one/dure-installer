@@ -16,6 +16,7 @@ pub mod profile_login;
 pub mod profile_login_stt;
 pub mod settings;
 pub mod settings_stt;
+pub mod seller_info;
 pub mod site;
 pub mod ssh;
 pub mod uninstall_confirm;

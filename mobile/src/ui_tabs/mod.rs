@@ -7,6 +7,7 @@ pub mod mycart; // Mycart admin management
 pub mod mycart_drawer; // Mycart drawer with Status/Logs tabs
 pub mod platform;
 pub mod platform_drawer;
+pub mod seller_info; // Seller/business identity management
 pub mod ssh;
 pub mod ssh_drawer;
 
@@ -25,25 +26,24 @@ pub mod ssh_drawer;
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub enum Tab {
     Platform,
+    SellerInfo,
+    Dns,
     Ssh,
-    Dns, // New DNS tab with Cloudflare OAuth workflow
-    Mycart, // Mycart admin management
-         // Ns tab kept in code but hidden from main tab list
+    Mycart,
 }
 
 impl Tab {
-    /// Get the display name for the tab
     pub fn name(&self) -> &'static str {
         match self {
             Tab::Platform => "Platform",
-            Tab::Ssh => "SSH",
+            Tab::SellerInfo => "Seller Info",
             Tab::Dns => "DNS",
+            Tab::Ssh => "SSH",
             Tab::Mycart => "Dure-Mycart",
         }
     }
 
-    /// Get all tabs in order (NS tab excluded - kept in code for reference)
     pub fn all() -> Vec<Tab> {
-        vec![Tab::Platform, Tab::Dns, Tab::Ssh, Tab::Mycart]
+        vec![Tab::Platform, Tab::SellerInfo, Tab::Dns, Tab::Ssh, Tab::Mycart]
     }
 }

@@ -209,6 +209,9 @@ pub struct DnsDomainConfig {
     #[cfg(feature = "gui")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_https_check: Option<crate::ui_tabs::dns::HttpsCheckResult>,
+    /// Linked seller info ID
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seller_info_id: Option<String>,
 }
 
 /// Mycart site configuration
@@ -233,6 +236,30 @@ pub struct MycartSiteConfig {
     /// Linked SSH host (IP or hostname)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssh_host: Option<String>,
+}
+
+/// Seller (business) information for legal/compliance requirements
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SellerInfoConfig {
+    /// Unique ID (UUID v4)
+    pub id: String,
+    /// Business/trade name
+    pub business_name: String,
+    /// Legal representative name
+    pub representative: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub business_phone: String,
+    /// Business registration number
+    pub business_registration_no: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub business_address: String,
+    /// Remote sales registration number (통신판매업신고번호)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub remote_sales_reg_no: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub business_email: String,
+    pub created_at: u64,
+    pub updated_at: u64,
 }
 
 /// Linux distribution variant for a remote SSH host
@@ -480,6 +507,8 @@ pub struct AppConfig {
     pub ssh_hosts: Vec<SshHostConfig>,
     #[serde(default)]
     pub mycart_sites: Vec<MycartSiteConfig>,
+    #[serde(default)]
+    pub seller_infos: Vec<SellerInfoConfig>,
 }
 
 impl AppConfig {

@@ -1153,3 +1153,39 @@ mycart-add-status-no-profile = No profile selected
 mycart-add-status-success = ✓ Site added successfully
 mycart-add-status-failed = ✗ Failed: { $error }
 mycart-add-verifying = Verifying credentials...
+
+# Seller Info Tab
+add-seller = Add Seller
+no-sellers = No seller info yet. Click "Add Seller" to add one.
+edit = Edit
+col-business-name = Business Name
+col-representative = Representative
+col-reg-no = Registration No.
+col-actions = Actions
+seller-delete-linked = Cannot delete: this seller is linked to a domain.
+confirm-delete = Confirm Delete
+confirm-delete-seller = Delete this seller info? This cannot be undone.
+
+# Seller Info Dialog
+add-seller-info-title = Add Seller Info
+edit-seller-info-title = Edit Seller Info
+seller-business-name = Business Name *
+seller-representative = Representative *
+seller-reg-no = Business Reg. No. *
+seller-phone = Business Phone
+seller-address = Business Address
+seller-remote-sales-reg = Remote Sales Reg. No.
+seller-email = Business Email
+seller-domain = Linked Domain
+seller-required-fields-error = Business name, representative, and registration number are required.
+
+# Install Env Dialog
+install-env-title = Configure Env — { $site }
+env-domain = Domain *
+env-seller = Seller Info *
+env-fields-heading = Environment Variables
+env-applied-ok = .env written successfully.
+env-select-required = Domain and Seller Info are required.
+applying = Applying…
+apply = Apply
+configure-env = Configure Env

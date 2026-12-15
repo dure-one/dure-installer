@@ -147,6 +147,12 @@ impl MycartActor {
                 job_id,
                 interval,
             } => self.set_interval(site_address, job_id, interval).await,
+
+            MycartCommand::WriteEnvFile {
+                site_address,
+                env_content,
+                profile_kdbx,
+            } => self.write_env_file(site_address, env_content, profile_kdbx).await,
         }
     }
 
@@ -426,6 +432,54 @@ impl MycartActor {
                 Err(e)
             }
         }
+    }
+
+    async fn write_env_file(
+        &mut self,
+        site_address: String,
+        env_content: String,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> anyhow::Result<()> {
+        dure_info!("[MycartActor] Writing .env for {}", site_address);
+
+        let config_path = self.get_config_path()?;
+        let config = AppConfig::load_or_default(&config_path);
+        let site = config
+            .mycart_sites
+            .iter()
+            .find(|s| s.site_address == site_address)
+            .ok_or_else(|| anyhow::anyhow!("Site not found: {}", site_address))?;
+        let host_config = mycart::resolve_ssh_host_for_site(&config, site)
+            .ok_or_else(|| anyhow::anyhow!("No SSH host for site: {}", site_address))?;
+
+        // Escape the content for single-quoted heredoc
+        let escaped = env_content.replace('\'', "'\\''");
+        let cmd = format!(
+            "mkdir -p /srv/dure-mycart/prosody-mycart-stack && printf '%s' '{}' > /srv/dure-mycart/prosody-mycart-stack/.env",
+            escaped
+        );
+
+        match crate::calc::ssh::execute_command(host_config, &cmd, profile_kdbx.as_ref()).await {
+            Ok(_) => {
+                dure_info!("[MycartActor] .env written for {}", site_address);
+                self.send_event(MycartEvent::EnvFileWritten {
+                    site_address,
+                    ok: true,
+                    error: None,
+                })
+                .await;
+            }
+            Err(e) => {
+                dure_error!("[MycartActor] .env write failed: {}", e);
+                self.send_event(MycartEvent::EnvFileWritten {
+                    site_address,
+                    ok: false,
+                    error: Some(e.to_string()),
+                })
+                .await;
+            }
+        }
+        Ok(())
     }
 
     // Phase 4: Crontab management handlers

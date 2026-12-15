@@ -87,4 +87,11 @@ pub enum MycartCommand {
         job_id: String,
         interval: String,
     },
+
+    /// Write generated .env content to the server via SSH
+    WriteEnvFile {
+        site_address: String,
+        env_content: String,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    },
 }

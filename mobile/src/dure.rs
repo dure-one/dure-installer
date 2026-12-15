@@ -132,6 +132,7 @@ pub struct DureApp {
     pub tab_platform: crate::ui_tabs::platform::PlatformTab,
     pub tab_ssh: crate::ui_tabs::ssh::SshTab,
     pub tab_dns: crate::ui_tabs::dns::DnsTab, // New DNS tab with Cloudflare OAuth
+    pub tab_seller_info: crate::ui_tabs::seller_info::SellerInfoTab,
     pub tab_mycart: crate::ui_tabs::mycart::MycartTab, // Mycart admin management
 
     // Theme reload flag (set when settings loaded from profile)
@@ -265,6 +266,7 @@ impl Default for DureApp {
             tab_platform: crate::ui_tabs::platform::PlatformTab::default(),
             tab_ssh: crate::ui_tabs::ssh::SshTab::default(),
             tab_dns: crate::ui_tabs::dns::DnsTab::default(),
+            tab_seller_info: crate::ui_tabs::seller_info::SellerInfoTab::default(),
             tab_mycart: crate::ui_tabs::mycart::MycartTab::default(),
             theme_needs_reload: false,
         }
@@ -673,6 +675,9 @@ impl DureApp {
                     // DNS tab uses Cloudflare OAuth, no config reload needed
                 }
                 Tab::Mycart => {} // Mycart tab doesn't use config loading pattern
+                Tab::SellerInfo => {
+                    self.tab_seller_info.reset_loaded();
+                }
             }
             self.previous_tab = Some(self.active_tab);
         }
@@ -701,6 +706,11 @@ impl DureApp {
                     ui.label(tr!("no-profile-selected"));
                 }
             }
+            Tab::SellerInfo => self.tab_seller_info.ui(
+                ui,
+                self.current_profile.as_ref(),
+                self.viewmodel.as_mut(),
+            ),
             Tab::Mycart => self.tab_mycart.ui(
                 &self.current_profile,
                 ui,
@@ -1509,6 +1519,7 @@ impl DureApp {
         // Reset all tabs to clear cached data
         self.tab_platform = crate::ui_tabs::platform::PlatformTab::default();
         self.tab_ssh = crate::ui_tabs::ssh::SshTab::default();
+        self.tab_seller_info = crate::ui_tabs::seller_info::SellerInfoTab::default();
         self.tab_mycart = crate::ui_tabs::mycart::MycartTab::default();
 
         // Reset ViewModel to force re-initialization with new profile data

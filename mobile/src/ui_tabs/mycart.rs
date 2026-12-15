@@ -2,6 +2,7 @@
 
 use crate::storage::models::opslog::{NewOperationLog, OperationStatus};
 use crate::ui_dlg::mycart::AddMycartDialog;
+use crate::ui_dlg::mycart::{InstallEnvAction, InstallEnvDialog};
 use crate::ui_dlg::mycart_crontab::{CrontabAction, CrontabDialog};
 use crate::{dure_debug, dure_error, dure_info};
 use eframe::egui;
@@ -93,6 +94,8 @@ enum MycartAction {
     CheckFail2BanRS(String), // site_address
     // Phase 2: Crontab dialog
     OpenCrontabDialog(String), // site_address
+    // Install env config dialog
+    OpenInstallEnv(String), // site_address
 }
 
 /// Format Unix timestamp to readable date
@@ -175,6 +178,13 @@ fn render_operations_column(
                 .clicked()
             {
                 *action_trigger = Some(MycartAction::OpenCrontabDialog(row.site_address.clone()));
+            }
+
+            if ui
+                .add(MaterialButton::outlined(&tr!("configure-env")).small())
+                .clicked()
+            {
+                *action_trigger = Some(MycartAction::OpenInstallEnv(row.site_address.clone()));
             }
 
             if ui
@@ -333,6 +343,10 @@ pub struct MycartTab {
     // Set when crontab needs reload but vm was not available (e.g. recursive call)
     #[cfg_attr(feature = "serde", serde(skip))]
     crontab_reload_pending: Option<String>,
+
+    // Install env config dialog
+    #[cfg_attr(feature = "serde", serde(skip))]
+    install_env_dialog: InstallEnvDialog,
 }
 
 impl MycartTab {
@@ -451,7 +465,7 @@ impl MycartTab {
 
         // Data table
         let table_height = ui.available_height() - 20.0;
-        self.render_table(current_profile, ui, table_height, vm, current_profile_kdbx);
+        self.render_table(current_profile, ui, table_height, vm.as_deref_mut(), current_profile_kdbx);
 
         // Add Mycart dialog
         #[cfg(not(target_arch = "wasm32"))]
@@ -548,6 +562,25 @@ impl MycartTab {
         } else {
             None
         };
+
+        // Install env config dialog
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let env_action = self.install_env_dialog.show(ui.ctx());
+            match env_action {
+                InstallEnvAction::Apply {
+                    site_address,
+                    env_content,
+                } => {
+                    if let Some(ref vm) = vm {
+                        let kdbx = (*current_profile_kdbx).clone();
+                        let _ = vm.write_env_file(site_address, env_content, kdbx);
+                    }
+                }
+                InstallEnvAction::Cancel => {}
+                InstallEnvAction::None => {}
+            }
+        }
 
         // Handle crontab dialog actions outside the borrow
         if let Some(action) = crontab_action {
@@ -1241,6 +1274,25 @@ impl MycartTab {
                         }
                     }
                 }
+                MycartEvent::EnvFileWritten {
+                    site_address,
+                    ok,
+                    error,
+                } => {
+                    dure_info!(
+                        project_id = site_address,
+                        "EnvFileWritten: ok={}", ok
+                    );
+                    self.install_env_dialog.applying = false;
+                    if ok {
+                        self.install_env_dialog.success = true;
+                        self.install_env_dialog.error = None;
+                    } else {
+                        self.install_env_dialog.error = Some(
+                            error.unwrap_or_else(|| "Unknown error".to_string()),
+                        );
+                    }
+                }
                 MycartEvent::Error { operation, error } => {
                     dure_error!("Mycart operation '{}' failed: {}", operation, error);
                     // Crontab load error: show in dialog
@@ -1605,6 +1657,30 @@ impl MycartTab {
                             vm.load_fail2banrs_nft(site.clone(), (*current_profile_kdbx).clone());
                         dure_info!(project_id = site, "Fail2BanRS check triggered for {}", site);
                     }
+                }
+            }
+            MycartAction::OpenInstallEnv(site) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(config_path) = &self.config_path {
+                    let app_config = AppConfig::load_or_default(config_path);
+                    let available_domains = app_config
+                        .dns_domains
+                        .iter()
+                        .map(|d| d.domain.clone())
+                        .collect();
+                    let available_sellers = app_config
+                        .seller_infos
+                        .iter()
+                        .map(|s| (s.id.clone(), s.business_name.clone()))
+                        .collect();
+                    // Load env fields from existing env_fields in config or empty
+                    let env_fields = vec![];
+                    self.install_env_dialog.open(
+                        site,
+                        available_domains,
+                        available_sellers,
+                        env_fields,
+                    );
                 }
             }
         }

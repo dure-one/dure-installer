@@ -2090,6 +2090,7 @@ impl DnsTab {
             last_ns_check: None,
             last_settings_check: None,
             last_https_check: None,
+            seller_info_id: None,
         });
 
         // Save config

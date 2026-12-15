@@ -1131,3 +1131,39 @@ mycart-add-status-no-profile = 프로필이 선택되지 않음
 mycart-add-status-success = ✓ 사이트가 성공적으로 추가되었습니다
 mycart-add-status-failed = ✗ 실패: { $error }
 mycart-add-verifying = 자격 증명 확인 중...
+
+# Seller Info Tab
+add-seller = 판매자 추가
+no-sellers = 판매자 정보가 없습니다. "판매자 추가"를 클릭하세요.
+edit = 편집
+col-business-name = 상호명
+col-representative = 대표자
+col-reg-no = 사업자등록번호
+col-actions = 작업
+seller-delete-linked = 삭제 불가: 이 판매자는 도메인에 연결되어 있습니다.
+confirm-delete = 삭제 확인
+confirm-delete-seller = 이 판매자 정보를 삭제하시겠습니까? 되돌릴 수 없습니다.
+
+# Seller Info Dialog
+add-seller-info-title = 판매자 정보 추가
+edit-seller-info-title = 판매자 정보 편집
+seller-business-name = 상호명 *
+seller-representative = 대표자 *
+seller-reg-no = 사업자등록번호 *
+seller-phone = 사업자 전화번호
+seller-address = 사업장 주소
+seller-remote-sales-reg = 통신판매업신고번호
+seller-email = 사업자 이메일
+seller-domain = 연결된 도메인
+seller-required-fields-error = 상호명, 대표자, 사업자등록번호는 필수 항목입니다.
+
+# Install Env Dialog
+install-env-title = 환경 설정 — { $site }
+env-domain = 도메인 *
+env-seller = 판매자 정보 *
+env-fields-heading = 환경 변수
+env-applied-ok = .env 파일이 성공적으로 작성되었습니다.
+env-select-required = 도메인과 판매자 정보는 필수입니다.
+applying = 적용 중…
+apply = 적용
+configure-env = 환경 설정
