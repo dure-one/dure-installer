@@ -495,7 +495,7 @@ fn check_windows_registry(_paths: &InstallPaths) -> bool {
 /// Install the application
 pub fn do_install() -> InstallResult {
     let paths = get_install_paths();
-    let _current_exe = match env::current_exe() {
+    let current_exe = match env::current_exe() {
         Ok(p) => p,
         Err(e) => return InstallResult::Error(format!("Failed to get current executable: {}", e)),
     };
@@ -726,7 +726,7 @@ fn install_windows(_paths: &InstallPaths, _current_exe: &PathBuf) -> Result<Stri
 
 /// Uninstall the application
 pub fn do_uninstall() -> InstallResult {
-    let _paths = get_install_paths();
+    let paths = get_install_paths();
 
     #[cfg(target_os = "linux")]
     {
