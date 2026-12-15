@@ -1399,8 +1399,17 @@ impl DnsTab {
                     })
             };
 
-            let result =
-                client.verify_default_xmpp_records(&zone_id, &domain, &vm_ip, biz_txt.as_deref());
+            // Detect CDN mode from fetched records: SRV records mean BareHost
+            let is_bare_host = fetched_records.iter().any(|r| r.record_type == "SRV");
+            let verify = |c: &CloudflareClient| {
+                if is_bare_host {
+                    c.verify_default_xmpp_records(&zone_id, &domain, &vm_ip, biz_txt.as_deref())
+                } else {
+                    c.verify_cdn_records(&zone_id, &domain, &vm_ip, biz_txt.as_deref())
+                }
+            };
+
+            let result = verify(&client);
 
             // Retry once if 401/403 authentication error (token may have expired during call)
             let result = if let Err(ref e) = result {
@@ -1419,12 +1428,7 @@ impl DnsTab {
                                 dure_info!(" Token refreshed after 401/403, retrying API call");
                                 // Create new client with refreshed token and retry
                                 client = CloudflareClient::new(new_access);
-                                client.verify_default_xmpp_records(
-                                    &zone_id,
-                                    &domain,
-                                    &vm_ip,
-                                    biz_txt.as_deref(),
-                                )
+                                verify(&client)
                             }
                             Err(refresh_err) => {
                                 dure_error!("Token refresh failed after 401/403: {}", refresh_err);

@@ -899,7 +899,8 @@ table inet filter {
                     pkg
                 )
             };
-            let output = execute_command(host_config, &cmd, profile_keyring).await?;
+            let output =
+                execute_command_timeout(host_config, &cmd, profile_keyring, 10).await?;
             if output.trim() == "missing" {
                 missing.push(pkg.to_string());
             }
@@ -940,7 +941,7 @@ table inet filter {
     /// Check Docker installation and return version
     pub async fn check_docker_version(host_config: &SshHostConfig) -> Result<Option<String>> {
         let cmd = "docker --version 2>/dev/null || echo not_installed";
-        let output = execute_command(host_config, cmd, None).await?;
+        let output = execute_command_timeout(host_config, cmd, None, 10).await?;
 
         if output.trim() == "not_installed" {
             Ok(None)
@@ -1364,7 +1365,7 @@ fi
 echo "=========================================="
 "#;
 
-    let output = execute_command(host_config, script, profile_keyring).await?;
+    let output = execute_command_timeout(host_config, script, profile_keyring, 30).await?;
     Ok(output)
 }
 
@@ -1383,7 +1384,7 @@ pub async fn get_docker_status(
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> Result<String> {
     let cmd = r#"docker ps --format "table {{.Label \"com.docker.compose.project\"}}\t{{.Names}}\t{{.Status}}" | sort"#;
-    let output = execute_command(host_config, cmd, profile_keyring).await?;
+    let output = execute_command_timeout(host_config, cmd, profile_keyring, 10).await?;
     Ok(output)
 }
 
