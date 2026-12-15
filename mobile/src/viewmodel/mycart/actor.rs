@@ -562,11 +562,19 @@ impl MycartActor {
         let host_config = mycart::resolve_ssh_host_for_site(&config, site)
             .ok_or_else(|| anyhow::anyhow!("No SSH host found for site: {}", site_address))?;
 
-        // 1. Login check
-        let login_ok = crate::calc::ssh::test_connection(host_config, profile_kdbx.as_ref())
-            .await
-            .map(|r| r.success)
-            .unwrap_or(false);
+        // 1. Login check via API POST /api/sign/in
+        let password = crate::calc::crypt::decode_base64(&site.encrypted_password)
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok())
+            .unwrap_or_default();
+        let login_ok = crate::api::mycart::login_and_get_token(
+            &site.site_address,
+            &site.email,
+            &password,
+        )
+        .await
+        .map(|opt| opt.is_some())
+        .unwrap_or(false);
         dure_info!("[MycartActor] Check Login: {}", login_ok);
         self.send_event(MycartEvent::LoginChecked {
             site_address: site_address.clone(),
