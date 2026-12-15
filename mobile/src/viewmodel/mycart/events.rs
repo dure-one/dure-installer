@@ -97,4 +97,11 @@ pub enum MycartEvent {
         operation: String,
         error: String,
     },
+
+    /// Result of writing .env to server
+    EnvFileWritten {
+        site_address: String,
+        ok: bool,
+        error: Option<String>,
+    },
 }

@@ -3330,6 +3330,7 @@ impl PlatformTab {
             let step_count = step_labels.len();
 
             MaterialDialog::new(wizard_id, tr!("platform-wizard-title"), &mut open)
+                .min_height(460.0)
                 .max_height(target_h)
                 .scrollable(true)
                 .dialog_type(dialog::DialogType::Form)
@@ -3448,17 +3449,19 @@ impl PlatformTab {
                     // ── Navigation row ──────────────────────────────────────
                     ui.separator();
                     ui.horizontal(|ui| {
-                        ui.add_enabled_ui(current_step > 0, |ui| {
-                            if ui.add(MaterialButton::text("Back")).clicked() {
-                                ui.ctx().data_mut(|d| {
-                                    d.insert_temp(wizard_id.with("step"), current_step - 1)
-                                });
+                        if current_step == 0 {
+                            if ui.add(MaterialButton::text(tr!("close"))).clicked() {
+                                *open_flag = false;
                             }
-                        });
+                        } else if ui.add(MaterialButton::text(tr!("back"))).clicked() {
+                            ui.ctx().data_mut(|d| {
+                                d.insert_temp(wizard_id.with("step"), current_step - 1)
+                            });
+                        }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if current_step + 1 >= step_count {
                                 if ui
-                                    .add_enabled(can_next, MaterialButton::filled("Finish"))
+                                    .add_enabled(can_next, MaterialButton::filled(tr!("finish")))
                                     .clicked()
                                 {
                                     finish_requested.set(true);
@@ -3468,7 +3471,7 @@ impl PlatformTab {
                                     });
                                 }
                             } else if ui
-                                .add_enabled(can_next, MaterialButton::filled("Next"))
+                                .add_enabled(can_next, MaterialButton::filled(tr!("next")))
                                 .clicked()
                             {
                                 ui.ctx().data_mut(|d| {

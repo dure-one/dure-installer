@@ -270,6 +270,7 @@ switch-blacklist = 차단
 
 # Navigation Tabs (dure.rs)
 tab-platform = 플랫폼
+tab-seller-info = 판매자 정보
 tab-server = 서버
 tab-ssh = SSH
 tab-domain = 도메인
@@ -1074,6 +1075,7 @@ firewall-field-target-svc-acct = 대상 서비스 계정
 later = 나중에
 next = 다음
 previous = 이전
+back = 뒤로
 finish = 완료
 
 # Profile Management
@@ -1131,3 +1133,84 @@ mycart-add-status-no-profile = 프로필이 선택되지 않음
 mycart-add-status-success = ✓ 사이트가 성공적으로 추가되었습니다
 mycart-add-status-failed = ✗ 실패: { $error }
 mycart-add-verifying = 자격 증명 확인 중...
+
+# Seller Info Tab
+add-seller = 판매자 추가
+no-sellers = 판매자 정보가 없습니다. "판매자 추가"를 클릭하세요.
+edit = 편집
+delete = 삭제
+col-business-name = 상호명
+col-representative = 대표자
+col-reg-no = 사업자등록번호
+col-actions = 작업
+col-domain = 도메인
+seller-delete-linked = 삭제 불가: 이 판매자는 도메인에 연결되어 있습니다.
+confirm-delete = 삭제 확인
+confirm-delete-seller = 이 판매자 정보를 삭제하시겠습니까? 되돌릴 수 없습니다.
+
+# Seller Info Dialog
+add-seller-info-title = 판매자 정보 추가
+edit-seller-info-title = 판매자 정보 편집
+seller-business-name = 상호명 *
+seller-representative = 대표자 *
+seller-reg-no = 사업자등록번호 *
+seller-phone = 사업자 전화번호
+seller-address = 사업장 주소
+seller-remote-sales-reg = 통신판매업신고번호
+seller-email = 사업자 이메일
+seller-domain = 연결된 도메인
+seller-required-fields-error = 상호명, 대표자, 사업자등록번호는 필수 항목입니다.
+
+# Add VM Dialog
+add-vm-dialog-title = VM 추가
+add-vm-step-configure = 설정
+add-vm-step-create = 생성
+add-vm-step-done = 완료
+add-vm-configure-heading = 서버 설정
+add-vm-instance-name = 인스턴스 이름
+add-vm-name-valid = ✓ 유효한 이름
+add-vm-name-invalid = 소문자로 시작하고 소문자, 숫자, 하이픈만 사용해야 합니다
+add-vm-source-image = 소스 이미지
+add-vm-loading-images = 이미지 불러오는 중…
+add-vm-disk-size = 디스크 크기 (GB)
+add-vm-disk-min = 최소: 10 GB
+add-vm-swap-size = 스왑 크기 (GB)
+add-vm-swap-auto-hint = 자동
+add-vm-swap-hint = 비워두면 자동으로 설정됩니다 (0–8 GB)
+add-vm-region = 지역
+add-vm-zone = 구역
+add-vm-machine-type = 머신 유형
+add-vm-external-ip = 외부 IP
+add-vm-ip-ephemeral = 임시 (자동 할당)
+add-vm-complete-all-fields = 계속하려면 모든 필드를 입력하세요
+add-vm-creating-heading = 서버 생성 중
+add-vm-creating-wait = GCP Compute Engine 인스턴스를 생성하고 있습니다…
+add-vm-creating-time = 보통 1–2분 정도 소요됩니다.
+add-vm-complete-heading = 설정 완료
+add-vm-complete-running = ✓ 인스턴스가 실행 중이며 사용할 준비가 되었습니다!
+add-vm-next-steps = 다음 단계
+add-vm-next-step-ssh = SSH 키가 root 접근을 위해 이미 설정되었습니다
+add-vm-next-step-firewall = 필요한 경우 방화벽 규칙을 설정하세요
+add-vm-next-step-app = 애플리케이션을 설치하세요
+add-vm-view-console = GCP 콘솔에서 보기
+add-vm-no-instance-info = 인스턴스 정보를 사용할 수 없습니다
+add-vm-creation-failed-hint = 생성이 실패했을 수 있습니다. GCP 콘솔을 확인하세요.
+add-vm-error-heading = 오류
+add-vm-fix-one-time = 해결 방법 (최초 1회 설정):
+add-vm-enable-api-step1 = 위의 GCP 콘솔 링크 열기
+add-vm-enable-api-step2 = "API 사용" 클릭
+add-vm-enable-api-step3 = 변경 사항이 적용될 때까지 몇 분 기다리기
+add-vm-enable-api-step4 = 여기로 돌아와 "서버 생성" 다시 클릭
+add-vm-enable-api-note = 참고: GCP 프로젝트당 한 번만 설정하면 됩니다.
+add-vm-start-over = ← 처음부터
+
+# Install Env Dialog
+install-env-title = 환경 설정 — { $site }
+env-domain = 도메인 *
+env-seller = 판매자 정보 *
+env-fields-heading = 환경 변수
+env-applied-ok = .env 파일이 성공적으로 작성되었습니다.
+env-select-required = 도메인과 판매자 정보는 필수입니다.
+applying = 적용 중…
+apply = 적용
+configure-env = 환경 설정

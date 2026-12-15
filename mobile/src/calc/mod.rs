@@ -2,6 +2,7 @@
 
 pub mod acme; // DNS provider utilities only (no CLI)
 pub mod audit;
+pub mod biz_encode;
 pub mod crypt;
 pub mod db;
 pub mod dns;

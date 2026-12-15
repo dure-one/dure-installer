@@ -150,6 +150,14 @@ pub struct DnsWizard {
 
     /// Tracks last-rendered cdn_mode to detect user changes and reset verified state
     last_cdn_mode: Option<CdnMode>,
+
+    /// Path to app config (used to look up seller info in step 4)
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub config_path: Option<std::path::PathBuf>,
+
+    /// TXT record content for linked seller info ("dure-biz-kr=<z85>"), computed on demand
+    #[cfg_attr(feature = "serde", serde(skip))]
+    biz_txt: Option<String>,
 }
 
 /// Platform with VM information for selection
@@ -201,6 +209,8 @@ impl DnsWizard {
             existing_domain: None,
             cdn_mode: Some(CdnMode::BehindCdn),
             last_cdn_mode: None,
+            config_path: None,
+            biz_txt: None,
         }
     }
 
@@ -934,6 +944,28 @@ impl DnsWizard {
         );
         ui.add_space(4.0);
 
+        // Compute biz_txt once when selected_domain is known
+        if self.biz_txt.is_none() {
+            if let (Some(domain), Some(config_path)) =
+                (&self.selected_domain.clone(), &self.config_path.clone())
+            {
+                let config = crate::config::AppConfig::load_or_default(config_path);
+                if let Some(seller_id) = config
+                    .dns_domains
+                    .iter()
+                    .find(|d| &d.domain == domain)
+                    .and_then(|d| d.seller_info_id.as_ref())
+                {
+                    if let Some(seller) = config.seller_infos.iter().find(|s| &s.id == seller_id) {
+                        self.biz_txt = Some(crate::calc::biz_encode::encode_biz_txt(
+                            &seller.business_registration_no,
+                            &seller.business_phone,
+                        ));
+                    }
+                }
+            }
+        }
+
         // Live record preview
         ui.group(|ui| {
             if let (Some(ip), Some(domain)) = (self.vm_ip.clone(), self.selected_domain.clone()) {
@@ -951,6 +983,9 @@ impl DnsWizard {
                         ui.monospace(format!("_xmpps-client    SRV    5 5223 xmpp.{}", domain));
                         ui.monospace(format!("_xmpps-server    SRV    5 5270 xmpp.{}", domain));
                     }
+                }
+                if let Some(txt) = &self.biz_txt {
+                    ui.monospace(format!("{}    TXT    {}", domain, txt));
                 }
             }
         });
@@ -1276,16 +1311,18 @@ impl DnsWizard {
         );
 
         let cdn_mode = self.cdn_mode.unwrap_or(CdnMode::BareHost);
+        let biz_txt = self.biz_txt.clone();
 
         let promise = poll_promise::Promise::spawn_thread("create_dns", move || {
             dure_debug!("Starting create_dns thread");
             let client = crate::api::cloudflare::CloudflareClient::new(token);
+            let biz_ref = biz_txt.as_deref();
             let result = match cdn_mode {
                 CdnMode::BehindCdn => client
-                    .create_cdn_records(&zone_id, &domain, &ip)
+                    .create_cdn_records(&zone_id, &domain, &ip, biz_ref)
                     .map_err(|e| format!("Failed to create DNS records: {}", e)),
                 CdnMode::BareHost => client
-                    .create_default_xmpp_records(&zone_id, &domain, &ip)
+                    .create_default_xmpp_records(&zone_id, &domain, &ip, biz_ref)
                     .map_err(|e| format!("Failed to create DNS records: {}", e)),
             };
 
@@ -1348,16 +1385,18 @@ impl DnsWizard {
         );
 
         let cdn_mode = self.cdn_mode.unwrap_or(CdnMode::BareHost);
+        let biz_txt = self.biz_txt.clone();
 
         let promise = poll_promise::Promise::spawn_thread("verify_dns", move || {
             dure_debug!("Starting verify_dns thread (mode={:?})", cdn_mode);
             let client = crate::api::cloudflare::CloudflareClient::new(token);
+            let biz_ref = biz_txt.as_deref();
             let result = match cdn_mode {
                 CdnMode::BehindCdn => client
-                    .verify_cdn_records(&zone_id, &domain, &ip)
+                    .verify_cdn_records(&zone_id, &domain, &ip, biz_ref)
                     .map_err(|e| format!("Failed to verify CDN records: {}", e)),
                 CdnMode::BareHost => client
-                    .verify_default_xmpp_records(&zone_id, &domain, &ip)
+                    .verify_default_xmpp_records(&zone_id, &domain, &ip, biz_ref)
                     .map_err(|e| format!("Failed to verify XMPP records: {}", e)),
             };
 

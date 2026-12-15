@@ -1648,4 +1648,19 @@ impl ViewModel {
             })
             .map_err(|e| anyhow::anyhow!("Send failed: {}", e))
     }
+
+    pub fn write_env_file(
+        &self,
+        site_address: String,
+        env_content: String,
+        profile_kdbx: Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    ) -> anyhow::Result<()> {
+        self.mycart_tx
+            .send_blocking(mycart::MycartCommand::WriteEnvFile {
+                site_address,
+                env_content,
+                profile_kdbx,
+            })
+            .map_err(|e| anyhow::anyhow!("Send failed: {}", e))
+    }
 }

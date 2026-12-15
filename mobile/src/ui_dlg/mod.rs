@@ -14,6 +14,7 @@ pub mod profile_delete;
 pub mod profile_delete_stt;
 pub mod profile_login;
 pub mod profile_login_stt;
+pub mod seller_info;
 pub mod settings;
 pub mod settings_stt;
 pub mod site;

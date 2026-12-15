@@ -132,6 +132,7 @@ pub struct DureApp {
     pub tab_platform: crate::ui_tabs::platform::PlatformTab,
     pub tab_ssh: crate::ui_tabs::ssh::SshTab,
     pub tab_dns: crate::ui_tabs::dns::DnsTab, // New DNS tab with Cloudflare OAuth
+    pub tab_seller_info: crate::ui_tabs::seller_info::SellerInfoTab,
     pub tab_mycart: crate::ui_tabs::mycart::MycartTab, // Mycart admin management
 
     // Theme reload flag (set when settings loaded from profile)
@@ -265,6 +266,7 @@ impl Default for DureApp {
             tab_platform: crate::ui_tabs::platform::PlatformTab::default(),
             tab_ssh: crate::ui_tabs::ssh::SshTab::default(),
             tab_dns: crate::ui_tabs::dns::DnsTab::default(),
+            tab_seller_info: crate::ui_tabs::seller_info::SellerInfoTab::default(),
             tab_mycart: crate::ui_tabs::mycart::MycartTab::default(),
             theme_needs_reload: false,
         }
@@ -638,6 +640,7 @@ impl DureApp {
             tabs_primary(&mut self.scrolling_selected)
                 .id_salt("scrolling_primary")
                 .tab(tr!("tab-platform"))
+                .tab(tr!("tab-seller-info"))
                 .tab(tr!("tab-domain"))
                 .tab(tr!("tab-ssh"))
                 .tab(tr!("tab-mycart")),
@@ -647,9 +650,10 @@ impl DureApp {
         use crate::ui_tabs::Tab;
         self.active_tab = match self.scrolling_selected {
             0 => Tab::Platform,
-            1 => Tab::Dns,
-            2 => Tab::Ssh,
-            3 => Tab::Mycart,
+            1 => Tab::SellerInfo,
+            2 => Tab::Dns,
+            3 => Tab::Ssh,
+            4 => Tab::Mycart,
             _ => Tab::Platform,
         };
 
@@ -673,6 +677,9 @@ impl DureApp {
                     // DNS tab uses Cloudflare OAuth, no config reload needed
                 }
                 Tab::Mycart => {} // Mycart tab doesn't use config loading pattern
+                Tab::SellerInfo => {
+                    self.tab_seller_info.reset_loaded();
+                }
             }
             self.previous_tab = Some(self.active_tab);
         }
@@ -700,6 +707,10 @@ impl DureApp {
                 } else {
                     ui.label(tr!("no-profile-selected"));
                 }
+            }
+            Tab::SellerInfo => {
+                self.tab_seller_info
+                    .ui(ui, self.current_profile.as_ref(), self.viewmodel.as_mut())
             }
             Tab::Mycart => self.tab_mycart.ui(
                 &self.current_profile,
@@ -1509,6 +1520,7 @@ impl DureApp {
         // Reset all tabs to clear cached data
         self.tab_platform = crate::ui_tabs::platform::PlatformTab::default();
         self.tab_ssh = crate::ui_tabs::ssh::SshTab::default();
+        self.tab_seller_info = crate::ui_tabs::seller_info::SellerInfoTab::default();
         self.tab_mycart = crate::ui_tabs::mycart::MycartTab::default();
 
         // Reset ViewModel to force re-initialization with new profile data

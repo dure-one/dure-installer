@@ -431,6 +431,7 @@ impl DnsTab {
                 dure_info!("Opening DNS wizard in re-auth mode for domain: {}", domain);
                 let mut wizard =
                     crate::ui_dlg::dns_wizard::DnsWizard::new_reauth(profile.name.clone(), domain);
+                wizard.config_path = Some(profile.config_file.clone());
 
                 // Load platforms from config
                 let platforms = Self::load_platforms_from_config(&profile.config_file);
@@ -553,6 +554,7 @@ impl DnsTab {
             {
                 self.show_add_dns_wizard = true;
                 let mut wizard = crate::ui_dlg::dns_wizard::DnsWizard::new(profile.name.clone());
+                wizard.config_path = Some(profile.config_file.clone());
 
                 // Load platforms from config
                 let platforms = Self::load_platforms_from_config(&profile.config_file);
@@ -983,6 +985,7 @@ impl DnsTab {
         vm_ip: &str,
         access_token: &str,
         cdn_mode: crate::ui_dlg::dns_wizard::CdnMode,
+        biz_txt: Option<String>,
     ) {
         dure_info!(project_id = domain, "Creating DNS records");
 
@@ -1008,13 +1011,14 @@ impl DnsTab {
             use crate::ui_dlg::dns_wizard::CdnMode;
 
             let client = CloudflareClient::new(access_token);
+            let biz_ref = biz_txt.as_deref();
             match cdn_mode {
                 CdnMode::BehindCdn => client
-                    .create_cdn_records(&zone_id, &domain, &vm_ip)
-                    .map_err(|e| format!("Create failed: {}", e)),
+                    .create_cdn_records(&zone_id, &domain, &vm_ip, biz_ref)
+                    .map_err(|e| format!("Create failed: {:#}", e)),
                 CdnMode::BareHost => client
-                    .create_default_xmpp_records(&zone_id, &domain, &vm_ip)
-                    .map_err(|e| format!("Create failed: {}", e)),
+                    .create_default_xmpp_records(&zone_id, &domain, &vm_ip, biz_ref)
+                    .map_err(|e| format!("Create failed: {:#}", e)),
             }
         });
 
@@ -1023,6 +1027,7 @@ impl DnsTab {
 
     fn handle_dns_setup(&mut self) {
         let cdn_mode = self.dns_settings_dialog.cdn_mode();
+        let biz_txt = self.dns_settings_dialog.biz_txt.clone();
         let setup_data = self.selected_domain.as_ref().and_then(|domain| {
             self.domain_rows
                 .iter()
@@ -1039,7 +1044,9 @@ impl DnsTab {
         });
 
         if let Some((domain, zone_id, vm_ip, token)) = setup_data {
-            self.create_dns_records_for_domain(&domain, &zone_id, &vm_ip, &token, cdn_mode);
+            self.create_dns_records_for_domain(
+                &domain, &zone_id, &vm_ip, &token, cdn_mode, biz_txt,
+            );
         }
     }
 
@@ -1361,7 +1368,7 @@ impl DnsTab {
                     .iter()
                     .filter(|r| {
                         let rt = r.record_type.to_uppercase();
-                        rt == "A" || rt == "CNAME" || rt == "SRV"
+                        rt == "A" || rt == "CNAME" || rt == "SRV" || rt == "TXT"
                     })
                     .map(|r| DnsRecordDisplay {
                         name: r.name.clone(),
@@ -1376,7 +1383,33 @@ impl DnsTab {
                 }
             };
 
-            let result = client.verify_default_xmpp_records(&zone_id, &domain, &vm_ip);
+            // Compute biz_txt for TXT record verification
+            let biz_txt: Option<String> = {
+                let cfg = crate::config::AppConfig::load_or_default(&config_path);
+                cfg.dns_domains
+                    .iter()
+                    .find(|d| d.domain == domain)
+                    .and_then(|d| d.seller_info_id.as_ref())
+                    .and_then(|id| cfg.seller_infos.iter().find(|s| &s.id == id))
+                    .map(|s| {
+                        crate::calc::biz_encode::encode_biz_txt(
+                            &s.business_registration_no,
+                            &s.business_phone,
+                        )
+                    })
+            };
+
+            // Detect CDN mode from fetched records: SRV records mean BareHost
+            let is_bare_host = fetched_records.iter().any(|r| r.record_type == "SRV");
+            let verify = |c: &CloudflareClient| {
+                if is_bare_host {
+                    c.verify_default_xmpp_records(&zone_id, &domain, &vm_ip, biz_txt.as_deref())
+                } else {
+                    c.verify_cdn_records(&zone_id, &domain, &vm_ip, biz_txt.as_deref())
+                }
+            };
+
+            let result = verify(&client);
 
             // Retry once if 401/403 authentication error (token may have expired during call)
             let result = if let Err(ref e) = result {
@@ -1395,7 +1428,7 @@ impl DnsTab {
                                 dure_info!(" Token refreshed after 401/403, retrying API call");
                                 // Create new client with refreshed token and retry
                                 client = CloudflareClient::new(new_access);
-                                client.verify_default_xmpp_records(&zone_id, &domain, &vm_ip)
+                                verify(&client)
                             }
                             Err(refresh_err) => {
                                 dure_error!("Token refresh failed after 401/403: {}", refresh_err);
@@ -1597,7 +1630,7 @@ impl DnsTab {
                 if is_first {
                     mat_dialog = mat_dialog.text_action(&tr!("close"), || close_clicked.set(true));
                 } else {
-                    mat_dialog = mat_dialog.text_action("Back", || back_clicked.set(true));
+                    mat_dialog = mat_dialog.text_action(&tr!("back"), || back_clicked.set(true));
                 }
 
                 if is_last {
@@ -1918,11 +1951,41 @@ impl DnsTab {
                     .as_ref()
                     .map(|r| r.access_token.clone()))
                 .is_some();
-            self.dns_settings_dialog.vm_ip = self
-                .selected_domain
-                .as_ref()
-                .and_then(|d| self.domain_rows.iter().find(|r| &r.domain == d))
-                .and_then(|r| r.vm_external_ip.clone());
+            // Load fresh config once per frame so IP and seller info changes
+            // (e.g. VM recreation with new IP) are reflected without a tab reload.
+            {
+                let config = crate::config::AppConfig::load_or_default(&profile.config_file);
+                self.dns_settings_dialog.vm_ip = self.selected_domain.as_ref().and_then(|domain| {
+                    let platform_id = config
+                        .dns_domains
+                        .iter()
+                        .find(|d| &d.domain == domain)
+                        .and_then(|d| d.platform_id.as_ref())?;
+                    config
+                        .platforms
+                        .iter()
+                        .find(|p| {
+                            p.name == *platform_id
+                                || p.gcp_selected_project_id.as_deref()
+                                    == Some(platform_id.as_str())
+                        })
+                        .and_then(|p| p.vms.first())
+                        .and_then(|v| v.external_ip.clone())
+                });
+                self.dns_settings_dialog.biz_txt =
+                    self.selected_domain.as_ref().and_then(|domain| {
+                        let seller_id = config
+                            .dns_domains
+                            .iter()
+                            .find(|d| &d.domain == domain)
+                            .and_then(|d| d.seller_info_id.as_ref())?;
+                        let seller = config.seller_infos.iter().find(|s| &s.id == seller_id)?;
+                        Some(crate::calc::biz_encode::encode_biz_txt(
+                            &seller.business_registration_no,
+                            &seller.business_phone,
+                        ))
+                    });
+            }
             self.dns_settings_dialog.operation_log = self.dns_operation_log.clone();
 
             match self.dns_settings_dialog.show(ui.ctx()) {
@@ -2090,6 +2153,7 @@ impl DnsTab {
             last_ns_check: None,
             last_settings_check: None,
             last_https_check: None,
+            seller_info_id: None,
         });
 
         // Save config
@@ -2762,6 +2826,7 @@ mod tests {
             "1.2.3.4",
             "token-abc",
             CdnMode::BareHost,
+            None,
         );
 
         assert!(tab.dns_create_promise.is_some());
@@ -2779,6 +2844,7 @@ mod tests {
             "1.2.3.4",
             "token-abc",
             CdnMode::BehindCdn,
+            None,
         );
 
         assert!(tab.dns_create_promise.is_some());

@@ -669,7 +669,7 @@ impl DnsActor {
         runtime::unblock(move || -> anyhow::Result<()> {
             use crate::api::cloudflare::dns::CloudflareClient;
             let client = CloudflareClient::new(token);
-            client.create_default_xmpp_records(&zone_id_clone, &domain_clone, &vm_ip)?;
+            client.create_default_xmpp_records(&zone_id_clone, &domain_clone, &vm_ip, None)?;
             Ok(())
         })
         .await?;
@@ -692,7 +692,7 @@ impl DnsActor {
         let verified = runtime::unblock(move || -> anyhow::Result<bool> {
             use crate::api::cloudflare::dns::CloudflareClient;
             let client = CloudflareClient::new(token);
-            client.verify_default_xmpp_records(&zone_id_clone, &domain_clone, &vm_ip)
+            client.verify_default_xmpp_records(&zone_id_clone, &domain_clone, &vm_ip, None)
         })
         .await?;
 

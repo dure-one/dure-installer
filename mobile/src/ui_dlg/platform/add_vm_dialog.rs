@@ -330,8 +330,12 @@ impl AddVmDialog {
         }
     }
 
-    fn state_step_labels(&self) -> Vec<&'static str> {
-        vec!["Configure", "Create", "Done"]
+    fn state_step_labels(&self) -> Vec<String> {
+        vec![
+            tr!("add-vm-step-configure"),
+            tr!("add-vm-step-create"),
+            tr!("add-vm-step-done"),
+        ]
     }
 
     /// Render the dialog UI
@@ -343,50 +347,60 @@ impl AddVmDialog {
         // Copy bool so the closure can still capture &mut self.
         let mut open = self.show;
         let h = ctx.viewport_rect().height() * 0.8;
+        let min_h = h * 0.6;
         let step_index = self.state_step_index();
         let step_labels = self.state_step_labels();
 
-        MaterialDialog::new(egui::Id::new("add_vm_dialog"), "Add VM", &mut open)
-            .max_height(h)
-            .scrollable(true)
-            .dialog_type(DialogType::Form)
-            .content(|ui, _open| {
-                // ── Step indicator ────────────────────
-                let theme = MaterialTheme::of(ui.ctx());
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (i, label) in step_labels.iter().enumerate() {
-                        if i == step_index {
-                            ui.add(MaterialButton::filled(*label));
-                        } else {
-                            ui.add(MaterialButton::text(*label));
-                        }
-                        if i + 1 < step_labels.len() {
-                            ui.label(
-                                egui::RichText::new("›")
-                                    .color(theme.color(ColorRole::OnSurfaceVariant)),
-                            );
-                        }
+        MaterialDialog::new(
+            egui::Id::new("add_vm_dialog"),
+            tr!("add-vm-dialog-title"),
+            &mut open,
+        )
+        .min_height(min_h)
+        .max_height(h)
+        .scrollable(true)
+        .dialog_type(DialogType::Form)
+        .content(|ui, _open| {
+            // ── Step indicator ────────────────────
+            let theme = MaterialTheme::of(ui.ctx());
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (i, label) in step_labels.iter().enumerate() {
+                    if i == step_index {
+                        ui.add(MaterialButton::filled(label.as_str()));
+                    } else {
+                        ui.add(MaterialButton::text(label.as_str()));
                     }
-                });
-                ui.separator();
-
-                // ── Current step body ───────────────────────────────────────
-                match self.state.clone() {
-                    DialogState::ConfigureServer => self.render_configure_server(ui),
-                    DialogState::CreatingServer => self.render_creating_server(ui),
-                    DialogState::Complete => self.render_complete(ui),
-                    DialogState::Error(err) => self.render_error(ui, &err),
+                    if i + 1 < step_labels.len() {
+                        ui.label(
+                            egui::RichText::new("›")
+                                .color(theme.color(ColorRole::OnSurfaceVariant)),
+                        );
+                    }
                 }
-            })
-            .show(ctx);
+            });
+            ui.separator();
 
-        self.show = open;
+            // ── Current step body ───────────────────────────────────────
+            match self.state.clone() {
+                DialogState::ConfigureServer => self.render_configure_server(ui),
+                DialogState::CreatingServer => self.render_creating_server(ui),
+                DialogState::Complete => self.render_complete(ui),
+                DialogState::Error(err) => self.render_error(ui, &err),
+            }
+        })
+        .show(ctx);
+
+        // X button close: apply only if dialog itself requested close.
+        // Internal hide() calls set self.show directly — don't overwrite them.
+        if !open {
+            self.show = false;
+        }
     }
 
     fn render_configure_server(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Configure Server");
+        ui.heading(tr!("add-vm-configure-heading"));
         ui.add_space(8.0);
 
         // Start image loading if not started
@@ -425,18 +439,18 @@ impl AddVmDialog {
 
         // Instance name with validation
         ui.horizontal(|ui| {
-            ui.label("Instance Name:");
+            ui.label(tr!("add-vm-instance-name"));
             ui.text_edit_singleline(&mut self.instance_name);
 
             // Show validation hint
             if !self.instance_name.is_empty() {
                 let is_valid = self.validate_instance_name(&self.instance_name);
                 if is_valid {
-                    ui.label(" Valid name");
+                    ui.label(tr!("add-vm-name-valid"));
                 } else {
                     ui.colored_label(
                         egui_material3::theme::get_global_color("error"),
-                        " Name must start with letter, contain only lowercase letters, numbers, hyphens"
+                        tr!("add-vm-name-invalid"),
                     );
                 }
             }
@@ -446,12 +460,12 @@ impl AddVmDialog {
 
         // Source Image selection
         ui.horizontal(|ui| {
-            ui.label("Source Image:");
+            ui.label(tr!("add-vm-source-image"));
             let selected_display = if self.image_promise.is_some() {
                 if self.image_retry_count > 0 {
                     format!("⏳ Retrying... ({}/3)", self.image_retry_count)
                 } else {
-                    "⏳ Loading images...".to_string()
+                    tr!("add-vm-loading-images")
                 }
             } else if let Some(img) = self
                 .available_images
@@ -481,11 +495,11 @@ impl AddVmDialog {
 
         // Disk Size input
         ui.horizontal(|ui| {
-            ui.label("Disk Size (GB):");
+            ui.label(tr!("add-vm-disk-size"));
             ui.add(egui::TextEdit::singleline(&mut self.disk_size_gb).desired_width(80.0));
             ui.colored_label(
                 egui_material3::theme::get_global_color("onSurfaceVariant"),
-                "Minimum: 10 GB",
+                tr!("add-vm-disk-min"),
             );
         });
 
@@ -501,15 +515,15 @@ impl AddVmDialog {
 
         // Swap size input (optional)
         ui.horizontal(|ui| {
-            ui.label("Swap Size (GB):");
+            ui.label(tr!("add-vm-swap-size"));
             ui.add(
                 egui::TextEdit::singleline(&mut self.swap_size_gb)
                     .desired_width(80.0)
-                    .hint_text("Auto"),
+                    .hint_text(tr!("add-vm-swap-auto-hint")),
             );
             ui.colored_label(
                 egui_material3::theme::get_global_color("onSurfaceVariant"),
-                "Leave empty for automatic (0-8GB)",
+                tr!("add-vm-swap-hint"),
             );
         });
 
@@ -528,7 +542,7 @@ impl AddVmDialog {
         // Region selection
         let prev_region = self.selected_region.clone();
         ui.horizontal(|ui| {
-            ui.label("Region:");
+            ui.label(tr!("add-vm-region"));
             // Find current region to show friendly name
             let selected_display = self
                 .available_regions
@@ -570,7 +584,7 @@ impl AddVmDialog {
             .find(|r| r.name == self.selected_region)
         {
             ui.horizontal(|ui| {
-                ui.label("Zone:");
+                ui.label(tr!("add-vm-zone"));
                 egui::ComboBox::from_id_salt("zone_combo")
                     .selected_text(&self.selected_zone)
                     .show_ui(ui, |ui| {
@@ -585,7 +599,7 @@ impl AddVmDialog {
 
         // Machine type selection
         ui.horizontal(|ui| {
-            ui.label("Machine Type:");
+            ui.label(tr!("add-vm-machine-type"));
             egui::ComboBox::from_id_salt("machine_type_combo")
                 .selected_text(&self.selected_machine_type)
                 .show_ui(ui, |ui| {
@@ -656,16 +670,17 @@ impl AddVmDialog {
 
         // External IP selection
         ui.horizontal(|ui| {
-            ui.label("External IP:");
+            ui.label(tr!("add-vm-external-ip"));
+            let ephemeral_label = tr!("add-vm-ip-ephemeral");
             egui::ComboBox::from_label("")
                 .selected_text(match &self.selected_ip_option {
-                    IpOption::Ephemeral => "Ephemeral (auto-assigned)".to_string(),
+                    IpOption::Ephemeral => ephemeral_label.clone(),
                     IpOption::Reserved(idx) => {
                         if *idx < self.available_reserved_ips.len() {
                             let addr = &self.available_reserved_ips[*idx];
                             format!("Reserved: {} ({})", addr.address, addr.name)
                         } else {
-                            "Ephemeral (auto-assigned)".to_string()
+                            ephemeral_label.clone()
                         }
                     }
                 })
@@ -673,7 +688,7 @@ impl AddVmDialog {
                     ui.selectable_value(
                         &mut self.selected_ip_option,
                         IpOption::Ephemeral,
-                        "Ephemeral (auto-assigned)",
+                        ephemeral_label,
                     );
 
                     for (idx, addr) in self.available_reserved_ips.iter().enumerate() {
@@ -711,7 +726,7 @@ impl AddVmDialog {
             && self.image_promise.is_none();
 
         if !can_create {
-            ui.label("Complete all fields");
+            ui.label(tr!("add-vm-complete-all-fields"));
             ui.add_space(8.0);
         }
 
@@ -736,16 +751,16 @@ impl AddVmDialog {
     }
 
     fn render_creating_server(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Creating Server");
+        ui.heading(tr!("add-vm-creating-heading"));
         ui.add_space(8.0);
 
         ui.spinner();
-        ui.label("Please wait while we create your GCP Compute Engine instance...");
+        ui.label(tr!("add-vm-creating-wait"));
 
         ui.add_space(8.0);
         ui.colored_label(
             egui_material3::theme::get_global_color("onSurfaceVariant"),
-            "This usually takes 1-2 minutes...",
+            tr!("add-vm-creating-time"),
         );
 
         ui.add_space(16.0);
@@ -786,7 +801,7 @@ impl AddVmDialog {
     }
 
     fn render_complete(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Setup Complete");
+        ui.heading(tr!("add-vm-complete-heading"));
         ui.add_space(8.0);
 
         if let Some(instance) = &self.created_instance {
@@ -796,7 +811,7 @@ impl AddVmDialog {
             if is_running {
                 ui.colored_label(
                     egui::Color32::from_rgb(76, 175, 80), // Success green
-                    " Instance is RUNNING and ready to use!",
+                    tr!("add-vm-complete-running"),
                 );
             } else {
                 ui.colored_label(
@@ -852,16 +867,16 @@ impl AddVmDialog {
 
             ui.add_space(12.0);
 
-            ui.label(" Next steps:");
+            ui.label(tr!("add-vm-next-steps"));
             if !is_running {
                 ui.label("  1. ⏳ Wait for instance to reach RUNNING status");
             }
-            ui.label("  2.  SSH key already configured for root access");
-            ui.label("  3.  Set up firewall rules if needed");
-            ui.label("  4.  Install your application");
+            ui.label(format!("  •  {}", tr!("add-vm-next-step-ssh")));
+            ui.label(format!("  •  {}", tr!("add-vm-next-step-firewall")));
+            ui.label(format!("  •  {}", tr!("add-vm-next-step-app")));
 
             ui.add_space(8.0);
-            ui.label(" View in GCP Console:");
+            ui.label(tr!("add-vm-view-console"));
             ui.hyperlink_to(
                 format!(
                     "https://console.cloud.google.com/compute/instances?project={}",
@@ -875,9 +890,9 @@ impl AddVmDialog {
         } else {
             ui.colored_label(
                 egui_material3::theme::get_global_color("error"),
-                " Instance information not available",
+                tr!("add-vm-no-instance-info"),
             );
-            ui.label("The creation may have failed. Check the GCP Console.");
+            ui.label(tr!("add-vm-creation-failed-hint"));
         }
 
         ui.add_space(16.0);
@@ -1012,7 +1027,7 @@ impl AddVmDialog {
     }
 
     fn render_error(&mut self, ui: &mut egui::Ui, error: &str) {
-        ui.heading(" Error");
+        ui.heading(tr!("add-vm-error-heading"));
         ui.add_space(8.0);
 
         // Check for specific API not enabled errors
@@ -1037,7 +1052,7 @@ impl AddVmDialog {
 
             ui.add_space(12.0);
 
-            ui.label("To fix this (one-time setup):");
+            ui.label(tr!("add-vm-fix-one-time"));
             ui.add_space(4.0);
 
             if let Some(proj_id) = project_id {
@@ -1046,7 +1061,7 @@ impl AddVmDialog {
                     proj_id
                 );
 
-                ui.label("1. Open: ");
+                ui.label(format!("1. {}", tr!("add-vm-enable-api-step1")));
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
@@ -1058,20 +1073,20 @@ impl AddVmDialog {
                     }
                 });
             } else {
-                ui.label("1. Open the GCP Console for your project");
+                ui.label(format!("1. {}", tr!("add-vm-enable-api-step1")));
             }
 
             ui.add_space(4.0);
-            ui.label("2. Click 'Enable API'");
+            ui.label(format!("2. {}", tr!("add-vm-enable-api-step2")));
             ui.add_space(4.0);
-            ui.label("3. Wait a few minutes for changes to propagate");
+            ui.label(format!("3. {}", tr!("add-vm-enable-api-step3")));
             ui.add_space(4.0);
-            ui.label("4. Return here and click 'Create Server' again");
+            ui.label(format!("4. {}", tr!("add-vm-enable-api-step4")));
 
             ui.add_space(12.0);
             ui.colored_label(
                 egui_material3::theme::get_global_color("onSurfaceVariant"),
-                "Note: This needs to be done once per GCP project.",
+                tr!("add-vm-enable-api-note"),
             );
 
             ui.add_space(16.0);
@@ -1084,7 +1099,10 @@ impl AddVmDialog {
                     self.state = DialogState::ConfigureServer;
                 }
 
-                if ui.button("Close").clicked() {
+                if ui
+                    .add(MaterialButton::outlined(tr!("button-close")))
+                    .clicked()
+                {
                     self.hide();
                 }
             });
@@ -1099,7 +1117,10 @@ impl AddVmDialog {
             ui.add_space(16.0);
 
             ui.horizontal(|ui| {
-                if ui.button("← Start Over").clicked() {
+                if ui
+                    .add(MaterialButton::text(tr!("add-vm-start-over")))
+                    .clicked()
+                {
                     self.state = DialogState::ConfigureServer;
                     self.progress_log.clear();
 
@@ -1112,7 +1133,10 @@ impl AddVmDialog {
                     self.available_machine_types = Vec::new();
                 }
 
-                if ui.button("Close").clicked() {
+                if ui
+                    .add(MaterialButton::outlined(tr!("button-close")))
+                    .clicked()
+                {
                     self.hide();
                 }
             });

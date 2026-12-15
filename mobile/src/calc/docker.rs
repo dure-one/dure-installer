@@ -101,19 +101,39 @@ pub async fn install_docker_daemon(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> Result<()> {
+    // If docker binary already exists, skip package install steps.
+    // Rocky Linux SELinux fixfiles post-install can take 30-50 min; a prior timed-out
+    // attempt may have left the packages installed with fixfiles still running.
+    let already_installed = is_docker_installed(host_config).await.unwrap_or(false);
+
     for (_, cmd) in super::docker_steps::docker_install_steps(&host_config.distro) {
+        if already_installed && is_package_install_cmd(cmd) {
+            continue;
+        }
         run_docker_step(host_config, cmd, profile_keyring).await?;
     }
     Ok(())
 }
 
+/// Returns true for commands that install packages (dnf install / apt install).
+fn is_package_install_cmd(cmd: &str) -> bool {
+    cmd.contains("dnf install") || cmd.contains("apt install") || cmd.contains("apt-get install")
+}
+
 /// Execute a single Docker installation step on the remote host.
+/// Package install commands get a 40-minute timeout due to SELinux fixfiles post-install
+/// on Rocky Linux (relabels all changed file contexts, can take 30-50 min).
 pub async fn run_docker_step(
     host_config: &SshHostConfig,
     command: &str,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> Result<()> {
-    ssh::execute_command(host_config, command, profile_keyring).await?;
+    let timeout = if is_package_install_cmd(command) {
+        900
+    } else {
+        600
+    };
+    ssh::execute_command_timeout(host_config, command, profile_keyring, timeout).await?;
     Ok(())
 }
 
