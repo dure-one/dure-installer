@@ -465,7 +465,13 @@ impl MycartTab {
 
         // Data table
         let table_height = ui.available_height() - 20.0;
-        self.render_table(current_profile, ui, table_height, vm.as_deref_mut(), current_profile_kdbx);
+        self.render_table(
+            current_profile,
+            ui,
+            table_height,
+            vm.as_deref_mut(),
+            current_profile_kdbx,
+        );
 
         // Add Mycart dialog
         #[cfg(not(target_arch = "wasm32"))]
@@ -1279,18 +1285,14 @@ impl MycartTab {
                     ok,
                     error,
                 } => {
-                    dure_info!(
-                        project_id = site_address,
-                        "EnvFileWritten: ok={}", ok
-                    );
+                    dure_info!(project_id = site_address, "EnvFileWritten: ok={}", ok);
                     self.install_env_dialog.applying = false;
                     if ok {
                         self.install_env_dialog.success = true;
                         self.install_env_dialog.error = None;
                     } else {
-                        self.install_env_dialog.error = Some(
-                            error.unwrap_or_else(|| "Unknown error".to_string()),
-                        );
+                        self.install_env_dialog.error =
+                            Some(error.unwrap_or_else(|| "Unknown error".to_string()));
                     }
                 }
                 MycartEvent::Error { operation, error } => {

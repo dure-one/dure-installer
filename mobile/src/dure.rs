@@ -708,11 +708,10 @@ impl DureApp {
                     ui.label(tr!("no-profile-selected"));
                 }
             }
-            Tab::SellerInfo => self.tab_seller_info.ui(
-                ui,
-                self.current_profile.as_ref(),
-                self.viewmodel.as_mut(),
-            ),
+            Tab::SellerInfo => {
+                self.tab_seller_info
+                    .ui(ui, self.current_profile.as_ref(), self.viewmodel.as_mut())
+            }
             Tab::Mycart => self.tab_mycart.ui(
                 &self.current_profile,
                 ui,

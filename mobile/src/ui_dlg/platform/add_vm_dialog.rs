@@ -351,42 +351,46 @@ impl AddVmDialog {
         let step_index = self.state_step_index();
         let step_labels = self.state_step_labels();
 
-        MaterialDialog::new(egui::Id::new("add_vm_dialog"), tr!("add-vm-dialog-title"), &mut open)
-            .min_height(min_h)
-            .max_height(h)
-            .scrollable(true)
-            .dialog_type(DialogType::Form)
-            .content(|ui, _open| {
-                // ── Step indicator ────────────────────
-                let theme = MaterialTheme::of(ui.ctx());
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (i, label) in step_labels.iter().enumerate() {
-                        if i == step_index {
-                            ui.add(MaterialButton::filled(label.as_str()));
-                        } else {
-                            ui.add(MaterialButton::text(label.as_str()));
-                        }
-                        if i + 1 < step_labels.len() {
-                            ui.label(
-                                egui::RichText::new("›")
-                                    .color(theme.color(ColorRole::OnSurfaceVariant)),
-                            );
-                        }
+        MaterialDialog::new(
+            egui::Id::new("add_vm_dialog"),
+            tr!("add-vm-dialog-title"),
+            &mut open,
+        )
+        .min_height(min_h)
+        .max_height(h)
+        .scrollable(true)
+        .dialog_type(DialogType::Form)
+        .content(|ui, _open| {
+            // ── Step indicator ────────────────────
+            let theme = MaterialTheme::of(ui.ctx());
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (i, label) in step_labels.iter().enumerate() {
+                    if i == step_index {
+                        ui.add(MaterialButton::filled(label.as_str()));
+                    } else {
+                        ui.add(MaterialButton::text(label.as_str()));
                     }
-                });
-                ui.separator();
-
-                // ── Current step body ───────────────────────────────────────
-                match self.state.clone() {
-                    DialogState::ConfigureServer => self.render_configure_server(ui),
-                    DialogState::CreatingServer => self.render_creating_server(ui),
-                    DialogState::Complete => self.render_complete(ui),
-                    DialogState::Error(err) => self.render_error(ui, &err),
+                    if i + 1 < step_labels.len() {
+                        ui.label(
+                            egui::RichText::new("›")
+                                .color(theme.color(ColorRole::OnSurfaceVariant)),
+                        );
+                    }
                 }
-            })
-            .show(ctx);
+            });
+            ui.separator();
+
+            // ── Current step body ───────────────────────────────────────
+            match self.state.clone() {
+                DialogState::ConfigureServer => self.render_configure_server(ui),
+                DialogState::CreatingServer => self.render_creating_server(ui),
+                DialogState::Complete => self.render_complete(ui),
+                DialogState::Error(err) => self.render_error(ui, &err),
+            }
+        })
+        .show(ctx);
 
         // X button close: apply only if dialog itself requested close.
         // Internal hide() calls set self.show directly — don't overwrite them.
@@ -1095,7 +1099,10 @@ impl AddVmDialog {
                     self.state = DialogState::ConfigureServer;
                 }
 
-                if ui.add(MaterialButton::outlined(tr!("button-close"))).clicked() {
+                if ui
+                    .add(MaterialButton::outlined(tr!("button-close")))
+                    .clicked()
+                {
                     self.hide();
                 }
             });
@@ -1110,7 +1117,10 @@ impl AddVmDialog {
             ui.add_space(16.0);
 
             ui.horizontal(|ui| {
-                if ui.add(MaterialButton::text(tr!("add-vm-start-over"))).clicked() {
+                if ui
+                    .add(MaterialButton::text(tr!("add-vm-start-over")))
+                    .clicked()
+                {
                     self.state = DialogState::ConfigureServer;
                     self.progress_log.clear();
 
@@ -1123,7 +1133,10 @@ impl AddVmDialog {
                     self.available_machine_types = Vec::new();
                 }
 
-                if ui.add(MaterialButton::outlined(tr!("button-close"))).clicked() {
+                if ui
+                    .add(MaterialButton::outlined(tr!("button-close")))
+                    .clicked()
+                {
                     self.hide();
                 }
             });

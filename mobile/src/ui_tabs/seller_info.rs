@@ -6,8 +6,8 @@ use egui_i18n::tr;
 use egui_material3::{data_table, MaterialButton};
 
 use crate::config::SellerInfoConfig;
-use std::collections::HashMap;
 use crate::ui_dlg::seller_info::{SellerInfoAction, SellerInfoDialog};
+use std::collections::HashMap;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::calc::profile::ProfileContext;
@@ -72,20 +72,24 @@ impl SellerInfoTab {
             self.domain_map = config
                 .dns_domains
                 .iter()
-                .filter_map(|d| d.seller_info_id.as_ref().map(|id| (id.clone(), d.domain.clone())))
+                .filter_map(|d| {
+                    d.seller_info_id
+                        .as_ref()
+                        .map(|id| (id.clone(), d.domain.clone()))
+                })
                 .collect();
             self.loaded = true;
         }
 
         // --- Toolbar ---
         ui.horizontal(|ui| {
-            if ui
-                .add(MaterialButton::filled(tr!("add-seller")))
-                .clicked()
-            {
+            if ui.add(MaterialButton::filled(tr!("add-seller"))).clicked() {
                 let config = AppConfig::load_or_default(&config_path);
-                let domains: Vec<String> =
-                    config.dns_domains.iter().map(|d| d.domain.clone()).collect();
+                let domains: Vec<String> = config
+                    .dns_domains
+                    .iter()
+                    .map(|d| d.domain.clone())
+                    .collect();
                 self.seller_dialog.open_add(domains);
             }
         });
@@ -160,7 +164,10 @@ impl SellerInfoTab {
                                     );
                                 });
                             }
-                            if ui.add(MaterialButton::text(tr!("delete")).small()).clicked() {
+                            if ui
+                                .add(MaterialButton::text(tr!("delete")).small())
+                                .clicked()
+                            {
                                 ui.data_mut(|d| {
                                     d.insert_temp(
                                         egui::Id::new("seller_pending_action"),
@@ -184,15 +191,16 @@ impl SellerInfoTab {
             if let Some(action) =
                 ui.data(|d| d.get_temp::<SellerAction>(egui::Id::new("seller_pending_action")))
             {
-                ui.data_mut(|d| {
-                    d.remove::<SellerAction>(egui::Id::new("seller_pending_action"))
-                });
+                ui.data_mut(|d| d.remove::<SellerAction>(egui::Id::new("seller_pending_action")));
                 match action {
                     SellerAction::Edit(id) => {
                         if let Some(seller) = self.rows.iter().find(|s| s.id == id).cloned() {
                             let config = AppConfig::load_or_default(&config_path);
-                            let domains: Vec<String> =
-                                config.dns_domains.iter().map(|d| d.domain.clone()).collect();
+                            let domains: Vec<String> = config
+                                .dns_domains
+                                .iter()
+                                .map(|d| d.domain.clone())
+                                .collect();
                             let linked = config
                                 .dns_domains
                                 .iter()
@@ -229,10 +237,7 @@ impl SellerInfoTab {
                         if ui.add(MaterialButton::text(tr!("cancel"))).clicked() {
                             self.delete_confirm_id = None;
                         }
-                        if ui
-                            .add(MaterialButton::filled(tr!("delete")))
-                            .clicked()
-                        {
+                        if ui.add(MaterialButton::filled(tr!("delete"))).clicked() {
                             self.apply_delete(&del_id, &config_path);
                             self.delete_confirm_id = None;
                         }
@@ -280,7 +285,11 @@ impl SellerInfoTab {
             }
         }
         if let Some(domain_name) = &domain {
-            if let Some(d) = config.dns_domains.iter_mut().find(|d| &d.domain == domain_name) {
+            if let Some(d) = config
+                .dns_domains
+                .iter_mut()
+                .find(|d| &d.domain == domain_name)
+            {
                 d.seller_info_id = Some(new_seller.id.clone());
             }
         }
@@ -294,7 +303,11 @@ impl SellerInfoTab {
             self.domain_map = config
                 .dns_domains
                 .iter()
-                .filter_map(|d| d.seller_info_id.as_ref().map(|id| (id.clone(), d.domain.clone())))
+                .filter_map(|d| {
+                    d.seller_info_id
+                        .as_ref()
+                        .map(|id| (id.clone(), d.domain.clone()))
+                })
                 .collect();
         }
     }

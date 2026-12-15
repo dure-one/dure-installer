@@ -1954,26 +1954,24 @@ impl DnsTab {
             // Load fresh config once per frame so IP and seller info changes
             // (e.g. VM recreation with new IP) are reflected without a tab reload.
             {
-                let config =
-                    crate::config::AppConfig::load_or_default(&profile.config_file);
-                self.dns_settings_dialog.vm_ip =
-                    self.selected_domain.as_ref().and_then(|domain| {
-                        let platform_id = config
-                            .dns_domains
-                            .iter()
-                            .find(|d| &d.domain == domain)
-                            .and_then(|d| d.platform_id.as_ref())?;
-                        config
-                            .platforms
-                            .iter()
-                            .find(|p| {
-                                p.name == *platform_id
-                                    || p.gcp_selected_project_id.as_deref()
-                                        == Some(platform_id.as_str())
-                            })
-                            .and_then(|p| p.vms.first())
-                            .and_then(|v| v.external_ip.clone())
-                    });
+                let config = crate::config::AppConfig::load_or_default(&profile.config_file);
+                self.dns_settings_dialog.vm_ip = self.selected_domain.as_ref().and_then(|domain| {
+                    let platform_id = config
+                        .dns_domains
+                        .iter()
+                        .find(|d| &d.domain == domain)
+                        .and_then(|d| d.platform_id.as_ref())?;
+                    config
+                        .platforms
+                        .iter()
+                        .find(|p| {
+                            p.name == *platform_id
+                                || p.gcp_selected_project_id.as_deref()
+                                    == Some(platform_id.as_str())
+                        })
+                        .and_then(|p| p.vms.first())
+                        .and_then(|v| v.external_ip.clone())
+                });
                 self.dns_settings_dialog.biz_txt =
                     self.selected_domain.as_ref().and_then(|domain| {
                         let seller_id = config
@@ -1981,8 +1979,7 @@ impl DnsTab {
                             .iter()
                             .find(|d| &d.domain == domain)
                             .and_then(|d| d.seller_info_id.as_ref())?;
-                        let seller =
-                            config.seller_infos.iter().find(|s| &s.id == seller_id)?;
+                        let seller = config.seller_infos.iter().find(|s| &s.id == seller_id)?;
                         Some(crate::calc::biz_encode::encode_biz_txt(
                             &seller.business_registration_no,
                             &seller.business_phone,

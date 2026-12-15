@@ -24,9 +24,7 @@ impl SellerInfoDialog {
         let available_domains = self.available_domains.clone();
 
         // Convert to select space: 0 = "none", i+1 = domain[i]
-        let domain_select = Cell::new(Some(
-            self.selected_domain_idx.map(|i| i + 1).unwrap_or(0),
-        ));
+        let domain_select = Cell::new(Some(self.selected_domain_idx.map(|i| i + 1).unwrap_or(0)));
 
         let business_name = Cell::new(self.business_name.clone());
         let representative = Cell::new(self.representative.clone());
@@ -113,13 +111,10 @@ impl SellerInfoDialog {
         self.business_address = business_address.into_inner();
         self.remote_sales_reg_no = remote_sales_reg_no.into_inner();
         self.business_email = business_email.into_inner();
-        self.selected_domain_idx = domain_select.get().and_then(|i| {
-            if i == 0 {
-                None
-            } else {
-                Some(i - 1)
-            }
-        });
+        self.selected_domain_idx =
+            domain_select
+                .get()
+                .and_then(|i| if i == 0 { None } else { Some(i - 1) });
 
         if cancel_clicked.get() {
             self.close();

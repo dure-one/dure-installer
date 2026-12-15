@@ -865,7 +865,10 @@ impl CloudflareClient {
         let all_records = match self.get_records(zone_id) {
             Ok(r) => r,
             Err(e) => {
-                dure_warn!("Could not fetch records for Bare Host cleanup (skipping): {:#}", e);
+                dure_warn!(
+                    "Could not fetch records for Bare Host cleanup (skipping): {:#}",
+                    e
+                );
                 return Ok(());
             }
         };
@@ -887,7 +890,9 @@ impl CloudflareClient {
             {
                 match self.delete_record(zone_id, &record.id) {
                     Ok(()) => deleted += 1,
-                    Err(e) => dure_warn!("Failed to delete {} {} (non-fatal): {:#}", name, rtype, e),
+                    Err(e) => {
+                        dure_warn!("Failed to delete {} {} (non-fatal): {:#}", name, rtype, e)
+                    }
                 }
             }
         }
@@ -904,7 +909,10 @@ impl CloudflareClient {
 
         let www = format!("www.{}", domain);
         if let Err(e) = self.delete_record_if_exists(zone_id, &www, "A") {
-            dure_warn!("Failed to delete www A during CDN cleanup (non-fatal): {:#}", e);
+            dure_warn!(
+                "Failed to delete www A during CDN cleanup (non-fatal): {:#}",
+                e
+            );
         }
 
         dure_info!("CDN cleanup complete");

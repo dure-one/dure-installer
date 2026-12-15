@@ -128,7 +128,11 @@ pub async fn run_docker_step(
     command: &str,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> Result<()> {
-    let timeout = if is_package_install_cmd(command) { 900 } else { 600 };
+    let timeout = if is_package_install_cmd(command) {
+        900
+    } else {
+        600
+    };
     ssh::execute_command_timeout(host_config, command, profile_keyring, timeout).await?;
     Ok(())
 }

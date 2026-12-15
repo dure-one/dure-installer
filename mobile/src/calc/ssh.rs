@@ -899,8 +899,7 @@ table inet filter {
                     pkg
                 )
             };
-            let output =
-                execute_command_timeout(host_config, &cmd, profile_keyring, 10).await?;
+            let output = execute_command_timeout(host_config, &cmd, profile_keyring, 10).await?;
             if output.trim() == "missing" {
                 missing.push(pkg.to_string());
             }

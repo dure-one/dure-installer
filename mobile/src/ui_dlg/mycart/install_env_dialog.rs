@@ -83,14 +83,16 @@ impl InstallEnvDialog {
                     ui.label(egui::RichText::new(tr!("env-fields-heading")).strong());
                     ui.add_space(4.0);
 
-                    egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                        for (key, _val, enabled) in &env_fields_snapshot {
-                            if !enabled {
-                                continue;
+                    egui::ScrollArea::vertical()
+                        .max_height(300.0)
+                        .show(ui, |ui| {
+                            for (key, _val, enabled) in &env_fields_snapshot {
+                                if !enabled {
+                                    continue;
+                                }
+                                ui.label(key);
                             }
-                            ui.label(key);
-                        }
-                    });
+                        });
                 }
 
                 if let Some(err) = &error {

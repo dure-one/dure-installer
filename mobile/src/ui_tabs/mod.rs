@@ -44,6 +44,12 @@ impl Tab {
     }
 
     pub fn all() -> Vec<Tab> {
-        vec![Tab::Platform, Tab::SellerInfo, Tab::Dns, Tab::Ssh, Tab::Mycart]
+        vec![
+            Tab::Platform,
+            Tab::SellerInfo,
+            Tab::Dns,
+            Tab::Ssh,
+            Tab::Mycart,
+        ]
     }
 }

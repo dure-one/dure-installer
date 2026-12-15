@@ -37,5 +37,4 @@ impl AddPlatformDialog {
         self.existing_email = None;
         self.oauth_account_mismatch = None;
     }
-
 }

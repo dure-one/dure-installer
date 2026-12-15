@@ -152,7 +152,10 @@ impl MycartActor {
                 site_address,
                 env_content,
                 profile_kdbx,
-            } => self.write_env_file(site_address, env_content, profile_kdbx).await,
+            } => {
+                self.write_env_file(site_address, env_content, profile_kdbx)
+                    .await
+            }
         }
     }
 

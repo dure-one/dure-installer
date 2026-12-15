@@ -36,7 +36,12 @@ impl SellerInfoDialog {
         self.available_domains = available_domains;
     }
 
-    pub fn open_edit(&mut self, seller: &SellerInfoConfig, available_domains: Vec<String>, linked_domain: Option<&str>) {
+    pub fn open_edit(
+        &mut self,
+        seller: &SellerInfoConfig,
+        available_domains: Vec<String>,
+        linked_domain: Option<&str>,
+    ) {
         self.open = true;
         self.edit_id = Some(seller.id.clone());
         self.business_name = seller.business_name.clone();
@@ -47,8 +52,8 @@ impl SellerInfoDialog {
         self.remote_sales_reg_no = seller.remote_sales_reg_no.clone();
         self.business_email = seller.business_email.clone();
         self.available_domains = available_domains.clone();
-        self.selected_domain_idx = linked_domain
-            .and_then(|d| available_domains.iter().position(|s| s == d));
+        self.selected_domain_idx =
+            linked_domain.and_then(|d| available_domains.iter().position(|s| s == d));
         self.error = None;
     }
 
