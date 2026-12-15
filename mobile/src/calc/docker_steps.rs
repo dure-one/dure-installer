@@ -40,8 +40,8 @@ static ROCKY_STEPS: &[(&str, &str)] = &[
         "mkdir -p /var/lib/docker /var/lib/containers && grep -qxF '/var/lib/docker' /etc/selinux/fixfiles_exclude_dirs 2>/dev/null || printf '/var/lib/docker\\n/var/lib/containers\\n' >> /etc/selinux/fixfiles_exclude_dirs",
     ),
     (
-        "Installing docker-ce...",
-        "dnf install -y --setopt=max_parallel_downloads=10 --setopt=timeout=180 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
+        "Installing docker-ce (killing restorecon after 120 s to avoid SELinux hang)...",
+        "bash -c 'dnf install -y --setopt=max_parallel_downloads=10 --setopt=timeout=180 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin & DNF_PID=$!; sleep 120; kill -9 $(pgrep restorecon) 2>/dev/null; wait $DNF_PID'",
     ),
     (
         "Enabling Docker units...",
