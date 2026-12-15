@@ -1015,10 +1015,10 @@ impl DnsTab {
             match cdn_mode {
                 CdnMode::BehindCdn => client
                     .create_cdn_records(&zone_id, &domain, &vm_ip, biz_ref)
-                    .map_err(|e| format!("Create failed: {}", e)),
+                    .map_err(|e| format!("Create failed: {:#}", e)),
                 CdnMode::BareHost => client
                     .create_default_xmpp_records(&zone_id, &domain, &vm_ip, biz_ref)
-                    .map_err(|e| format!("Create failed: {}", e)),
+                    .map_err(|e| format!("Create failed: {:#}", e)),
             }
         });
 

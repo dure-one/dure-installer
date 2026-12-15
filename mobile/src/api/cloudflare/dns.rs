@@ -858,37 +858,54 @@ impl CloudflareClient {
     /// Remove Bare Host records before switching to Behind CDN mode.
     /// Deletes: www CNAME, xmpp A, and all 4 SRV records.
     /// Does NOT touch root domain A — upsert handles it in place.
+    /// Best-effort: individual delete failures are logged but do not abort the caller.
     pub fn cleanup_bare_host_records(&self, zone_id: &str, domain: &str) -> Result<()> {
         dure_info!("Cleaning up Bare Host records for domain: {}", domain);
 
-        let www = format!("www.{}", domain);
-        let xmpp = format!("xmpp.{}", domain);
+        let all_records = match self.get_records(zone_id) {
+            Ok(r) => r,
+            Err(e) => {
+                dure_warn!("Could not fetch records for Bare Host cleanup (skipping): {:#}", e);
+                return Ok(());
+            }
+        };
 
-        self.delete_record_if_exists(zone_id, &www, "CNAME")
-            .context("Failed to delete www CNAME")?;
-        self.delete_record_if_exists(zone_id, &xmpp, "A")
-            .context("Failed to delete xmpp A")?;
-        self.delete_record_if_exists(zone_id, &format!("_xmpp-client._tcp.{}", domain), "SRV")
-            .context("Failed to delete _xmpp-client SRV")?;
-        self.delete_record_if_exists(zone_id, &format!("_xmpp-server._tcp.{}", domain), "SRV")
-            .context("Failed to delete _xmpp-server SRV")?;
-        self.delete_record_if_exists(zone_id, &format!("_xmpps-client._tcp.{}", domain), "SRV")
-            .context("Failed to delete _xmpps-client SRV")?;
-        self.delete_record_if_exists(zone_id, &format!("_xmpps-server._tcp.{}", domain), "SRV")
-            .context("Failed to delete _xmpps-server SRV")?;
+        let targets: Vec<(String, &str)> = vec![
+            (format!("www.{}", domain), "CNAME"),
+            (format!("xmpp.{}", domain), "A"),
+            (format!("_xmpp-client._tcp.{}", domain), "SRV"),
+            (format!("_xmpp-server._tcp.{}", domain), "SRV"),
+            (format!("_xmpps-client._tcp.{}", domain), "SRV"),
+            (format!("_xmpps-server._tcp.{}", domain), "SRV"),
+        ];
 
-        dure_info!("Bare Host cleanup complete (6 records removed)");
+        let mut deleted = 0usize;
+        for (name, rtype) in &targets {
+            if let Some(record) = all_records
+                .iter()
+                .find(|r| r.name == *name && r.record_type.to_uppercase() == *rtype)
+            {
+                match self.delete_record(zone_id, &record.id) {
+                    Ok(()) => deleted += 1,
+                    Err(e) => dure_warn!("Failed to delete {} {} (non-fatal): {:#}", name, rtype, e),
+                }
+            }
+        }
+
+        dure_info!("Bare Host cleanup complete ({} records removed)", deleted);
         Ok(())
     }
 
     /// Remove CDN records before switching to Bare Host mode.
     /// Deletes: www A. Does NOT touch root domain A.
+    /// Best-effort: delete failure is logged but does not abort the caller.
     pub fn cleanup_cdn_records(&self, zone_id: &str, domain: &str) -> Result<()> {
         dure_info!("Cleaning up CDN records for domain: {}", domain);
 
         let www = format!("www.{}", domain);
-        self.delete_record_if_exists(zone_id, &www, "A")
-            .context("Failed to delete www A")?;
+        if let Err(e) = self.delete_record_if_exists(zone_id, &www, "A") {
+            dure_warn!("Failed to delete www A during CDN cleanup (non-fatal): {:#}", e);
+        }
 
         dure_info!("CDN cleanup complete");
         Ok(())
