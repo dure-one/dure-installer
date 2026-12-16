@@ -1,5 +1,28 @@
 #!/usr/bin/env bash
 # build script for local development
+# Usage: ./build.sh [--aab --store-password <pw> --key-password <kpw> [--key-alias <alias>]]
+
+BUILD_AAB=0
+STORE_PASSWORD_ARG=""
+KEY_PASSWORD_ARG=""
+KEY_ALIAS_ARG="release"
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --aab) BUILD_AAB=1; shift ;;
+        --store-password) STORE_PASSWORD_ARG="$2"; shift 2 ;;
+        --key-password) KEY_PASSWORD_ARG="$2"; shift 2 ;;
+        --key-alias) KEY_ALIAS_ARG="$2"; shift 2 ;;
+        *) echo "Unknown option: $1"; exit 1 ;;
+    esac
+done
+
+if [[ $BUILD_AAB -eq 1 ]]; then
+    [[ -z "$STORE_PASSWORD_ARG" ]] && { echo "Error: --store-password required with --aab"; exit 1; }
+    [[ -z "$KEY_PASSWORD_ARG" ]] && { echo "Error: --key-password required with --aab"; exit 1; }
+    KEYSTORE_SRC="$(cd "$(dirname "$0")/.." && pwd)/.upload/release.keystore"
+    [[ ! -f "$KEYSTORE_SRC" ]] && { echo "Error: keystore not found at $KEYSTORE_SRC"; exit 1; }
+fi
 
 # extrepo enable debian_official
 # [[ $(dpkg -l|grep libssl-dev|grep -c "libssl-dev") -lt 1 ]] && apt install libssl-dev squashfs-tools
@@ -234,7 +257,14 @@ if [[ -n "${GITHUB_ACTIONS}" ]] || [[ -n "${CI}" ]]; then
     }
 fi
 
-if [[ ! -f "./app/keystore.properties" && ! -f "./app/release.keystore" && -n ${KEYSTORE_BASE64} ]]; then
+if [[ $BUILD_AAB -eq 1 ]]; then
+    echo "Setting up keystore for AAB signing..."
+    cp "$KEYSTORE_SRC" ./app/release.keystore
+    echo "storePassword=${STORE_PASSWORD_ARG}" > ./app/keystore.properties
+    echo "keyPassword=${KEY_PASSWORD_ARG}" >> ./app/keystore.properties
+    echo "keyAlias=${KEY_ALIAS_ARG}" >> ./app/keystore.properties
+    echo "storeFile=release.keystore" >> ./app/keystore.properties
+elif [[ ! -f "./app/keystore.properties" && ! -f "./app/release.keystore" && -n ${KEYSTORE_BASE64} ]]; then
     echo "storePassword=${STORE_PASSWORD}" > ./app/keystore.properties
     echo "keyPassword=${KEY_PASSWORD}" >> ./app/keystore.properties
     echo "keyAlias=${KEY_ALIAS}" >> ./app/keystore.properties
@@ -248,7 +278,7 @@ fi
 export JAVA_OPTS="-XX:TieredStopAtLevel=1 -Xmx2g"
 ANDROID_SPLIT_BUILD=1 ./gradlew build
 # ANDROID_SPLIT_BUILD=1 ./gradlew bundleDebug
-if [[ -n "${GITHUB_ACTIONS}" ]] || [[ -n "${CI}" ]]; then
+if [[ $BUILD_AAB -eq 1 ]] || [[ -n "${GITHUB_ACTIONS}" ]] || [[ -n "${CI}" ]]; then
     ANDROID_SPLIT_BUILD=1 ./gradlew bundleRelease
 fi
 

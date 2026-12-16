@@ -5,7 +5,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_DIR="$SCRIPT_DIR/app"
+APP_DIR="$SCRIPT_DIR/../.upload"
 ENCRYPTION_KEY="${1:-}"
 PASSWORD="${2:-}"
 
