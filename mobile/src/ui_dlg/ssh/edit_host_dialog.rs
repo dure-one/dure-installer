@@ -51,10 +51,7 @@ impl EditHostDialog {
         self.domains_loaded = false;
         self.import_error = None;
         self.su_password.clear();
-        #[cfg(feature = "gui")]
-        {
-            self.file_dialog = None;
-        }
+        self.file_dialog = None;
     }
 
     pub fn show(
@@ -67,7 +64,6 @@ impl EditHostDialog {
         }
 
         // When file picker is open, hide main dialog to fix z-order
-        #[cfg(feature = "gui")]
         if let Some(ref mut fd) = self.file_dialog {
             fd.update(ctx);
             if let Some(path) = fd.take_picked() {
@@ -235,7 +231,6 @@ impl EditHostDialog {
                     match key_idx {
                         Some(idx) if idx == import_idx => {
                             self.selected_key_domain = IMPORT_KEY_SENTINEL.to_string();
-                            #[cfg(feature = "gui")]
                             self.file_dialog
                                 .get_or_insert_with(|| {
                                     egui_file_dialog::FileDialog::new().as_modal(true)

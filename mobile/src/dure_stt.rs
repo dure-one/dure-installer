@@ -5,11 +5,9 @@ use eframe::egui::{Align2, Pos2, Vec2};
 use std::sync::Arc;
 
 // ViewModel (MVVM architecture)
-#[cfg(feature = "gui")]
 use crate::viewmodel::ViewModel;
 
 // Profile management
-#[cfg(feature = "gui")]
 use crate::calc::profile::ProfileContext;
 
 #[doc(hidden)]
@@ -37,11 +35,9 @@ pub struct DureApp {
     pub dlg_settings: crate::ui_dlg::DlgSettings,
     pub dlg_about: crate::ui_dlg::DlgAbout,
 
-    // Profile state (gui feature-gated)
-    #[cfg(feature = "gui")]
+    // Profile state
     #[cfg_attr(feature = "serde", serde(skip))]
     pub current_profile: Option<ProfileContext>,
-    #[cfg(feature = "gui")]
     pub pending_profile_name: Option<String>,
 
     // Installation status (desktop only)
@@ -86,7 +82,6 @@ pub struct DureApp {
     pub ehttp_cache: Option<Arc<crate::api::ehttp_cache::EhttpCache>>,
 
     // ViewModel (MVVM architecture)
-    #[cfg(feature = "gui")]
     #[cfg_attr(feature = "serde", serde(skip))]
     pub viewmodel: Option<ViewModel>,
 }
@@ -106,9 +101,7 @@ impl Default for DureApp {
             settings: Settings::default(),
             dlg_settings: crate::ui_dlg::DlgSettings::default(),
             dlg_about: crate::ui_dlg::DlgAbout::default(),
-            #[cfg(feature = "gui")]
             current_profile: None,
-            #[cfg(feature = "gui")]
             pending_profile_name: None,
             #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
             install_status: InstallStatus::default(),
@@ -133,13 +126,12 @@ impl Default for DureApp {
             square_center: Pos2::ZERO,
             square_corners: [Pos2::ZERO; 4],
             ehttp_cache: None,
-            #[cfg(feature = "gui")]
             viewmodel: None,
         }
     }
 }
 
-#[cfg(all(test, feature = "gui"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

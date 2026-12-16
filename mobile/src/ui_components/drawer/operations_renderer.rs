@@ -1,7 +1,6 @@
 use crate::storage::models::opslog::OperationLog;
 use eframe::egui::Ui;
 
-#[cfg(feature = "gui")]
 use egui_material3::{ListItem, MaterialList};
 
 /// Renders operation history from the operation log database
@@ -36,7 +35,6 @@ impl OperationsRenderer {
     }
 
     /// Display the operation history in a data table
-    #[cfg(feature = "gui")]
     pub fn show(&self, ui: &mut Ui, operations: &[OperationLog]) {
         if operations.is_empty() {
             ui.label(tr!("ops-no-operations"));
@@ -50,14 +48,7 @@ impl OperationsRenderer {
             });
     }
 
-    /// Headless fallback when GUI feature is disabled
-    #[cfg(not(feature = "gui"))]
-    pub fn show(&self, _ui: &mut Ui, _operations: &[OperationLog]) {
-        // No-op in headless mode
-    }
-
     /// Render operations as an Editable Drawer List with 5-line items
-    #[cfg(feature = "gui")]
     fn render_operations_list(&self, ui: &mut Ui, operations: &[OperationLog]) {
         let list_id = if self.id_salt.is_empty() {
             egui::Id::new("operations_list")
@@ -107,11 +98,6 @@ impl OperationsRenderer {
         ui.add(list);
     }
 
-    /// No-op for headless mode
-    #[cfg(not(feature = "gui"))]
-    fn render_operations_list(&self, _ui: &mut Ui, _operations: &[OperationLog]) {
-        // No-op in headless mode
-    }
 }
 
 impl Default for OperationsRenderer {
