@@ -98,7 +98,6 @@ impl OperationsRenderer {
 
         ui.add(list);
     }
-
 }
 
 impl Default for OperationsRenderer {
