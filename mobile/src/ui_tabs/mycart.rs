@@ -94,8 +94,6 @@ enum MycartAction {
     CheckFail2BanRS(String), // site_address
     // Phase 2: Crontab dialog
     OpenCrontabDialog(String), // site_address
-    // Install env config dialog
-    OpenInstallEnv(String), // site_address
 }
 
 /// Format Unix timestamp to readable date
@@ -178,13 +176,6 @@ fn render_operations_column(
                 .clicked()
             {
                 *action_trigger = Some(MycartAction::OpenCrontabDialog(row.site_address.clone()));
-            }
-
-            if ui
-                .add(MaterialButton::outlined(&tr!("configure-env")).small())
-                .clicked()
-            {
-                *action_trigger = Some(MycartAction::OpenInstallEnv(row.site_address.clone()));
             }
 
             if ui
@@ -1659,30 +1650,6 @@ impl MycartTab {
                             vm.load_fail2banrs_nft(site.clone(), (*current_profile_kdbx).clone());
                         dure_info!(project_id = site, "Fail2BanRS check triggered for {}", site);
                     }
-                }
-            }
-            MycartAction::OpenInstallEnv(site) => {
-                #[cfg(not(target_arch = "wasm32"))]
-                if let Some(config_path) = &self.config_path {
-                    let app_config = AppConfig::load_or_default(config_path);
-                    let available_domains = app_config
-                        .dns_domains
-                        .iter()
-                        .map(|d| d.domain.clone())
-                        .collect();
-                    let available_sellers = app_config
-                        .seller_infos
-                        .iter()
-                        .map(|s| (s.id.clone(), s.business_name.clone()))
-                        .collect();
-                    // Load env fields from existing env_fields in config or empty
-                    let env_fields = vec![];
-                    self.install_env_dialog.open(
-                        site,
-                        available_domains,
-                        available_sellers,
-                        env_fields,
-                    );
                 }
             }
         }

@@ -1164,6 +1164,7 @@ col-business-name = Business Name
 col-representative = Representative
 col-reg-no = Registration No.
 col-actions = Actions
+col-operations = Operations
 col-domain = Domain
 seller-delete-linked = Cannot delete: this seller is linked to a domain.
 confirm-delete = Confirm Delete

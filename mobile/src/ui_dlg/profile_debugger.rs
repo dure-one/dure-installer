@@ -386,7 +386,7 @@ impl DlgDbDebugger {
 
         egui::ScrollArea::both()
             .min_scrolled_height(min_height)
-            .max_height(ui.available_height().max(min_height))
+            .max_height(min_height)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.add(
@@ -425,7 +425,7 @@ impl DlgDbDebugger {
 
         egui::ScrollArea::both()
             .min_scrolled_height(min_height)
-            .max_height(ui.available_height().max(min_height))
+            .max_height(min_height)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 egui::Grid::new("keyring_grid")
@@ -505,7 +505,7 @@ impl DlgDbDebugger {
 
                 egui::ScrollArea::both()
                     .min_scrolled_height(min_height)
-                    .max_height(ui.available_height().max(min_height))
+                    .max_height(min_height)
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         if self.table_data.is_empty() {
