@@ -23,7 +23,7 @@ Platform {
 interface Architecture {
   constraint: Uni-directional flow: UI/CLI → ViewModel → Calc → Api
   constraint: Platform abstraction via #[cfg(...)]
-  constraint: GUI optional (--no-default-features for headless)
+  constraint: GUI always compiled
   constraint: Profile-scoped operations via ProfileContext
 }
 
@@ -40,7 +40,6 @@ Layers {
     ui_tabs/              // Platform, SSH, NS, Site, Products, Orders, Settings
     ui_dlg/               // Dialogs (ProfileLogin, Settings, About, DbDebugger)
     ui_components/        // Reusable components
-    constraint: feature-gated "gui"
   }
 
   ViewModel {
@@ -233,7 +232,6 @@ BuildCommands {
   Desktop: cargo build [--profile <profile>]
   Android: cd mobile && ./build.sh
   WASM: wasm-pack build --target web
-  Headless: cargo build --no-default-features
 }
 ```
 
@@ -282,7 +280,7 @@ CreateVm(spec) {
   }
   ViewModel.receive(VmCreated(vm)) → {
     state.active_operations.remove("create_vm")
-    #[cfg(feature = "gui")] egui_ctx.request_repaint()
+    egui_ctx.request_repaint()
   }
   UI.update() → display new VM
 }
@@ -338,7 +336,6 @@ Platforms {
 Known {
   no_ios: Android only
   wasm_deployment: not automated
-  linux_aarch64_gui: headless only
   rust_nightly: required (not stable)
   constraint: Accept as current state
 }

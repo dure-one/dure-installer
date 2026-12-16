@@ -20,7 +20,7 @@
 <tr><td><b>DNS management</b></td><td>Register domains and manage records (A, CNAME, SRV, TXT) via Cloudflare, GCP Cloud DNS, DuckDNS, or Porkbun. CDN and bare-host modes.</td></tr>
 <tr><td><b>Security hardening</b></td><td>GCE firewall rules, nftables config, fail2ban-rs intrusion prevention, SSH key management with encrypted keyring (KeePass format).</td></tr>
 <tr><td><b>Store operations</b></td><td>View store stats, manage crontab jobs, fetch service logs (Mycart, XMPP proxy, fail2ban-rs), and monitor services remotely over SSH.</td></tr>
-<tr><td><b>GUI + CLI</b></td><td>Full egui Material3 desktop app on Linux/macOS/Windows, native Android app, and a headless CLI for scripting and servers.</td></tr>
+<tr><td><b>GUI + CLI</b></td><td>Full egui Material3 desktop app on Linux/macOS/Windows, native Android app, and a CLI for scripting and automation.</td></tr>
 </table>
 
 ---

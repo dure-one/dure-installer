@@ -97,9 +97,6 @@ interface EntryPoints {
     platform_modules: [android, config, config_migration]
     gui_modules: [ui_components, ui_dlg, ui_tabs, viewmodel, dure]
     
-    constraint {
-      Feature-gated GUI modules (#[cfg(feature = "gui")])
-    }
   }
   
   main.rs {
@@ -678,7 +675,7 @@ Command-line interface implementation.
 ```sudo
 interface CliModule {
   constraint {
-    Reuses ViewModel actors for headless operation
+    Reuses ViewModel actors for CLI operation
   }
   
   mod.rs {
@@ -878,10 +875,6 @@ Reusable GUI components.
 
 ```sudo
 interface UiComponentsModule {
-  constraint {
-    Feature-gated (#[cfg(feature = "gui")])
-  }
-  
   mod.rs {
     // Component exports
   }
@@ -942,10 +935,6 @@ Modal dialogs for GUI.
 
 ```sudo
 interface UiDialogsModule {
-  constraint {
-    Feature-gated (#[cfg(feature = "gui")])
-  }
-  
   mod.rs {
     // Dialog exports
   }
@@ -1076,10 +1065,6 @@ Main application tabs for GUI.
 
 ```sudo
 interface UiTabsModule {
-  constraint {
-    Feature-gated (#[cfg(feature = "gui")])
-  }
-  
   mod.rs {
     // Tab exports
   }
@@ -1161,7 +1146,7 @@ interface ViewModelModule {
       event_rx: Receiver<ViewModelEvent>
       state: ViewModelState
       profile: Option<ProfileContext>
-      #[cfg(feature = "gui")] egui_ctx: Option<egui::Context>
+      egui_ctx: Option<egui::Context>
     }
     
     fn new(ctx: egui::Context, profile: Option<ProfileContext>) -> Self

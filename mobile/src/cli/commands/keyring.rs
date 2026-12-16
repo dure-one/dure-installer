@@ -12,7 +12,7 @@ pub fn execute_key_list(profile: &ProfileContext, password: Option<String>) -> R
     if !kdbx_path.exists() {
         println!("No keyring found for profile '{}'.", profile.name);
         println!();
-        println!("Use the GUI to initialize the keyring: dure --gui → Key tab");
+        println!("Use the GUI to initialize the keyring: dure → Key tab");
         return Ok(());
     }
 

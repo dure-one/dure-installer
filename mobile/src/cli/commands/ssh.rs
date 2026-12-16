@@ -162,7 +162,7 @@ pub async fn execute_ssh_check(profile: &ProfileContext) -> Result<()> {
 /// SSH tunnel (stub)
 pub fn execute_ssh_stub(_profile: &ProfileContext, host: &str, action: &str) -> Result<()> {
     println!("'ssh {}' for '{}' is not yet implemented.", action, host);
-    println!("Use the GUI: dure --gui → SSH tab");
+    println!("Use the GUI: dure → SSH tab");
     Ok(())
 }
 

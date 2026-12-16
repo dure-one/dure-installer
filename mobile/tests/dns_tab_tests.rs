@@ -1,5 +1,4 @@
 //! Tests for DNS tab functionality
-#![cfg(feature = "gui")]
 
 // Note: DnsTab fields are private for encapsulation.
 // UI components are tested through:

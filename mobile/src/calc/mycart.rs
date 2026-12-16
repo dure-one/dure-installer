@@ -1441,7 +1441,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "gui")]
     fn test_drawer_tab_persistence() {
         use crate::viewmodel::mycart::DrawerTab;
 

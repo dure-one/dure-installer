@@ -1,7 +1,6 @@
 //! Desktop entry point for Dure
 //!
 //! Mode selection logic:
-//! - `--gui` flag: Runs GUI mode
 //! - `--silent` flag: Performs silent installation and exits (desktop only)
 //! - `--uninstall` flag: Performs uninstallation and exits (desktop only)
 //! - Terminal detected: Runs CLI mode
@@ -173,13 +172,11 @@ fn main() -> Result<()> {
         dure_error!("Failed to initialize i18n: {}", e);
     }
 
-    let force_gui = args.iter().any(|arg| arg == "--gui");
     let silent_install = args.iter().any(|arg| arg == "--silent");
     let uninstall = args.iter().any(|arg| arg == "--uninstall");
 
     // Check if CLI arguments are provided (profile, platform, dns, ssh, etc.)
-    // Note: Use --gui to launch graphical interface
-    let has_cli_command = args.len() > 1 && !force_gui && !silent_install && !uninstall;
+    let has_cli_command = args.len() > 1 && !silent_install && !uninstall;
 
     // Handle uninstall mode (desktop only)
     if uninstall {
@@ -200,9 +197,6 @@ fn main() -> Result<()> {
         dure_info!("Running in CLI mode (arguments detected)");
         #[cfg(not(target_arch = "wasm32"))]
         dure::cli::run_cli_mode()?;
-    } else if force_gui {
-        dure_info!("Running in GUI mode (--gui flag)");
-        run_gui_mode()?;
     } else if std::io::stdout().is_terminal() {
         // Terminal mode - run CLI interface
         dure_info!("Running in CLI mode (terminal detected)");
@@ -241,7 +235,7 @@ fn show_opengl_instructions() {
     #[cfg(any(target_os = "linux", target_os = "openbsd"))]
     eprintln!("Also verify that DISPLAY is set in a graphical X11 login session.");
 
-    eprintln!("On a terminal-only system, run Dure without --gui to use CLI mode.\n");
+    eprintln!("On a terminal-only system, run Dure with no arguments to use CLI mode.\n");
 }
 
 #[cfg(not(target_arch = "wasm32"))]

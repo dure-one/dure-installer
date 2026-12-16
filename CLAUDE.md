@@ -20,7 +20,7 @@
 
 **Design Principles**:
 1. Platform abstraction via `#[cfg(...)]`
-2. GUI optional (`--no-default-features` for headless)
+2. GUI always compiled (all targets)
 3. Layered: UI → ViewModel → Calc (business logic) / Api (external services)
 4. smol async runtime (no tokio, no OpenSSL)
 5. Security first: attestation, encryption, secure key storage
@@ -29,8 +29,8 @@
 - **Entry points**: `main.rs` (desktop), `main_android.rs`, `main_wasm.rs`, `lib.rs`
 - **Business logic** (`calc/`): db, crypt, dns, gcp, platform, ns, site, session, audit
 - **External APIs** (`api/`): GCP modules (compute, billing, dns, oauth), DNS providers (Cloudflare, DuckDNS, Porkbun)
-- **UI** (`ui_tabs/`, `ui_dlg/`): platform, ssh, ns, site, products, orders, settings (feature-gated `gui`)
-- **CLI** (`cli/`): Headless command implementations
+- **UI** (`ui_tabs/`, `ui_dlg/`): platform, ssh, ns, site, products, orders, settings
+- **CLI** (`cli/`): Command implementations
 
 ### Claude Usage Habits
 * Use Inline Execution (Pro plan) or Subagent Driven (Max plan)
@@ -78,8 +78,6 @@ cargo build --release              # Release
 cargo build --profile dev-release  # Dev-release
 cd mobile && ./build.sh            # Android
 ```
-
-**Headless** (no GUI): `cargo build --no-default-features`
 
 **Production builds**: Linux (musl x86_64/aarch64), macOS (x86_64/aarch64), Windows (x86_64)  
 See `.github/workflows/release.yml` and docs/INSTALLING.md for platform-specific build commands

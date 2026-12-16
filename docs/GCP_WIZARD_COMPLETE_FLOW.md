@@ -249,7 +249,7 @@ The wizard handles errors gracefully:
 
 1. **Launch app:**
    ```bash
-   cargo run -- --gui
+   cargo run
    ```
 
 2. **Navigate to Platform tab**

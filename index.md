@@ -32,7 +32,7 @@ features:
   - title: Store Operations
     details: View store stats, manage crontab jobs, fetch service logs (Mycart, XMPP proxy, fail2ban-rs), and monitor services remotely over SSH.
   - title: GUI + CLI
-    details: Full egui Material3 desktop app on Linux/macOS/Windows, native Android app, and a headless CLI for scripting and servers.
+    details: Full egui Material3 desktop app on Linux/macOS/Windows, native Android app, and a CLI for scripting and automation.
 ---
 
 ## Downloads

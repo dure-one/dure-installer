@@ -73,7 +73,7 @@ pub mod install_stt;
 pub mod log_capture;
 
 // Platform-specific entry points
-#[cfg(all(target_os = "android", feature = "gui"))]
+#[cfg(target_os = "android")]
 pub mod main_android;
 #[cfg(target_arch = "wasm32")]
 pub mod main_wasm;
