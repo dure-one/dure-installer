@@ -9,7 +9,6 @@ pub mod commands;
 #[command(
     about = "Dure - Distributed E-commerce Platform",
     long_about = "Dure - Distributed E-commerce Platform\n\n\
-                  Use 'dure --gui' to launch graphical interface\n\
                   Use 'dure profile login <name>' to load a profile\n\
                   Use 'dure help' to see all commands"
 )]

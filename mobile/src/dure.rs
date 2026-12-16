@@ -1553,7 +1553,6 @@ impl DureApp {
             );
 
             // Apply language setting to i18n system
-            #[cfg(feature = "gui")]
             if let Err(e) = crate::i18n::set_language(&self.settings.language) {
                 dure_warn!("Failed to apply language setting: {}", e);
             } else {
@@ -1561,7 +1560,6 @@ impl DureApp {
             }
 
             // Apply theme settings (color scheme and dark mode)
-            #[cfg(feature = "gui")]
             {
                 use egui_material3::{get_global_theme, ThemeMode};
 

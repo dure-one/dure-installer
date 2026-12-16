@@ -4,7 +4,6 @@
 //! The `process_action` method tests verify the return value logic without requiring egui Context.
 //! Full egui rendering is tested in e2e tests.
 
-#[cfg(all(test, feature = "gui"))]
 mod profile_login_dialog_tests {
     use dure::ui_dlg::{DialogAction, DlgProfileLogin};
 

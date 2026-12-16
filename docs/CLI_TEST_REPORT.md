@@ -27,9 +27,7 @@
 | Step | Result | Notes |
 |------|--------|-------|
 | `cargo build` (default features) | ✅ | 29s, 64 warnings, no errors |
-| `cargo build --no-default-features` | ❌ | 745 errors — CLI commands depend on `viewmodel` (gui-gated). Cannot build headless. |
-
-> **Finding**: CLI is not separable from the GUI feature flag. `--no-default-features` breaks all DNS/SSH/mycart commands that use the ViewModel actor pattern.
+| `cargo build --no-default-features` | N/A | No headless builds — GUI always compiled. |
 
 ---
 
@@ -207,8 +205,7 @@ dure key load import keychain.kdbx  →  dure key load keychain.kdbx
 | # | Issue | Affected Command | Severity |
 |---|-------|-----------------|---------|
 | 3 | `mycart del` returns exit 0 for non-existent site | `dure mycart del` | MEDIUM |
-| 4 | CLI cannot build headless (`--no-default-features`) — ViewModel gating | Build config | MEDIUM |
-| 5 | `mycart logs` is a stub (always returns "coming soon") | `dure mycart logs` | MEDIUM |
+| 4 | `mycart logs` is a stub (always returns "coming soon") | `dure mycart logs` | MEDIUM |
 
 ### Documentation / API surface
 

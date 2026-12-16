@@ -358,7 +358,7 @@ pub async fn execute_platform_bindvm(
 
     let (zone, inst) = found.ok_or_else(|| {
         anyhow!(
-            "VM '{}' not found in common zones. Bind via GUI: dure --gui → Platform tab",
+            "VM '{}' not found in common zones. Bind via GUI: dure → Platform tab",
             instance_name
         )
     })?;
@@ -518,7 +518,7 @@ pub fn execute_platform_stub(_profile: &ProfileContext, name: String, action: &s
         "'platform {}' for '{}' is not yet implemented.",
         action, name
     );
-    println!("Use GUI: dure --gui → Platform tab");
+    println!("Use GUI: dure → Platform tab");
     Ok(())
 }
 

@@ -5,7 +5,6 @@
 use dure::{i18n, Settings};
 use tempfile::TempDir;
 
-#[cfg(feature = "gui")]
 #[test]
 fn test_language_setting_persists_after_save_and_reload() {
     // Arrange
@@ -29,7 +28,6 @@ fn test_language_setting_persists_after_save_and_reload() {
     );
 }
 
-#[cfg(feature = "gui")]
 #[test]
 fn test_default_language_is_auto() {
     // Arrange & Act
@@ -39,7 +37,6 @@ fn test_default_language_is_auto() {
     assert_eq!(settings.language, "Auto", "Default language should be Auto");
 }
 
-#[cfg(feature = "gui")]
 #[test]
 fn test_language_applied_to_i18n_system() {
     // Arrange
@@ -53,7 +50,6 @@ fn test_language_applied_to_i18n_system() {
     // In real usage, UI would display Korean text
 }
 
-#[cfg(feature = "gui")]
 #[test]
 fn test_load_or_default_with_missing_file() {
     // Arrange
@@ -68,7 +64,6 @@ fn test_load_or_default_with_missing_file() {
     assert_eq!(settings.log_level, "Error");
 }
 
-#[cfg(feature = "gui")]
 #[test]
 fn test_korean_language_setting_roundtrip() {
     // Arrange
@@ -89,12 +84,4 @@ fn test_korean_language_setting_roundtrip() {
     assert_eq!(loaded.language, "ko-KR");
     assert_eq!(loaded.log_level, "Debug");
     assert!(loaded.show_logs);
-}
-
-#[cfg(not(feature = "gui"))]
-#[test]
-fn test_headless_build_compiles() {
-    // Headless builds don't support i18n
-    // This test verifies the module compiles without GUI feature
-    assert!(true);
 }

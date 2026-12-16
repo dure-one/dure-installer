@@ -1,5 +1,4 @@
 //! Tests for DNS wizard dialog
-#![cfg(feature = "gui")]
 
 use dure::ui_dlg::dns_wizard::{DnsWizard, DnsWizardState, PlatformVmInfo};
 

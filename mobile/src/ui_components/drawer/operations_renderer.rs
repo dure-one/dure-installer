@@ -1,5 +1,5 @@
 use crate::storage::models::opslog::OperationLog;
-use eframe::egui::{self, Ui};
+use eframe::egui::Ui;
 use egui_i18n::tr;
 
 use egui_material3::{ListItem, MaterialList};
@@ -98,7 +98,6 @@ impl OperationsRenderer {
 
         ui.add(list);
     }
-
 }
 
 impl Default for OperationsRenderer {

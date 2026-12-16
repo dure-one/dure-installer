@@ -1,5 +1,3 @@
-#![cfg(all(test, feature = "gui"))]
-
 use dure::ui_dlg::{CreateDialogAction, DlgProfileCreate, ProfileCreateResult};
 
 // ============================================================================

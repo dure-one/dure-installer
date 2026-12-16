@@ -22,7 +22,7 @@ Comprehensive reference for all `dure` CLI commands.
 
 ## Overview
 
-Dure provides a command-line interface for headless operation. All commands operate on a **profile context** - operations are scoped to the current profile (default: "default").
+Dure provides a command-line interface for scripting and automation. All commands operate on a **profile context** - operations are scoped to the current profile (default: "default").
 
 ```bash
 dure <command> [subcommand] [options]

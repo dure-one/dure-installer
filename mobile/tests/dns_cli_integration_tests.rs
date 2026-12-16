@@ -1,7 +1,6 @@
 //! DNS CLI integration tests
 //!
 //! These tests verify the end-to-end flow of DNS commands through the CLI.
-#![cfg(feature = "gui")]
 
 use dure::calc::profile::ProfileContext;
 use dure::viewmodel::common::ViewModelEvent;

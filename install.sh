@@ -10,7 +10,6 @@ GITHUB_TOKEN="${GITHUB_TOKEN:-github_pat_11AAA6L3Q0JyWfyQs2hoQe_1rkCeXGMxPYLPhDD
 REPO_OWNER="dure-one"
 REPO_NAME="dure-installer"
 CHANNEL="${DURE_CHANNEL:-stable}"
-VARIANT="${DURE_VARIANT:-headless}"  # headless or gui
 QUIET="${DURE_QUIET:-no}"
 
 # ANSI color detection
@@ -387,30 +386,18 @@ install_from_release() {
     local _binary_filename
 
     say "Running in stable mode"
-    say "Variant: $VARIANT"
     say "Fetching latest release from GitHub..."
 
     # Get release metadata
     _metadata=$(get_release_metadata)
 
-    # Look for x86_64-unknown-linux-musl binary (both headless and GUI use musl)
     _binary_filename="dure-desktop"
 
-    if [ "$VARIANT" = "headless" ]; then
-        # Look for headless variant (has -headless in artifact name)
-        _binary_url=$(echo "$_metadata" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*dure-desktop"' | grep -o 'https://[^"]*' | grep -v '\.sha256$' | grep 'x86_64-unknown-linux-musl-headless' | head -1)
-        _checksum_url=$(echo "$_metadata" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*dure-desktop\.sha256"' | grep -o 'https://[^"]*' | grep 'x86_64-unknown-linux-musl-headless' | head -1)
-    else
-        # Look for GUI variant (no -headless suffix)
-        _binary_url=$(echo "$_metadata" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*dure-desktop"' | grep -o 'https://[^"]*' | grep -v '\.sha256$' | grep 'x86_64-unknown-linux-musl' | grep -v 'headless' | head -1)
-        _checksum_url=$(echo "$_metadata" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*dure-desktop\.sha256"' | grep -o 'https://[^"]*' | grep 'x86_64-unknown-linux-musl' | grep -v 'headless' | head -1)
-    fi
+    _binary_url=$(echo "$_metadata" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*dure-desktop"' | grep -o 'https://[^"]*' | grep -v '\.sha256$' | grep 'x86_64-unknown-linux-musl' | head -1)
+    _checksum_url=$(echo "$_metadata" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*dure-desktop\.sha256"' | grep -o 'https://[^"]*' | grep 'x86_64-unknown-linux-musl' | head -1)
 
     if [ -z "$_binary_url" ]; then
-        err "Could not find $VARIANT variant in release assets"
-        if [ "$VARIANT" = "gui" ]; then
-            err "Try headless variant: DURE_VARIANT=headless $0"
-        fi
+        err "Could not find x86_64-unknown-linux-musl binary in release assets"
         exit 1
     fi
 
@@ -443,11 +430,7 @@ install_from_release() {
     setup_path
 
     say "Installation complete!"
-    if [ "$VARIANT" = "headless" ]; then
-        say "Installed musl headless binary (no GUI, no dependencies)"
-    else
-        say "Installed musl GUI binary (with GTK support)"
-    fi
+    say "Installed musl binary"
     say "Works on any Linux distribution (no GLIBC version issues)"
     say "Run 'dure --version' to verify installation"
 }
@@ -467,14 +450,8 @@ install_from_artifacts() {
     local _checksum_filename
 
     say "Running in dev mode"
-    say "Variant: $VARIANT"
 
-    # Linux uses musl for both headless and GUI
-    if [ "$VARIANT" = "headless" ]; then
-        _artifact_name="dure-desktop-x86_64-unknown-linux-musl-headless"
-    else
-        _artifact_name="dure-desktop-x86_64-unknown-linux-musl"
-    fi
+    _artifact_name="dure-desktop-x86_64-unknown-linux-musl"
     _binary_filename="dure-desktop"
     _checksum_filename="dure-desktop.sha256"
 
@@ -486,9 +463,6 @@ install_from_artifacts() {
     # Check if we got any artifacts
     if ! echo "$_metadata" | grep -q '"total_count"[[:space:]]*:[[:space:]]*[1-9]'; then
         err "Could not find $_artifact_name artifact"
-        if [ "$VARIANT" = "gui" ]; then
-            err "Try headless variant: DURE_VARIANT=headless DURE_CHANNEL=dev $0"
-        fi
         exit 1
     fi
 
@@ -560,11 +534,7 @@ install_from_artifacts() {
     setup_path
 
     say "Installation complete!"
-    if [ "$VARIANT" = "headless" ]; then
-        say "Installed musl headless binary (no GUI, no dependencies)"
-    else
-        say "Installed musl GUI binary (with GTK support)"
-    fi
+    say "Installed musl binary"
     say "Works on any Linux distribution (no GLIBC version issues)"
     say "Run 'dure --version' to verify installation"
 }
@@ -594,19 +564,7 @@ main() {
 
     say "Channel: $CHANNEL"
 
-    # Validate variant
-    case "$VARIANT" in
-        headless|gui)
-            say "Variant: $VARIANT"
-            ;;
-        *)
-            err "Invalid DURE_VARIANT: $VARIANT"
-            err "Valid options: headless (default), gui"
-            exit 1
-            ;;
-    esac
-
-    say "Target: x86_64-unknown-linux-musl (all variants use musl)"
+    say "Target: x86_64-unknown-linux-musl"
 
     # Run installation based on channel
     case "$CHANNEL" in
