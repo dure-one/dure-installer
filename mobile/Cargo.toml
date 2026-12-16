@@ -37,16 +37,10 @@ serde = { version = "1.0", default-features = false, features = ["derive"] }
 serde_json = { version = "1.0", features = ["std"] }
 chrono = { version = "0.4", features = ["serde"] }
 
-# UI framework
+# UI framework (eframe is per-platform; egui/extras/i18n are shared)
 egui = { version = "0.33", default-features = false, features = ["default_fonts"] }
-eframe = { version = "0.33", default-features = false, features = [
-    "default_fonts",
-    "persistence",
-] }
 egui_extras = { version = "0.33", default-features = false, features = ["image", "svg", "default", "all_loaders", "syntect"] }
 egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false }
-
-# i18n
 egui-i18n = { version = "0.2", features = ["fluent"], default-features = false }
 egui-file-dialog = { version = "0.12" }
 sys-locale = "0.3"
@@ -151,7 +145,7 @@ android_logger = { version = "0.15", default-features = false }
 android-activity = { version = "0.6", default-features = false, features = ["native-activity"] }
 ndk-sys = { version = "0.6.0", default-features = false }
 eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "android-native-activity"] }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["glow"], optional = true }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["glow"] }
 num_cpus = "1.17"
 dashmap = "6.1"
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
@@ -182,23 +176,23 @@ windows = { version = "0.58", features = [
     "Win32_Foundation",
 ] }
 eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "wgpu"] }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu"], optional = true }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu"] }
 
 # macOS-specific dependencies
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation = { version = "0.3", features = ["CFRunLoop"] }
 eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "wgpu"] }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu"], optional = true }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu"] }
 
-# Linux-specific dependencies
-[target.'cfg(target_os = "linux")'.dependencies]
-eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "wgpu", "x11", "wayland"], optional = true }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu", "x11", "wayland"], optional = true }
+# Linux x86_64 — full GUI (aarch64 Linux is headless, no eframe)
+[target.'cfg(all(target_os = "linux", not(target_arch = "aarch64")))'.dependencies]
+eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "wgpu", "x11", "wayland"] }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["wgpu", "x11", "wayland"] }
 
 # BSD-specific dependencies (glow only — wgpu has no BSD backend)
 [target.'cfg(any(target_os = "openbsd", target_os = "freebsd", target_os = "netbsd"))'.dependencies]
-eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "x11"], optional = true }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["glow", "x11"], optional = true }
+eframe        = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "x11"] }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["glow", "x11"] }
 
 # WASM-specific dependencies
 [target.'cfg(target_arch = "wasm32")'.dependencies]
