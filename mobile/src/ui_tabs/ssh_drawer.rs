@@ -259,12 +259,16 @@ fn render_status_tab(
         ui.add_space(4.0);
         let hover = match &pw {
             Some(_) => format!("Copy mycart admin password for {}", ip),
-            None => "No admin password stored yet. Use 'Random PW' during installation.".to_string(),
+            None => {
+                "No admin password stored yet. Use 'Random PW' during installation.".to_string()
+            }
         };
         if ui
             .add_enabled(pw.is_some(), egui::Button::new("Copy Admin Password"))
             .on_hover_text(hover)
-            .on_disabled_hover_text("No admin password stored yet. Use 'Random PW' during installation.")
+            .on_disabled_hover_text(
+                "No admin password stored yet. Use 'Random PW' during installation.",
+            )
             .clicked()
         {
             if let Some(pw) = pw {

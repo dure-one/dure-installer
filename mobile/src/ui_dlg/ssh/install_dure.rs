@@ -47,10 +47,7 @@ impl InstallDure {
         self
     }
 
-    pub fn with_seller_info(
-        mut self,
-        info: Option<crate::config::SellerInfoConfig>,
-    ) -> Self {
+    pub fn with_seller_info(mut self, info: Option<crate::config::SellerInfoConfig>) -> Self {
         self.state.seller_info = info;
         self
     }
@@ -468,7 +465,10 @@ impl InstallDure {
                 if let Err(e) =
                     crate::calc::keyring::upsert_key_to_handle(keyring, &key, &admin_id, &pw)
                 {
-                    dure_error!("[InstallDure] Failed to save admin password to keyring: {}", e);
+                    dure_error!(
+                        "[InstallDure] Failed to save admin password to keyring: {}",
+                        e
+                    );
                 } else {
                     dure_info!("[InstallDure] Saved admin password to keyring: {}", key);
                 }
@@ -670,8 +670,7 @@ impl InstallDure {
 
     fn generate_random_password(length: usize) -> String {
         use rand::Rng;
-        let chars: &[u8] =
-            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#%^&*";
+        let chars: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#%^&*";
         let mut rng = rand::thread_rng();
         (0..length)
             .map(|_| chars[rng.gen_range(0..chars.len())] as char)
@@ -679,8 +678,7 @@ impl InstallDure {
     }
 
     fn render_editor_tab(&mut self, ui: &mut egui::Ui) {
-        let theme =
-            egui_extras::syntax_highlighting::CodeTheme::from_memory(ui.ctx(), ui.style());
+        let theme = egui_extras::syntax_highlighting::CodeTheme::from_memory(ui.ctx(), ui.style());
         let mut layouter = |ui: &egui::Ui, string: &dyn egui::TextBuffer, wrap_width: f32| {
             let mut layout_job = egui_extras::syntax_highlighting::highlight(
                 ui.ctx(),

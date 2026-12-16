@@ -4,7 +4,6 @@
 //! for certificate results and renewal tracking.
 
 use crate::dure_debug;
-use crate::dure_info;
 use anyhow::{Context, Result};
 use chrono::{TimeZone, Utc};
 use serde::{Deserialize, Serialize};
@@ -342,7 +341,7 @@ pub fn install_acme() -> Result<()> {
 /// # Ok(())
 /// # }
 /// ```
-pub fn issue_certificate(domains: &[&str]) -> Result<Certificate> {
+pub fn issue_certificate(_domains: &[&str]) -> Result<Certificate> {
     #[cfg(not(target_os = "linux"))]
     {
         anyhow::bail!("ACME certificate issuance is only supported on Linux");
@@ -418,7 +417,7 @@ pub fn issue_certificate(domains: &[&str]) -> Result<Certificate> {
 /// # Ok(())
 /// # }
 /// ```
-pub fn renew_certificate(domain: &str, force: bool) -> Result<Certificate> {
+pub fn renew_certificate(_domain: &str, _force: bool) -> Result<Certificate> {
     #[cfg(not(target_os = "linux"))]
     {
         anyhow::bail!("ACME certificate renewal is only supported on Linux");
