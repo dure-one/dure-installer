@@ -219,9 +219,12 @@ rustup target add i686-linux-android
 rustup target add x86_64-linux-android
 cargo install cargo-ndk
 
-timestamp=$(date +%y%m%d%H%M)
-export APPLICATION_VERSION_CODE=${timestamp:0:-1}
-export APPLICATION_VERSION_NAME=$(grep -m1 "^version = " ../Cargo.toml | cut -d' ' -f3 | tr -d '"')
+GIT_DESCRIBE=$(git describe --tags --long --match "v*" 2>/dev/null || echo "v0.0.0-0-g0000000")
+GIT_TAG=$(echo "$GIT_DESCRIBE" | sed 's/-[0-9]*-g[0-9a-f]*$//')
+GIT_COMMITS=$(echo "$GIT_DESCRIBE" | sed 's/.*-\([0-9]*\)-g[0-9a-f]*$/\1/')
+GIT_HASH=$(git rev-parse --short=7 HEAD 2>/dev/null || echo "0000000")
+export APPLICATION_VERSION_CODE=$(git rev-list --count HEAD 2>/dev/null || echo "0")
+export APPLICATION_VERSION_NAME="${GIT_TAG}-${GIT_COMMITS}-${GIT_HASH}"
 
 export RUSTFLAGS="-Zlocation-detail=none -Zfmt-debug=none"
 # NDK r26+ requires versioned target triples in sys/cdefs.h; bindgen doesn't add them automatically
