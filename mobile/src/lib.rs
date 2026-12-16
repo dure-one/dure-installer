@@ -24,9 +24,7 @@ pub mod storage;
 #[cfg(target_os = "android")]
 pub mod android;
 
-#[cfg(feature = "gui")]
 pub mod ui_components;
-#[cfg(feature = "gui")]
 pub mod ui_dlg;
 
 // Desktop-only modules (minimal implementations for CLI)
@@ -44,16 +42,10 @@ macro_rules! egui_github_link_file {
     };
 }
 
-// Export modules for external use (GUI-only)
-#[cfg(feature = "gui")]
 pub use dure::DureApp as GuiApp;
-#[cfg(feature = "gui")]
 pub mod dure;
-#[cfg(feature = "gui")]
 pub mod dure_stt;
-#[cfg(feature = "gui")]
 pub mod ui_tabs;
-#[cfg(feature = "gui")]
 pub mod viewmodel;
 
 // Desktop-only modules

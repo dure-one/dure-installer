@@ -23,17 +23,13 @@ fn main() {
 #[cfg(not(target_arch = "wasm32"))]
 use anyhow::Result;
 #[cfg(not(target_arch = "wasm32"))]
-// Logging provided by standard log crate
-#[cfg(all(not(target_arch = "wasm32"), feature = "gui"))]
 use dure::dure::DureApp;
-#[cfg(not(feature = "gui"))]
-use dure::dure_warn;
-use dure::{dure_error, dure_info};
+use dure::{dure_error, dure_info, dure_warn};
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::IsTerminal;
 
 // Default theme constant for startup (profile settings will override after login)
-#[cfg(all(not(target_arch = "wasm32"), feature = "gui"))]
+#[cfg(not(target_arch = "wasm32"))]
 const THEME_DEFAULT: &str = include_str!("../resources/material-theme.json");
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -206,21 +202,8 @@ fn main() -> Result<()> {
         #[cfg(not(target_arch = "wasm32"))]
         dure::cli::run_cli_mode()?;
     } else if force_gui {
-        #[cfg(feature = "gui")]
-        {
-            // GUI mode (explicitly requested via --gui flag)
-            dure_info!("Running in GUI mode (--gui flag)");
-
-            // Note: Console window remains visible on Windows
-
-            run_gui_mode()?;
-        }
-        #[cfg(not(feature = "gui"))]
-        {
-            eprintln!("Error: GUI support not compiled in this build.");
-            eprintln!("Rebuild with: cargo build --features gui");
-            std::process::exit(1);
-        }
+        dure_info!("Running in GUI mode (--gui flag)");
+        run_gui_mode()?;
     } else if std::io::stdout().is_terminal() {
         // Terminal mode - run CLI interface
         dure_info!("Running in CLI mode (terminal detected)");
@@ -228,22 +211,13 @@ fn main() -> Result<()> {
         #[cfg(not(target_arch = "wasm32"))]
         dure::cli::run_cli_mode()?;
     } else {
-        #[cfg(feature = "gui")]
         run_gui_mode()?;
-        #[cfg(not(feature = "gui"))]
-        {
-            dure_warn!("No terminal detected and GUI not compiled in - falling back to CLI mode");
-            eprintln!("Warning: Running in CLI mode (GUI not available)");
-            eprintln!("For GUI support, rebuild with: cargo build --features gui");
-            #[cfg(not(target_arch = "wasm32"))]
-            dure::cli::run_cli_mode()?;
-        }
     }
 
     Ok(())
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "gui"))]
+#[cfg(not(target_arch = "wasm32"))]
 fn show_opengl_instructions() {
     eprintln!("\nUnable to start the Dure graphical interface.");
     eprintln!("The window system or Mesa/OpenGL driver may be unavailable.");
@@ -271,7 +245,7 @@ fn show_opengl_instructions() {
     eprintln!("On a terminal-only system, run Dure without --gui to use CLI mode.\n");
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "gui"))]
+#[cfg(not(target_arch = "wasm32"))]
 fn run_gui_mode() -> Result<()> {
     // eframe may panic before it can return a window initialization error.
     {

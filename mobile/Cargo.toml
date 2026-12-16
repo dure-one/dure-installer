@@ -8,21 +8,9 @@ edition.workspace = true
 rust-version.workspace = true
 
 [features]
-default = ["gui", "spreadsheet", "serde"]
+default = ["serde"]
 # Serialization support (enabled by default for state persistence)
 serde = []
-# GUI support (egui/eframe) - disable for headless server builds
-gui = [
-    "dep:egui",
-    "dep:eframe",
-    "dep:egui_extras",
-    "dep:egui-material3",
-    "dep:egui-i18n",
-    "dep:egui-file-dialog",
-    "dep:image",
-]
-# UI features (requires gui feature)
-spreadsheet = ["gui", "egui-material3?/spreadsheet"]
 # GCP integration (disabled by default until dependencies are available)
 gcp = []
 # Database backend features
@@ -49,18 +37,18 @@ serde = { version = "1.0", default-features = false, features = ["derive"] }
 serde_json = { version = "1.0", features = ["std"] }
 chrono = { version = "0.4", features = ["serde"] }
 
-# UI framework (optional - disable with --no-default-features for headless builds)
-egui = { version = "0.33", default-features = false, features = ["default_fonts"], optional = true }
+# UI framework
+egui = { version = "0.33", default-features = false, features = ["default_fonts"] }
 eframe = { version = "0.33", default-features = false, features = [
     "default_fonts",
     "persistence",
-], optional = true }
-egui_extras = { version = "0.33", default-features = false, features = ["image", "svg", "default", "all_loaders", "syntect"], optional = true }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["spreadsheet", "svg_solar"], optional = true }
+] }
+egui_extras = { version = "0.33", default-features = false, features = ["image", "svg", "default", "all_loaders", "syntect"] }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["svg_solar"] }
 
 # i18n
-egui-i18n = { version = "0.2", features = ["fluent"], default-features = false, optional = true }
-egui-file-dialog = { version = "0.12", optional = true }
+egui-i18n = { version = "0.2", features = ["fluent"], default-features = false }
+egui-file-dialog = { version = "0.12" }
 sys-locale = "0.3"
 
 # HTTP for cross-platform image downloads
@@ -68,7 +56,7 @@ ehttp = "0.5.0"
 webbrowser = { version = "1.2", default-features = false }
 
 # Utilities
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 resvg = "0.42"
 crossbeam-queue = "0.3"
 rand = { version = "0.8", default-features = false, features = ["std", "std_rng"] }
