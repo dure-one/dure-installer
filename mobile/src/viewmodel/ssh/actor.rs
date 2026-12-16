@@ -3144,7 +3144,7 @@ impl SshActor {
     async fn end_operation_success(
         &mut self,
         op_name: &str,
-        _hostname: &str,
+        hostname: &str,
         log_id: Option<i64>,
     ) -> anyhow::Result<()> {
         dure_info!(depth = 1, project_id = hostname, "{} completed", op_name);
@@ -3160,7 +3160,7 @@ impl SshActor {
     async fn end_operation_failed(
         &mut self,
         op_name: &str,
-        _hostname: &str,
+        hostname: &str,
         log_id: Option<i64>,
         error: &anyhow::Error,
     ) -> anyhow::Result<()> {

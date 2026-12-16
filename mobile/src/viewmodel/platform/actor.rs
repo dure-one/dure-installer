@@ -2940,8 +2940,8 @@ impl PlatformActor {
             };
 
             // Run test connection with profile keyring
-            let _project_id_clone = project_id.to_string();
-            let _project_id_clone2 = project_id.to_string();
+            let project_id_clone = project_id.to_string();
+            let project_id_clone2 = project_id.to_string();
             match runtime::unblock(move || {
                 smol::block_on(async {
                     crate::calc::ssh::test_connection(&host_config, profile_keyring.as_ref()).await
@@ -3000,7 +3000,7 @@ impl PlatformActor {
         };
 
         // Fetch project list from GCP
-        let _platform_name_clone = platform_name.to_string();
+        let platform_name_clone = platform_name.to_string();
         let project_count = match runtime::unblock(move || {
             let client = crate::api::gcp::GcpRestClient::new(access_token);
             client.list_projects(None)
