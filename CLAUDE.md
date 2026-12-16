@@ -50,7 +50,7 @@
 | Platform | Status | Features | Distribution |
 |----------|--------|----------|--------------|
 | **Linux x86_64** | ✅ Supported | Full EGUI client / Headless CLI | GitHub Releases, Snap Store |
-| **Linux aarch64** | ✅ Supported | Headless CLI | GitHub Releases, Snap Store |
+| **Linux aarch64** | ✅ Supported | Full EGUI client / Headless CLI | GitHub Releases, Snap Store |
 | **macOS (Intel/Apple Silicon)** | ✅ Supported | Full EGUI client | GitHub Releases |
 | **Windows x86_64** | ✅ Supported | Full EGUI client | GitHub Releases |
 | **Android** | ✅ Supported | EGUI client via native-activity | Google Play Store |
@@ -101,9 +101,8 @@ RUST_LOG=debug cargo test                 # With logging
 
 1. No iOS (Android only)
 2. WASM deployment not fully automated
-3. Linux aarch64 GUI unavailable (headless only)
-4. Some docs reference old name (beads_rust)
-5. Requires nightly Rust
+3. Some docs reference old name (beads_rust)
+4. Requires nightly Rust
 
 ## Documentation
 
