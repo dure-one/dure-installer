@@ -2,9 +2,6 @@
 //!
 //! Tests that language settings persist across profile loads
 
-use dure::{i18n, Settings};
-use tempfile::TempDir;
-
 #[cfg(feature = "gui")]
 #[test]
 fn test_language_setting_persists_after_save_and_reload() {

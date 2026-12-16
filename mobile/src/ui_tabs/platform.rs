@@ -713,7 +713,7 @@ fn derive_public_key_from_raw(raw_bytes: &[u8]) -> Option<String> {
 /// Returns (private_key, public_key)
 #[cfg(not(target_arch = "wasm32"))]
 pub fn load_ssh_key_from_keyring(
-    project_id: &str,
+    _project_id: &str,
     keyring_domain: &Option<String>,
     kdbx_handle: &Option<std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
 ) -> (Option<String>, Option<String>) {

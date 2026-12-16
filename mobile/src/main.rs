@@ -24,7 +24,7 @@ fn main() {
 use anyhow::Result;
 #[cfg(not(target_arch = "wasm32"))]
 use dure::dure::DureApp;
-use dure::{dure_error, dure_info, dure_warn};
+use dure::{dure_error, dure_info};
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::IsTerminal;
 
@@ -179,8 +179,7 @@ fn main() -> Result<()> {
 
     // Check if CLI arguments are provided (profile, platform, dns, ssh, etc.)
     // Note: Use --gui to launch graphical interface
-    let has_cli_command =
-        args.len() > 1 && !force_gui && !silent_install && !uninstall;
+    let has_cli_command = args.len() > 1 && !force_gui && !silent_install && !uninstall;
 
     // Handle uninstall mode (desktop only)
     if uninstall {

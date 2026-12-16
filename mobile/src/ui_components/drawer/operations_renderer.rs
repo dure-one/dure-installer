@@ -1,6 +1,5 @@
 use crate::storage::models::opslog::OperationLog;
-use eframe::egui::{self, Ui};
-use egui_i18n::tr;
+use eframe::egui::Ui;
 
 #[cfg(feature = "gui")]
 use egui_material3::{ListItem, MaterialList};

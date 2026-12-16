@@ -1272,7 +1272,7 @@ impl MycartTab {
                     }
                 }
                 MycartEvent::EnvFileWritten {
-                    site_address,
+                    site_address: _,
                     ok,
                     error,
                 } => {
