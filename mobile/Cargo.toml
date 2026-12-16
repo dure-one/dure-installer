@@ -44,7 +44,7 @@ eframe = { version = "0.33", default-features = false, features = [
     "persistence",
 ] }
 egui_extras = { version = "0.33", default-features = false, features = ["image", "svg", "default", "all_loaders", "syntect"] }
-egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false, features = ["svg_solar"] }
+egui-material3 = { git = "https://github.com/nikescar/egui-material3/", branch = "0.33", default-features = false }
 
 # i18n
 egui-i18n = { version = "0.2", features = ["fluent"], default-features = false }
