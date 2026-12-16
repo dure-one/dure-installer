@@ -810,7 +810,7 @@ impl DureApp {
 
 /// Open a directory in the file manager (Desktop only)
 #[cfg(not(target_arch = "wasm32"))]
-fn open_directory(_path: &std::path::Path) -> Result<(), String> {
+fn open_directory(path: &std::path::Path) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
         std::process::Command::new("xdg-open")

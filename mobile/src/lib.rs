@@ -63,12 +63,6 @@ pub mod cli;
 pub mod install;
 #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
 pub mod install_stt;
-#[cfg(all(
-    feature = "gui",
-    not(any(target_os = "android", target_arch = "wasm32")),
-    not(target_os = "openbsd")
-))]
-pub mod tray;
 // HTTP server for OAuth callbacks (platform-specific: darkhttpd/winhttpd)
 // TODO: Re-enable when HTTP server implementation is available
 // #[cfg(not(target_arch = "wasm32"))]

@@ -1,3 +1,7 @@
+## Icons
+
+Android and iOS icons are generated with https://icon.kitchen/. Download and extract them to `mobile/app/src/main/res/`.
+
 ## Android
 
 ### Requirements
@@ -17,6 +21,33 @@ cargo ndk -t arm64-v8a -o app/src/main/jniLibs/ build --release
 gradle build
 gradle installDebug
 ```
+
+### Testing with Mock ADB
+
+Test the app without a real device using `mock_adb` (simulates a Pixel 8a):
+
+```bash
+# Build and setup mock_adb
+cargo build --bin mock_adb
+mkdir -p /tmp/mock-adb-bin
+ln -sf "$(pwd)/target/debug/mock_adb" /tmp/mock-adb-bin/adb
+
+# Run app with mock device
+PATH="/tmp/mock-adb-bin:$PATH" cargo run
+
+# Device serial: MOCKDEVICE01
+```
+
+**Windows:**
+```powershell
+cargo build --bin mock_adb
+mkdir C:\temp\mock-adb-bin
+copy target\debug\mock_adb.exe C:\temp\mock-adb-bin\adb.exe
+$env:PATH = "C:\temp\mock-adb-bin;$env:PATH"
+cargo run
+```
+
+See `mobile/tests/fixtures/adb/README.md` for mock capabilities.
 
 ### Logcat
 
@@ -94,6 +125,25 @@ When changing upload key (security update, key compromise, or new keystore):
 - Choose reason (e.g., "분실됨" / "Lost", "손상됨" / "Compromised", "비밀번호를 잊어버림" / "Forgot password")
 - Upload `upload_certificate.pem`
 - Submit and wait for approval
+
+### Windows codesign certificate for github workflow
+
+Set github secrets on -Repository *Settings > -Security > -Secrets and variables > *Actions > -Repository secrets.
+
+After getting a code signing certificate (e.g. free cert: https://pki.codegic.com/portal/login), you get two files: `certificate.cer` (public certificate only, no private key - not needed here) and `certificate.pfx` (certificate + private key, protected by the password you set when exporting/downloading it - this is the one used for signing).
+
+Place `certificate.pfx` in `./scripts/` (already gitignored via `/scripts/certificate*`, so it's never committed), then encode it to base64 with the existing helper script:
+```bash
+$ cd scripts
+$ ./wincert_base64.sh > certificate.pfx.base64
+# WINDOWS_CERT_P12_BASE64=<contents of certificate.pfx.base64>
+# WINDOWS_CERT_PASSWORD=<password used when the .pfx was exported/downloaded>
+```
+
+Optional but recommended: verify the pfx actually contains a private key before uploading it as a secret, since a cert without a private key will fail signing in CI with a "No certificates were found that met all the given criteria" error:
+```bash
+$ openssl pkcs12 -info -in certificate.pfx -noout -passin pass:<WINDOWS_CERT_PASSWORD>
+```
 
 ### Submit app to Google Playstore
 1. register google play console

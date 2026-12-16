@@ -52,6 +52,6 @@ jobs:
           packageName: app.dure.installer
           releaseFiles: ./artifacts/dure-installer-all.aab
           tracks: ${{ github.event.inputs.track || secrets.GOOGLEPLAY_TRACK || 'production' }}
-          status: completed
+          status: draft
           inAppUpdatePriority: 2
           changesNotSentForReview: false

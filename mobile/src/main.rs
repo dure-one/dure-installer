@@ -2,11 +2,10 @@
 //!
 //! Mode selection logic:
 //! - `--gui` flag: Runs GUI mode
-//! - `--tray` flag: Runs tray mode
 //! - `--silent` flag: Performs silent installation and exits (desktop only)
 //! - `--uninstall` flag: Performs uninstallation and exits (desktop only)
 //! - Terminal detected: Runs CLI mode
-//! - Default (double-click): Runs tray mode
+//! - Default (double-click): Runs GUI mode
 //!
 //! Logging options:
 //! - `--log [FILE]`: Enable file logging (defaults to dure.log if FILE not specified)
@@ -178,23 +177,14 @@ fn main() -> Result<()> {
         dure_error!("Failed to initialize i18n: {}", e);
     }
 
-    // Initialize global tray event handlers (one-time setup)
-    #[cfg(all(
-        feature = "tray-icon",
-        not(any(target_os = "android", target_arch = "wasm32")),
-        not(target_os = "openbsd")
-    ))]
-    dure::tray::init_tray_event_handlers();
-
     let force_gui = args.iter().any(|arg| arg == "--gui");
-    let force_tray = args.iter().any(|arg| arg == "--tray");
     let silent_install = args.iter().any(|arg| arg == "--silent");
     let uninstall = args.iter().any(|arg| arg == "--uninstall");
 
     // Check if CLI arguments are provided (profile, platform, dns, ssh, etc.)
     // Note: Use --gui to launch graphical interface
     let has_cli_command =
-        args.len() > 1 && !force_gui && !force_tray && !silent_install && !uninstall;
+        args.len() > 1 && !force_gui && !silent_install && !uninstall;
 
     // Handle uninstall mode (desktop only)
     if uninstall {
@@ -231,58 +221,6 @@ fn main() -> Result<()> {
             eprintln!("Rebuild with: cargo build --features gui");
             std::process::exit(1);
         }
-    } else if force_tray {
-        #[cfg(all(
-            feature = "tray-icon",
-            not(any(target_os = "android", target_arch = "wasm32")),
-            not(target_os = "openbsd")
-        ))]
-        {
-            // Tray mode (explicitly requested via --tray flag)
-            dure_info!("Running in tray mode (--tray flag)");
-
-            // Note: Console window remains visible on Windows
-
-            // Start tray mode on separate thread
-            dure_info!("*** Starting tray mode on separate thread ***");
-            let tray_handle = dure::tray::run_tray_mode()?;
-
-            // Wait for tray actions
-            loop {
-                dure_info!("*** Waiting for tray action ***");
-                match tray_handle.recv_action() {
-                    Some(dure::tray::TrayExitAction::Quit) => {
-                        dure_info!("*** Received Quit action, exiting application ***");
-                        break;
-                    }
-                    Some(dure::tray::TrayExitAction::OpenGui) => {
-                        dure_info!("*** Received OpenGui action, opening GUI window ***");
-                        dure_info!("*** (Tray will continue running in background) ***");
-                        run_gui_mode()?;
-                        dure_info!("*** GUI closed ***");
-                    }
-                    None => {
-                        dure_warn!("*** Tray thread ended unexpectedly ***");
-                        break;
-                    }
-                }
-            }
-
-            dure_info!("*** Joining tray thread ***");
-            tray_handle.join()?;
-        }
-        #[cfg(all(feature = "gui", target_os = "openbsd"))]
-        {
-            // Tray mode not available on OpenBSD - run GUI mode instead
-            dure_info!("Tray mode not available on OpenBSD (--tray flag), running GUI mode");
-            run_gui_mode()?;
-        }
-        #[cfg(all(not(feature = "tray-icon"), not(target_os = "openbsd")))]
-        {
-            eprintln!("Error: Tray support not compiled in this build.");
-            eprintln!("Rebuild with: cargo build --features tray-icon");
-            std::process::exit(1);
-        }
     } else if std::io::stdout().is_terminal() {
         // Terminal mode - run CLI interface
         dure_info!("Running in CLI mode (terminal detected)");
@@ -290,64 +228,10 @@ fn main() -> Result<()> {
         #[cfg(not(target_arch = "wasm32"))]
         dure::cli::run_cli_mode()?;
     } else {
-        #[cfg(all(
-            feature = "tray-icon",
-            not(any(target_os = "android", target_arch = "wasm32")),
-            not(target_os = "openbsd")
-        ))]
-        {
-            // Tray mode (default for double-click on Windows - no terminal, no flags)
-            dure_info!("Running in tray mode (default - no terminal detected)");
-
-            // Note: Console window remains visible on Windows
-
-            // Start tray mode on separate thread
-            dure_info!("*** Starting tray mode on separate thread ***");
-            let tray_handle = dure::tray::run_tray_mode()?;
-
-            // Wait for tray actions
-            loop {
-                dure_info!("*** Waiting for tray action ***");
-                match tray_handle.recv_action() {
-                    Some(dure::tray::TrayExitAction::Quit) => {
-                        dure_info!("*** Received Quit action, exiting application ***");
-                        break;
-                    }
-                    Some(dure::tray::TrayExitAction::OpenGui) => {
-                        dure_info!("*** Received OpenGui action, opening GUI window ***");
-                        dure_info!("*** (Tray will continue running in background) ***");
-                        run_gui_mode()?;
-                        dure_info!("*** GUI closed ***");
-                    }
-                    None => {
-                        dure_warn!("*** Tray thread ended unexpectedly ***");
-                        break;
-                    }
-                }
-            }
-
-            dure_info!("*** Joining tray thread ***");
-            tray_handle.join()?;
-        }
-        #[cfg(all(
-            feature = "gui",
-            not(feature = "tray-icon"),
-            not(target_os = "openbsd")
-        ))]
-        {
-            // Tray not available but GUI is - run GUI mode instead
-            dure_info!("Tray mode not available (no terminal detected), running GUI mode");
-            run_gui_mode()?;
-        }
-        #[cfg(all(feature = "gui", target_os = "openbsd"))]
-        {
-            // Tray mode not available on OpenBSD - run GUI mode instead
-            dure_info!("Tray mode not available on OpenBSD, running GUI mode");
-            run_gui_mode()?;
-        }
+        #[cfg(feature = "gui")]
+        run_gui_mode()?;
         #[cfg(not(feature = "gui"))]
         {
-            // No terminal, no GUI - fall back to CLI mode
             dure_warn!("No terminal detected and GUI not compiled in - falling back to CLI mode");
             eprintln!("Warning: Running in CLI mode (GUI not available)");
             eprintln!("For GUI support, rebuild with: cargo build --features gui");

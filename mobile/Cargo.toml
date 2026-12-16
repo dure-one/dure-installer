@@ -20,8 +20,6 @@ gui = [
     "dep:egui-i18n",
     "dep:egui-file-dialog",
     "dep:image",
-    "dep:tao",
-    "dep:tray-icon",
 ]
 # UI features (requires gui feature)
 spreadsheet = ["gui", "egui-material3?/spreadsheet"]
@@ -109,7 +107,8 @@ dnslib = { git = "https://github.com/nikescar/dqy", branch = "main" }
 
 # Desktop-only dependencies (all desktop platforms including OpenBSD)
 [target.'cfg(not(any(target_os = "android", target_arch = "wasm32")))'.dependencies]
-tao = { version = "0.33", optional = true }
+http = "1"
+raw-window-handle = "0.6"
 trash = "5.2"
 num_cpus = "1.17"
 dashmap = "6.1"
@@ -153,14 +152,13 @@ url = "2.5"
 # - OpenBSD: webauthn-rs (requires OpenSSL, but monoio/rust2go don't support OpenBSD)
 uuid = { version = "1.11", features = ["v4", "serde"] }
 
-# tray-icon/muda have no BSD support — exclude all BSDs
-[target.'cfg(all(not(any(target_os = "android", target_arch = "wasm32")), not(any(target_os = "openbsd", target_os = "freebsd", target_os = "netbsd"))))'.dependencies]
-tray-icon = { version = "0.18", default-features = false, optional = true }
 
 # Android-specific dependencies
 [target.'cfg(target_os = "android")'.dependencies]
 ndk-context = { version = "0.1", default-features = false }
 jni = { version = "0.21", default-features = false }
+wry = { version = "0.56" }
+egui_webview = { git = "https://github.com/nikescar/egui_webview", branch = "fix/nativeactivity-webview-launch" }
 android_logger = { version = "0.15", default-features = false }
 android-activity = { version = "0.6", default-features = false, features = ["native-activity"] }
 ndk-sys = { version = "0.6.0", default-features = false }

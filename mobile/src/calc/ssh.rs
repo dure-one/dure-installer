@@ -2,7 +2,7 @@
 //!
 //! Provides SSH connection and server initialization capabilities
 //! Uses russh (pure Rust SSH, no OpenSSL dependency)
-//! Desktop-only feature (not available on Android/WASM)
+//! Available on all platforms except WASM (browsers cannot open raw TCP sockets)
 
 use anyhow::Result;
 
@@ -26,8 +26,8 @@ pub struct LinuxStatus {
     pub top_processes: Vec<String>,
 }
 
-// Desktop implementation (requires russh, async-compat, async-trait)
-#[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
+// Native implementation (desktop + Android; WASM stubs below)
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_impl {
     use super::*;
     use crate::dure_debug;
@@ -1014,12 +1014,12 @@ table inet filter {
     }
 }
 
-// Re-export desktop implementation
-#[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
+// Re-export native implementation
+#[cfg(not(target_arch = "wasm32"))]
 pub use desktop_impl::*;
 
-// Android/WASM stub implementation
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+// WASM stub implementation (browsers cannot open raw TCP sockets)
+#[cfg(target_arch = "wasm32")]
 pub async fn test_connection_simple(
     _host_ip: &str,
     _private_key_pem: &str,
@@ -1029,7 +1029,7 @@ pub async fn test_connection_simple(
     anyhow::bail!("SSH not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn test_connection(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1040,7 +1040,7 @@ pub async fn test_connection(
     })
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn execute_command(
     _host_config: &SshHostConfig,
     _command: &str,
@@ -1049,17 +1049,35 @@ pub async fn execute_command(
     anyhow::bail!("SSH not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
+pub async fn execute_command_timeout(
+    _host_config: &SshHostConfig,
+    _command: &str,
+    _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+    _timeout_secs: u64,
+) -> Result<String> {
+    anyhow::bail!("SSH not supported on this platform")
+}
+
+#[cfg(target_arch = "wasm32")]
 pub async fn initialize_host(_host_config: &SshHostConfig) -> Result<Vec<String>> {
     anyhow::bail!("SSH not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn detect_os(_host_config: &SshHostConfig) -> Result<String> {
     Ok("unknown".to_string())
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
+pub async fn detect_distro(
+    _host_config: &SshHostConfig,
+    _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
+) -> Result<crate::config::LinuxDistro> {
+    Ok(crate::config::LinuxDistro::default())
+}
+
+#[cfg(target_arch = "wasm32")]
 pub async fn get_linux_status(_host_config: &SshHostConfig) -> Result<LinuxStatus> {
     Ok(LinuxStatus {
         uptime: "N/A".to_string(),
@@ -1071,32 +1089,32 @@ pub async fn get_linux_status(_host_config: &SshHostConfig) -> Result<LinuxStatu
     })
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn check_docker_installed(_host_config: &SshHostConfig) -> Result<bool> {
     Ok(false)
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn check_docker_running(_host_config: &SshHostConfig) -> Result<bool> {
     Ok(false)
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn install_docker(_host_config: &SshHostConfig) -> Result<()> {
     anyhow::bail!("Docker installation not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn uninstall_docker(_host_config: &SshHostConfig) -> Result<()> {
     anyhow::bail!("Docker uninstallation not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub fn docker_pull(_host_config: &SshHostConfig, _image: &str) -> Result<()> {
     anyhow::bail!("Docker pull not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub fn docker_run(
     _host_config: &SshHostConfig,
     _image: &str,
@@ -1107,23 +1125,23 @@ pub fn docker_run(
     anyhow::bail!("Docker run not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub fn docker_stop(_host_config: &SshHostConfig, _container_name: &str) -> Result<()> {
     anyhow::bail!("Docker stop not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub fn port_open(_host_config: &SshHostConfig, _port: u16, _protocol: &str) -> Result<()> {
     anyhow::bail!("Port management not supported on this platform")
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub fn port_close(_host_config: &SshHostConfig, _port: u16, _protocol: &str) -> Result<()> {
     anyhow::bail!("Port management not supported on this platform")
 }
 
 /// Check if host packages are installed
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn check_host_packages(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1139,7 +1157,7 @@ pub async fn check_host_packages(
 }
 
 /// Check Docker version
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn check_docker_version(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1158,7 +1176,7 @@ pub async fn check_docker_version(
 }
 
 /// Check if Dure/mycart is installed
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn check_dure_mycart(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1194,7 +1212,7 @@ pub async fn check_dure_mycart(
 }
 
 /// Get comprehensive system status using full monitoring script
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn get_comprehensive_system_status(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1368,7 +1386,7 @@ echo "=========================================="
     Ok(output)
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn get_comprehensive_system_status(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1377,7 +1395,7 @@ pub async fn get_comprehensive_system_status(
 }
 
 /// Get Docker container status
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn get_docker_status(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1387,7 +1405,7 @@ pub async fn get_docker_status(
     Ok(output)
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn get_docker_status(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1396,7 +1414,7 @@ pub async fn get_docker_status(
 }
 
 /// Get Dure compose logs
-#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 pub async fn get_dure_compose_logs(
     host_config: &SshHostConfig,
     profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1406,7 +1424,7 @@ pub async fn get_dure_compose_logs(
     Ok(output)
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn get_dure_compose_logs(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1414,7 +1432,7 @@ pub async fn get_dure_compose_logs(
     Ok(String::new())
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn check_host_packages(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1422,16 +1440,16 @@ pub async fn check_host_packages(
     Ok(vec![])
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn install_host_packages(
     _host_config: &SshHostConfig,
     _packages: &[String],
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
-) -> Result<()> {
-    Ok(())
+) -> Result<Vec<String>> {
+    Ok(vec![])
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn check_docker_version(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1439,7 +1457,7 @@ pub async fn check_docker_version(
     Ok(None)
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn check_dure_mycart(
     _host_config: &SshHostConfig,
     _profile_keyring: Option<&std::sync::Arc<crate::calc::keyring::DatabaseHandle>>,
@@ -1447,12 +1465,12 @@ pub async fn check_dure_mycart(
     Ok((false, false, vec![]))
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn check_xmppproxy(_host_config: &SshHostConfig) -> Result<bool> {
     Ok(false)
 }
 
-#[cfg(any(target_os = "android", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub async fn check_fail2banrs(_host_config: &SshHostConfig) -> Result<bool> {
     Ok(false)
 }
