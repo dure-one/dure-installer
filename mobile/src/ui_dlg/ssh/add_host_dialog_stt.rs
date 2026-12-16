@@ -11,7 +11,6 @@ pub struct AddHostDialog {
     pub domains_loaded: bool,
     pub import_error: Option<String>,
     pub su_password: String,
-    #[cfg(feature = "gui")]
     pub file_dialog: Option<egui_file_dialog::FileDialog>,
 }
 

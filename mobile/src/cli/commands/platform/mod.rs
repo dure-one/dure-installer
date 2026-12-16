@@ -3,16 +3,12 @@
 pub mod helpers;
 pub mod list;
 
-#[cfg(feature = "gui")]
 pub mod billing;
-#[cfg(feature = "gui")]
 pub mod firewall;
-#[cfg(feature = "gui")]
 pub mod runner;
-#[cfg(feature = "gui")]
 pub mod vm;
 
-#[cfg(all(test, feature = "gui"))]
+#[cfg(test)]
 mod tests;
 
 pub use list::execute_platform_list;
