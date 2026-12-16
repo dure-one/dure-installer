@@ -71,8 +71,16 @@ Download app public key(encryption_public_key.pem) from : https://play.google.co
 * on this instruction we don't share upload key. upload key and release key is per app.
 
 ```bash
+cd mobile
 ./googleplaykey.sh /path/to/encryption_public_key.pem [password]
 ```
+
+All key files are saved to `../.upload/` (one level above `mobile/`, never committed):
+- `release.keystore` — upload key (used by build scripts and CI)
+- `app-dure-installer-signing.keystore` — app signing key
+- `upload_certificate.pem` — for resetting upload key on Play Console
+- `release.keystore.base64` — base64-encoded keystore for CI secrets
+- `app-dure-installer-signing-play-generated.zip` — encrypted key for Play Console
 
 This script:
 - Checks for existing keystores (prevents overwrite)
@@ -84,9 +92,9 @@ This script:
 
 ### Android keystore for github workflow
 
-Export to base64 for CI/CD:
+Export to base64 for CI/CD (googleplaykey.sh already does this automatically):
 ```bash
-base64 release.keystore > release.keystore.base64
+base64 ../.upload/release.keystore > ../.upload/release.keystore.base64
 ```
 
 Set GitHub secrets:
@@ -105,11 +113,11 @@ Create Service Account for Google Play autoupload
 
 **Download encryption public key from Play Console**
 - Go to App Integrity > App Signing
-- Download encryption_public_key.pem to ./mobile/app/
+- Download `encryption_public_key.pem` anywhere (pass path as argument to `googleplaykey.sh`)
 
 **Upload to Play Console**
 - Go to App Integrity > App Signing
-- Upload the generated .zip file
+- Upload `../.upload/app-dure-installer-signing-play-generated.zip`
 
 **Key Summary**:
 - **Upload Key** (`release.keystore`): signs APK locally
@@ -123,7 +131,7 @@ When changing upload key (security update, key compromise, or new keystore):
 - Go to App Integrity > Change Signing Key
 - Select "Reset Upload Key"
 - Choose reason (e.g., "분실됨" / "Lost", "손상됨" / "Compromised", "비밀번호를 잊어버림" / "Forgot password")
-- Upload `upload_certificate.pem`
+- Upload `../.upload/upload_certificate.pem`
 - Submit and wait for approval
 
 ### Windows codesign certificate for github workflow
