@@ -41,7 +41,6 @@ pub struct ViewModel {
     runtime_handle: Option<RuntimeHandle>,
 
     // Optional egui context (for GUI mode)
-    #[cfg(feature = "gui")]
     egui_ctx: Option<egui::Context>,
 
     // Profile context (for profile-aware operations)
@@ -69,7 +68,6 @@ struct WasmExecutorHandle;
 pub struct ViewModelState {
     pub active_operations: HashMap<String, OperationProgress>,
     pub recent_errors: VecDeque<ErrorRecord>,
-    #[cfg(feature = "gui")]
     pub textures: HashMap<String, egui::TextureHandle>,
 }
 
@@ -89,7 +87,7 @@ pub struct ErrorRecord {
 
 impl ViewModel {
     /// Create ViewModel for GUI mode (Desktop/Android)
-    #[cfg(all(feature = "gui", not(target_arch = "wasm32")))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(ctx: egui::Context, profile: Option<ProfileContext>) -> Self {
         let (platform_tx, platform_rx) = smol::channel::unbounded();
         let (drawer_tx, drawer_rx) = smol::channel::unbounded();
@@ -233,7 +231,6 @@ impl ViewModel {
             event_rx,
             state: ViewModelState::default(),
             runtime_handle: Some(RuntimeHandle::Native(runtime_handle)),
-            #[cfg(feature = "gui")]
             egui_ctx: None,
             profile,
         }
@@ -309,14 +306,12 @@ impl ViewModel {
             event_rx,
             state: ViewModelState::default(),
             runtime_handle: None,
-            #[cfg(feature = "gui")]
             egui_ctx: None,
             profile,
         }
     }
 
     /// Poll for events and update state (GUI mode)
-    #[cfg(feature = "gui")]
     pub fn poll_events(&mut self, ctx: &egui::Context) -> Vec<ViewModelEvent> {
         let mut events = Vec::new();
 
@@ -342,20 +337,13 @@ impl ViewModel {
         let mut events = Vec::new();
 
         while let Ok(event) = self.event_rx.try_recv() {
-            #[cfg(feature = "gui")]
             self.apply_event(&event, None);
-            #[cfg(not(feature = "gui"))]
-            {
-                // Minimal event processing for headless mode
-                let _ = event; // Suppress unused variable warning
-            }
             events.push(event);
         }
 
         events
     }
 
-    #[cfg(feature = "gui")]
     fn apply_event(&mut self, event: &ViewModelEvent, _ctx: Option<&egui::Context>) {
         // Forward LogEvent::LogsRetrieved to DrawerActor
         if let ViewModelEvent::Logs(logs::LogEvent::LogsRetrieved { filter_id, lines }) = event {
