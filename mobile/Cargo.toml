@@ -140,7 +140,7 @@ uuid = { version = "1.11", features = ["v4", "serde"] }
 ndk-context = { version = "0.1", default-features = false }
 jni = { version = "0.21", default-features = false }
 wry = { version = "0.56" }
-egui_webview = { git = "https://github.com/nikescar/egui_webview", branch = "fix/nativeactivity-webview-launch" }
+egui_webview = { git = "https://github.com/nikescar/egui_webview", branch = "main" }
 android_logger = { version = "0.15", default-features = false }
 android-activity = { version = "0.6", default-features = false, features = ["native-activity"] }
 ndk-sys = { version = "0.6.0", default-features = false }
