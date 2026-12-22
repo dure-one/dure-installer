@@ -200,6 +200,28 @@ mod desktop_impl {
             .first()
             .ok_or_else(|| anyhow::anyhow!("Could not resolve address: {}", address))?;
 
+        // TCP pre-check: fail fast (10s) instead of hanging for OS TCP timeout (~2min)
+        // Catches firewall/fail2ban blocks before spending 600s on the full SSH handshake
+        let tcp_result = smol::future::race(
+            async {
+                smol::net::TcpStream::connect(&*address)
+                    .await
+                    .map(|_| ())
+                    .map_err(|e| format!("SSH port unreachable at {}: {}", address, e))
+            },
+            async {
+                smol::Timer::after(Duration::from_secs(10)).await;
+                Err(format!(
+                    "SSH port timeout (10s) at {} — check if IP is blocked by firewall/fail2ban",
+                    address
+                ))
+            },
+        )
+        .await;
+        if let Err(msg) = tcp_result {
+            anyhow::bail!("{}", msg);
+        }
+
         // For non-root users with su_keyring_domain, wrap command with sudo -S
         let sudo_password: Option<String> = if username != "root" {
             host_config

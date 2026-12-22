@@ -41,7 +41,7 @@ impl DrawerRepository {
         let external_system = external_system.into();
 
         smol::unblock(move || {
-            let mut conn = db::establish_connection();
+            let mut conn = db::establish_connection_result()?;
             // Lazy init: create table if not exists (idempotent)
             init_operation_logs_table(&mut conn)?;
             let mut log = NewOperationLog::new(&project_id, &operation_type, &external_system);
@@ -57,7 +57,7 @@ impl DrawerRepository {
     /// Mark an operation as completed with success
     pub async fn mark_success(&self, log_id: i64) -> Result<()> {
         smol::unblock(move || {
-            let mut conn = db::establish_connection();
+            let mut conn = db::establish_connection_result()?;
             update_log_status(&mut conn, log_id, OperationStatus::Success, None)
         })
         .await
@@ -68,7 +68,7 @@ impl DrawerRepository {
     pub async fn mark_failed(&self, log_id: i64, error: impl Into<String> + Send) -> Result<()> {
         let error_msg = error.into();
         smol::unblock(move || {
-            let mut conn = db::establish_connection();
+            let mut conn = db::establish_connection_result()?;
             update_log_status(&mut conn, log_id, OperationStatus::Failed, Some(error_msg))
         })
         .await
@@ -83,7 +83,7 @@ impl DrawerRepository {
     ) -> Result<Vec<OperationLog>> {
         let project_id = project_id.into();
         smol::unblock(move || {
-            let mut conn = db::establish_connection();
+            let mut conn = db::establish_connection_result()?;
             // Lazy init: create table if not exists (idempotent)
             init_operation_logs_table(&mut conn)?;
             list_by_project(&mut conn, &project_id, limit)
