@@ -277,14 +277,33 @@ fn render_status_tab(
         }
     }
 
-    // SSH action menu (copy key, etc.)
-    if let Some(private_key) = &row.ssh_private_key {
+    // SSH action menu: load actual key content from keyring, fallback to reading file at path
+    let private_key_content: Option<String> =
+        if let (Some(platform_id), Some(keyring_domain), Some(handle)) = (
+            &row.platform_id,
+            &row.keyring_domain,
+            current_profile_kdbx,
+        ) {
+            let (loaded_key, _) = crate::ui_tabs::platform::load_ssh_key_from_keyring(
+                platform_id,
+                &Some(keyring_domain.clone()),
+                &Some(handle.clone()),
+            );
+            loaded_key
+        } else {
+            row.ssh_private_key
+                .as_deref()
+                .and_then(|path| std::fs::read_to_string(path).ok())
+        };
+
+    if let Some(private_key) = &private_key_content {
         ui.add_space(8.0);
 
+        let ip = extract_ip_from_host(&row.host);
         let ssh_command = format!(
             "K=$(mktemp) && cat > $K <<'EOF'\n{}\nEOF\nchmod 600 $K && ssh -i $K root@{} && rm $K",
             private_key.trim(),
-            row.host
+            ip
         );
 
         let mut menu = ActionMenu::new("SSH");
@@ -294,9 +313,9 @@ fn render_status_tab(
 
         if let Some(action_idx) = menu.show(ui) {
             let text_to_copy = match action_idx {
-                0 => &ssh_command,
-                1 => private_key,
-                2 => &row.host,
+                0 => ssh_command.as_str(),
+                1 => private_key.as_str(),
+                2 => ip,
                 _ => return,
             };
 
