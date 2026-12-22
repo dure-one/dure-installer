@@ -722,7 +722,7 @@ impl SshActor {
                 use crate::calc::db;
                 use crate::storage::models::opslog::list_by_project;
 
-                let mut conn = db::establish_connection();
+                let mut conn = db::establish_connection_result()?;
                 let ops = list_by_project(&mut conn, &host_clone, limit as i64)?;
 
                 let logs = ops
@@ -1825,7 +1825,8 @@ impl SshActor {
 
         runtime::unblock({
             move || -> Result<i64, String> {
-                let mut conn = db::establish_connection();
+                let mut conn = db::establish_connection_result()
+                    .map_err(|e| format!("Failed to connect to db: {}", e))?;
                 crate::storage::models::opslog::create_log(&mut conn, log)
                     .map_err(|e| format!("Failed to start operation log: {}", e))
             }
@@ -1844,7 +1845,8 @@ impl SshActor {
 
         runtime::unblock({
             move || -> Result<(), String> {
-                let mut conn = db::establish_connection();
+                let mut conn = db::establish_connection_result()
+                    .map_err(|e| format!("Failed to connect to db: {}", e))?;
                 let status = if success {
                     OperationStatus::Success
                 } else {
