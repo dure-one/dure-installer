@@ -937,7 +937,10 @@ pub async fn remove_dure_mycart(
                 "Compose down returned error (might be already stopped): {}",
                 e
             );
-            dure_info!(project_id = host_id, "Services stopped (or were not running)");
+            dure_info!(
+                project_id = host_id,
+                "Services stopped (or were not running)"
+            );
             progress.push("Services stopped (or were not running)".to_string());
         }
     }

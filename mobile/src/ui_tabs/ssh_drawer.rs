@@ -279,11 +279,9 @@ fn render_status_tab(
 
     // SSH action menu: load actual key content from keyring, fallback to reading file at path
     let private_key_content: Option<String> =
-        if let (Some(platform_id), Some(keyring_domain), Some(handle)) = (
-            &row.platform_id,
-            &row.keyring_domain,
-            current_profile_kdbx,
-        ) {
+        if let (Some(platform_id), Some(keyring_domain), Some(handle)) =
+            (&row.platform_id, &row.keyring_domain, current_profile_kdbx)
+        {
             let (loaded_key, _) = crate::ui_tabs::platform::load_ssh_key_from_keyring(
                 platform_id,
                 &Some(keyring_domain.clone()),
