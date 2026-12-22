@@ -919,6 +919,9 @@ pub async fn remove_dure_mycart(
 ) -> Result<Vec<String>> {
     let mut progress = Vec::new();
 
+    let host_id = &host_config.host;
+
+    dure_info!(project_id = host_id, "Stopping dure-mycart services...");
     progress.push("Stopping dure-mycart services...".to_string());
 
     // Stop docker compose (ignore errors if already stopped)
@@ -926,6 +929,7 @@ pub async fn remove_dure_mycart(
         "cd /srv/dure-mycart/prosody-mycart-stack && docker compose down 2>/dev/null || true";
     match ssh::execute_command(host_config, compose_down, profile_keyring).await {
         Ok(_) => {
+            dure_info!(project_id = host_id, "Services stopped");
             progress.push("Services stopped".to_string());
         }
         Err(e) => {
@@ -933,17 +937,22 @@ pub async fn remove_dure_mycart(
                 "Compose down returned error (might be already stopped): {}",
                 e
             );
+            dure_info!(project_id = host_id, "Services stopped (or were not running)");
             progress.push("Services stopped (or were not running)".to_string());
         }
     }
 
     // Delete data directories if requested
     if delete_data {
+        dure_info!(project_id = host_id, "Deleting data directories...");
         progress.push("Deleting data directories...".to_string());
 
         let rm_dure = "rm -rf /srv/dure-mycart";
         match ssh::execute_command(host_config, rm_dure, profile_keyring).await {
-            Ok(_) => progress.push("Removed /srv/dure-mycart".to_string()),
+            Ok(_) => {
+                dure_info!(project_id = host_id, "Removed /srv/dure-mycart");
+                progress.push("Removed /srv/dure-mycart".to_string());
+            }
             Err(e) => {
                 dure_error!("Failed to remove /srv/dure-mycart: {}", e);
                 progress.push(format!("Failed to remove /srv/dure-mycart: {}", e));
@@ -952,18 +961,27 @@ pub async fn remove_dure_mycart(
 
         let rm_data = "rm -rf /srv/data";
         match ssh::execute_command(host_config, rm_data, profile_keyring).await {
-            Ok(_) => progress.push("Removed /srv/data".to_string()),
+            Ok(_) => {
+                dure_info!(project_id = host_id, "Removed /srv/data");
+                progress.push("Removed /srv/data".to_string());
+            }
             Err(e) => {
                 dure_error!("Failed to remove /srv/data: {}", e);
                 progress.push(format!("Failed to remove /srv/data: {}", e));
             }
         }
 
+        dure_info!(project_id = host_id, "Data directories deleted");
         progress.push("Data directories deleted".to_string());
     } else {
+        dure_info!(
+            project_id = host_id,
+            "Data directories preserved at /srv/dure-mycart and /srv/data"
+        );
         progress.push("Data directories preserved at /srv/dure-mycart and /srv/data".to_string());
     }
 
+    dure_info!(project_id = host_id, "Dure-mycart uninstalled");
     progress.push("Dure-mycart uninstalled".to_string());
 
     Ok(progress)

@@ -2580,7 +2580,10 @@ impl SshActor {
         )
         .await
         {
-            Ok(_progress) => {
+            Ok(progress) => {
+                for msg in &progress {
+                    dure_info!(depth = 1, project_id = host, "{}", msg);
+                }
                 let _ = self
                     .end_operation_success("remove_dure", &host, log_id)
                     .await;
